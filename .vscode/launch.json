@@ -6,7 +6,7 @@
       "type": "blazorwasm",
       "request": "launch",
       "hosted": false,
-      "browser": "chrome",
+      "browser": "edge",
       "preLaunchTask": "build",
       "program": "${workspaceFolder}/Vault.Web/bin/Debug/net10.0/Vault.Web.dll",
       "cwd": "${workspaceFolder}/Vault.Web",
