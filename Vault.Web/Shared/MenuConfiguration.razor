@@ -1,0 +1,18 @@
+﻿@using Vault.Web.Pages
+@inherits LgComponentBase
+
+<LgMenuConfiguration>
+    <Menu>
+        <LgMenuItem Link="Pages.Index.Link()" />
+    </Menu>
+    <Toolbar>
+@{
+#if DEBUG
+}
+        <LgDebugMenuItem />
+@{
+#endif
+}
+        <LgAboutMenuItem />
+    </Toolbar>
+</LgMenuConfiguration>

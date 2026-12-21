@@ -2,6 +2,8 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
     <LangVersion>12.0</LangVersion>
     <!-- xUnit v3 test projects are executables, run by Microsoft Testing Platform (see the root "global.json") -->
     <OutputType>Exe</OutputType>
@@ -10,19 +12,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Client\Vault.Client.csproj" />
-    <ProjectReference Include="..\Server\Vault.Server.csproj" />
+    <ProjectReference Include="..\Vault.Core\Vault.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="xunit.v3" Version="4.0.4" />
     <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
-    <PackageReference Include="AwesomeAssertions" Version="9.6.0" />
-    <!-- bUnit harness for the Lagoon components and pages -->
-    <PackageReference Include="Lagoon.Testing.UI" Version="4.3.0" />
-    <!-- Server started in memory, simulated users and test database (in-memory SQLite by default) -->
-    <PackageReference Include="Lagoon.Testing.Server" Version="4.3.0" />
-    <!-- Database engine of the application in a Docker container, only used when LAGOON_TEST_DATABASE=docker -->
   </ItemGroup>
 
 </Project>

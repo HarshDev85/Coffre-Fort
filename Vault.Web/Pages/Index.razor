@@ -1,0 +1,180 @@
+﻿@inherits LgPage
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+@inject VaultService Vault
+@inject IVaultStorage Storage
+@inject IndexedDbVaultStorage BrowserStorage
+
+<PageTitle>@("vaultAppTitle".Translate())</PageTitle>
+
+@if (!_isUnlocked)
+{
+	<main class="lock-screen">
+		<span class="brand-mark" aria-hidden="true">V</span>
+		<p class="eyebrow">@("vaultLocalStorage".Translate())</p>
+		<h1>@(_hasExistingVault ? "vaultUnlockHeading".Translate() : "vaultCreateHeading".Translate())</h1>
+		<p>@(_hasExistingVault ? "vaultUnlockDescription".Translate() : "vaultCreateDescription".Translate())</p>
+		<LgTextBox Label="#vaultMasterPassword" TextMode="TextBoxMode.Password" AutoComplete="true" @bind-Value="_masterPassword" />
+		<LgButton Text="@(_busy ? "vaultOpening".Translate() : _hasExistingVault ? "vaultUnlock".Translate() : "vaultCreate".Translate())"
+				  Disabled="@_busy" OnClick="UnlockAsync" />
+		<div class="lock-divider">@("vaultImportDivider".Translate())</div>
+		<LgInputFile Label="#vaultChooseFile" ActionMessage="#vaultChooseFile" AllowedFileExtensions="@_allowedExtensions"
+					 AllowMultipleFiles="false" MaxUploadSize="@MaximumImportBytes" UploadMode="UploadMode.Manual"
+					 OnChange="ReadImportFileAsync" />
+		@if (_importJson is not null)
+		{
+			<LgButton Text="#vaultImportAndUnlock" Disabled="@_busy" OnClick="ImportWhileLockedAsync" />
+		}
+		<p class="footnote">@("vaultSecureContextHint".Translate())</p>
+	</main>
+}
+else
+{
+	<main class="shell">
+		<header class="topbar">
+			<div class="brand">
+				<span class="brand-mark" aria-hidden="true">V</span>
+				<div>
+					<p class="brand-name">@("vaultAppTitle".Translate())</p>
+					<p class="brand-caption">@("vaultBrandCaption".Translate())</p>
+				</div>
+			</div>
+			<div class="top-actions">
+				<span class="local-badge">@("vaultLocalStorage".Translate())</span>
+				<LgButton Text="#vaultLock" Kind="ButtonKind.Secondary" OnClick="Lock" />
+			</div>
+		</header>
+
+		<section class="workspace" aria-label="@("vaultEntriesTitle".Translate())">
+			<aside class="sidebar">
+				<div class="sidebar-head">
+					<p class="eyebrow">@("vaultEntriesTitle".Translate())</p>
+					<h1 class="sidebar-title">@("vaultEntriesTitle".Translate())</h1>
+					<LgTextBox Label="#vaultSearch" Placeholder="#vaultSearch" OnInput="UpdateSearch" Value="@_query" />
+				</div>
+				<div class="entry-list">
+					<LgListView TItem="PasswordEntry" Items="VisibleEntries" Title="#vaultEntriesTitle" StateId="vault-entry-list"
+								KeyField="Id" ItemMinWidth="100%" AllowPaging="false" @bind-ActiveItem="_selectedEntry"
+								NoDataTitle="@(_query.Length == 0 ? "#vaultEmptyList" : "#vaultNoSearchResults")"
+								NoDataDescription="@(_query.Length == 0 ? "#vaultEmptyListHint" : string.Empty)">
+						<BodyContent Context="entry">
+							<div class="entry-label">@entry.Label</div>
+							<div class="entry-user">@(string.IsNullOrWhiteSpace(entry.Username) ? "vaultNoUsername".Translate() : entry.Username)</div>
+						</BodyContent>
+					</LgListView>
+				</div>
+				<footer class="sidebar-foot">
+					<span>@("#vaultEntryCount".Translate(Vault.Search(string.Empty).Count))</span>
+					<LgButton Text="#vaultNewEntry" IconName="@IconNames.All.Plus" OnClick="StartNewEntry" />
+				</footer>
+			</aside>
+
+			<section class="detail">
+				@if (_editing)
+				{
+					<LgEditForm Model="_draft" OnValidSubmit="SaveEntryAsync">
+						<h2 class="editor-title">@(_draft.Id is null ? "vaultNewEntryTitle".Translate() : "vaultEditEntryTitle".Translate())</h2>
+						<div class="field-grid">
+							<LgTextBox Label="#vaultLabel" MaxLength="160" @bind-Value="_draft.Label" />
+							<LgTextBox Label="#vaultUsername" MaxLength="320" @bind-Value="_draft.Username" />
+							<LgTextBox Label="#vaultPassword" TextMode="TextBoxMode.Password" AutoComplete="false" @bind-Value="_draft.Password" />
+							<LgTextBox Label="#vaultUrl" MaxLength="2048" @bind-Value="_draft.Url" />
+							<LgTextBox Label="#vaultDescription" TextMode="TextBoxMode.Multiline" Rows="4" MaxLength="4000" @bind-Value="_draft.Description" />
+						</div>
+						<div class="editor-actions">
+							<LgButton Text="#vaultSave" IconName="@IconNames.All.Save" IsSubmit="true" Disabled="@_busy" />
+							<LgButton Text="#vaultCancel" Kind="ButtonKind.Secondary" OnClick="CancelEdit" />
+						</div>
+					</LgEditForm>
+				}
+				else if (_selectedEntry is not null)
+				{
+					<div class="detail-top">
+						<div>
+							<p class="eyebrow">@("vaultEntryDetails".Translate())</p>
+							<h2>@_selectedEntry.Label</h2>
+						</div>
+						<div class="detail-actions">
+							<LgButton Text="#vaultEdit" OnClick="StartEdit" />
+							<LgButton Text="#vaultDelete" Kind="ButtonKind.Error"
+									  ConfirmationMessage="#vaultConfirmDelete" OnClick="DeleteEntryAsync" />
+						</div>
+					</div>
+					<div class="field-grid">
+						<div class="field">
+							<label>@("vaultUsername".Translate())</label>
+							<div class="field-value">@(_selectedEntry.Username ?? "—")</div>
+						</div>
+						<div class="field">
+							<label>@("vaultPassword".Translate())</label>
+							<div class="secret-line">
+								<LgTextBox Label="#vaultPassword" ReadOnly="true" TextMode="@(_revealPassword ? null : TextBoxMode.Password)" Value="@_selectedEntry.Password" />
+								<LgButton Text="@(_revealPassword ? "#vaultHidePassword" : "#vaultShowPassword")" Kind="ButtonKind.Secondary" OnClick="TogglePassword" />
+								<LgCopyButton Value="@_selectedEntry.Password" Text="#vaultCopyPassword" Kind="ButtonKind.Secondary" />
+							</div>
+						</div>
+						<div class="field full">
+							<label>@("vaultUrl".Translate())</label>
+							<div class="field-value">
+								@if (Uri.TryCreate(_selectedEntry.Url, UriKind.Absolute, out var entryUri) &&
+									 (entryUri.Scheme == Uri.UriSchemeHttps || entryUri.Scheme == Uri.UriSchemeHttp))
+								{
+									<a href="@entryUri.AbsoluteUri" target="_blank" rel="noopener noreferrer">@_selectedEntry.Url</a>
+								}
+								else
+								{
+									@(_selectedEntry.Url ?? "—")
+								}
+							</div>
+						</div>
+						<div class="field full">
+							<label>@("vaultDescription".Translate())</label>
+							<div class="field-value">@(_selectedEntry.Description ?? "—")</div>
+						</div>
+						<div class="field">
+							<label>@("vaultCreatedAt".Translate())</label>
+							<div class="field-value">@_selectedEntry.CreatedAt.ToLocalTime().ToString("d MMM yyyy")</div>
+						</div>
+						<div class="field">
+							<label>@("vaultUpdatedAt".Translate())</label>
+							<div class="field-value">@_selectedEntry.UpdatedAt.ToLocalTime().ToString("d MMM yyyy")</div>
+						</div>
+					</div>
+				}
+				else
+				{
+					<div class="detail-empty">
+						<span class="symbol" aria-hidden="true">⌑</span>
+						<h2>@("vaultNoSelectionTitle".Translate())</h2>
+						<p>@("vaultNoSelectionDescription".Translate())</p>
+						<LgButton Text="#vaultAddEntry" IconName="@IconNames.All.Plus" OnClick="StartNewEntry" />
+					</div>
+				}
+
+				<div class="editor import-tools">
+					<div class="toolbar">
+						<LgButton Text="#vaultExport" IconName="@IconNames.All.Download" Disabled="@_busy" OnClick="ExportAsync" />
+						<LgInputFile Label="#vaultChooseFile" ActionMessage="#vaultChooseFile" AllowedFileExtensions="@_allowedExtensions"
+									 AllowMultipleFiles="false" MaxUploadSize="@MaximumImportBytes" UploadMode="UploadMode.Manual"
+									 OnChange="ReadImportFileAsync" />
+					</div>
+					@if (_importJson is not null)
+					{
+						<LgTextBox Label="#vaultImportPassword" TextMode="TextBoxMode.Password" AutoComplete="false" @bind-Value="_importPassword" />
+						@if (!_confirmImport)
+						{
+							<LgButton Text="#vaultReplaceVault" Kind="ButtonKind.Secondary" OnClick="ArmImport" />
+						}
+						else
+						{
+							<p class="notice error">@("vaultConfirmReplacement".Translate())</p>
+							<div class="toolbar">
+								<LgButton Text="#vaultConfirmReplace" Kind="ButtonKind.Error" Disabled="@_busy" OnClick="ImportIntoUnlockedAsync" />
+								<LgButton Text="#vaultCancel" Kind="ButtonKind.Secondary" OnClick="CancelImport" />
+							</div>
+						}
+					}
+				</div>
+			</section>
+		</section>
+	</main>
+}

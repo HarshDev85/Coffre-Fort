@@ -1,0 +1,66 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+  <PropertyGroup>
+    <Version>1.0.0</Version>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ServiceWorkerEnabled>Release</ServiceWorkerEnabled>
+    <LangVersion>12.0</LangVersion>
+    <GenerateDocumentationFile>False</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Vault.Core\Vault.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Lagoon.UI" Version="4.3.0" />
+    <PackageReference Include="Lagoon.UI.Custom" Version="4.3.0" />
+    <PackageReference Include="Lagoon.UI.GridView" Version="4.3.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.16" PrivateAssets="all" />
+  </ItemGroup>
+
+    <PropertyGroup>
+      <VaultStaticAppName Condition="'$(VaultStaticAppName)' == ''">Mon coffre-fort</VaultStaticAppName>
+      <VaultStaticBaseHref Condition="'$(VaultStaticBaseHref)' == ''">./</VaultStaticBaseHref>
+    </PropertyGroup>
+
+    <Target Name="PrepareVaultStaticPwaAssets" AfterTargets="LagoonPreBuild" BeforeTargets="_ComputeServiceWorkerAssetsManifestInputs">
+      <ReadLinesFromFile File="$(MSBuildProjectDirectory)\wwwroot\_vroot\index.html">
+        <Output TaskParameter="Lines" ItemName="_VaultIndexLines" />
+      </ReadLinesFromFile>
+      <ItemGroup>
+        <_VaultIndexLines Update="@(_VaultIndexLines)">
+          <Transformed>$([System.String]::Copy('%(Identity)').Replace('{APP_NAME}', '$(VaultStaticAppName)').Replace('{BASE_HREF}', '$(VaultStaticBaseHref)'))</Transformed>
+        </_VaultIndexLines>
+      </ItemGroup>
+      <WriteLinesToFile File="$(IntermediateOutputPath)static-index.html" Lines="@(_VaultIndexLines->'%(Transformed)')" Overwrite="true" Encoding="UTF-8" />
+      <Copy SourceFiles="$(MSBuildProjectDirectory)\wwwroot\_vroot\icons.svg" DestinationFiles="$(IntermediateOutputPath)static-icons.svg" SkipUnchangedFiles="true" />
+      <Copy SourceFiles="$(MSBuildProjectDirectory)\wwwroot\_vroot\styles.css" DestinationFiles="$(IntermediateOutputPath)static-styles.css" SkipUnchangedFiles="true" />
+      <Copy SourceFiles="$(MSBuildProjectDirectory)\wwwroot\_vroot\main.min.js" DestinationFiles="$(IntermediateOutputPath)static-main.min.js" SkipUnchangedFiles="true" />
+      <ItemGroup>
+        <Content Include="$(IntermediateOutputPath)static-index.html">
+          <Link>wwwroot\index.html</Link>
+          <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+          <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        </Content>
+        <Content Include="$(IntermediateOutputPath)static-icons.svg">
+          <Link>wwwroot\icons.svg</Link>
+          <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+          <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        </Content>
+        <Content Include="$(IntermediateOutputPath)static-styles.css">
+          <Link>wwwroot\styles.css</Link>
+          <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+          <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        </Content>
+        <Content Include="$(IntermediateOutputPath)static-main.min.js">
+          <Link>wwwroot\main.min.js</Link>
+          <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+          <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        </Content>
+      </ItemGroup>
+    </Target>
+
+</Project>

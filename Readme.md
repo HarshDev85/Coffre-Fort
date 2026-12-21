@@ -1,49 +1,49 @@
-﻿# Vault / Mon coffre-fort
+﻿# Coffre personnel
 
-## Development
+Gestionnaire de mots de passe local-first avec Lagoon Toolkit. La solution applicative contient `Vault.Core` (modèle, règles métier, recherche, contrats) et `Vault.Web` (Blazor WebAssembly, composants Lagoon, interop navigateur et PWA). Il n’y a ni API ni projet serveur.
 
-The default admin account is described by the `Seed:Admin` section of `Server/appsettings.json`
-(`Email`, `FirstName`, `LastName`, and `UserName` when the users are identified by their user name). It is
-created at startup only when its password (`Seed:Admin:Password`) is defined. The password key is only in
-`Server/appsettings.Development.json`, as a reference to the `DEV_APP_PWD` secret: run in the `Server` folder
-(user secrets shared by `Server`, `Model` and `Batch`):
+## Prérequis
 
-```bash
-dotnet user-secrets set "DEV_APP_PWD" "<password>"
+- SDK .NET 10
+- Node.js pour la publication Release Lagoon
+- Feed NuGet Lagoon configuré par `NuGet.Config`
+- Outil global `LGN` (`dotnet tool install -g LGN`); l’outil requis dans cet environnement est déjà installé
+
+## Développement
+
+```powershell
+dotnet restore Vault.sln
+dotnet run --project Vault.Web/Vault.Web.csproj
 ```
 
-Elsewhere, define the `Seed__Admin__Password` environment variable (or a vault entry).
-`lgn new` generates this password and stores it as a user secret; read it again with
-`dotnet user-secrets list` in the `Server` folder.
+Ouvre l’URL HTTPS affichée par le DevServer. `localhost` est un contexte sécurisé accepté par Web Crypto. Le service worker est activé pour Release afin de ne pas cacher les modifications pendant le développement.
 
-The admin account signs in with its e-mail address (`Seed:Admin:Email`) when users are identified by
-e-mail, with its user name (`Seed:Admin:UserName`) otherwise.
+## Publication statique PWA
 
-To skip the login page in development, set `"Impersonate": { "Enabled": true }` in
-`Server/appsettings.Development.json`: the application opens with the identity described in that
-section (`Login`, `Email`, `FirstName`, `LastName`, `Claims`), which references the admin account
-(`${Seed:Admin:Email}`, ...). Debug builds only.
+```powershell
+dotnet publish Vault.Web/Vault.Web.csproj -c Release
+```
+
+Publie le contenu de `Vault.Web/bin/Release/net10.0/publish/wwwroot` sur un hôte statique HTTPS. Pour un sous-chemin, configure par exemple `-p:VaultStaticBaseHref=/coffre/`; à la racine, la valeur relative `./` convient. La cible de publication crée un index à la racine à partir du template Lagoon `_vroot` et remplace les marqueurs d’application/base. Le service worker Lagoon met en cache les ressources statiques du shell, pas les données déchiffrées.
+
+Le premier chargement doit être en ligne pour installer l’application et remplir le cache. IndexedDB est propre à chaque navigateur/appareil : exporter régulièrement un fichier `.enc` vers une sauvegarde indépendante. Effacer les données du navigateur sans sauvegarde détruit le coffre local.
+
+## Données et sécurité
+
+- IndexedDB reçoit uniquement l’enveloppe chiffrée `.enc`; les fiches déchiffrées restent en mémoire pendant le déverrouillage.
+- Web Crypto utilise PBKDF2-SHA-256, 600 000 itérations par défaut (configurables dans `Vault.Web/wwwroot/appsettings.json`), un salt de 16 octets et AES-256-GCM avec un IV neuf de 12 octets à chaque chiffrement.
+- La recherche locale ignore casse et accents et ne porte que sur `Label`, `Username`, `Url` et `Description`, jamais sur `Password`.
+- Le mot de passe maître n’est pas enregistré ni envoyé à un service. Choisis une phrase secrète longue et unique.
+- Le fichier `.enc` expose uniquement les métadonnées KDF/cipher/date; les fiches sont dans le ciphertext authentifié.
+- Aucun SDK analytique ni journal applicatif de données personnelles n’est intégré.
+
+Le chiffrement protège les données au repos, mais ne protège pas un appareil compromis, une page d’origine malveillante ni un coffre laissé déverrouillé.
 
 ## Tests
 
-The `Tests` project holds the unit tests of the application (xUnit v3, AwesomeAssertions, bUnit through
-`Lagoon.Testing.UI`, server and database through `Lagoon.Testing.Server`). They need neither a browser nor a
-database server: by default the database is an in-memory SQLite database (`Tests/Helpers/TestDatabase.cs`),
-whatever the database provider of the application, and the server is started in memory
-(`Tests/Helpers/TestServer.cs`), where the API are called as simulated users (`TestUser`).
-
-```bash
-dotnet test
+```powershell
+dotnet test Vault.sln
+node --test Tests/JavaScript/vaultCrypto.test.mjs
 ```
 
-- `dotnet test --coverage` collects the code coverage.
-- `dotnet test --filter-class "*DataSeeder*"` runs a subset (also `--filter-method`, `--filter-namespace`).
-
-The tests run on Microsoft Testing Platform (see `global.json`).
-
-The `LAGOON_TEST_DATABASE` environment variable selects the database of the tests, without changing them:
-
-- `sqlite` (default): in-memory SQLite database, whose schema is created from the model (the migrations are not run).
-- `docker`: the database engine of the application in a Docker container, with the migrations of the application
-  (needs Docker; not available when the application uses SQLite).
-- `none`: the tests using the database are skipped.
+Les tests .NET couvrent la recherche (dont l’exclusion du mot de passe) et la logique de verrouillage/persistance. Les tests Node couvrent le format crypto, le round-trip, la fraîcheur du salt/IV et le rejet d’altérations.

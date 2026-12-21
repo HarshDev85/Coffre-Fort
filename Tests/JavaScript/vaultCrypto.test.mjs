@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+const { encrypt, decrypt } = await import("../../Vault.Web/wwwroot/js/vaultCrypto.js");
+
+test("encryption uses the versioned format and fresh salt and IV", async () => {
+    const plaintext = JSON.stringify([{ id: "sample", password: "test-only" }]);
+    const timestamp = new Date().toISOString();
+    const first = JSON.parse(await encrypt(plaintext, "test master phrase", timestamp, 600000));
+    const second = JSON.parse(await encrypt(plaintext, "test master phrase", timestamp, 600000));
+
+    assert.equal(first.schemaVersion, 1);
+    assert.equal(first.kdf, "PBKDF2-SHA256");
+    assert.equal(first.iterations, 600000);
+    assert.equal(first.cipher, "AES-256-GCM");
+    assert.equal(Buffer.from(first.salt, "base64").length, 16);
+    assert.equal(Buffer.from(first.iv, "base64").length, 12);
+    assert.notEqual(first.salt, second.salt);
+    assert.notEqual(first.iv, second.iv);
+    assert.equal(await decrypt(JSON.stringify(first), "test master phrase"), plaintext);
+});
+
+test("wrong password and authenticated metadata changes are rejected", async () => {
+    const encrypted = JSON.parse(await encrypt("[]", "test master phrase", new Date().toISOString(), 600000));
+
+    await assert.rejects(() => decrypt(JSON.stringify(encrypted), "wrong phrase"));
+
+    encrypted.updatedAt = new Date(Date.now() + 1000).toISOString();
+    await assert.rejects(() => decrypt(JSON.stringify(encrypted), "test master phrase"));
+});

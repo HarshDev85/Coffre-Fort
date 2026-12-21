@@ -1,0 +1,86 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<root>
+  <xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns="" id="root">
+    <xsd:element name="string">
+      <xsd:complexType>
+        <xsd:attribute name="key" use="required" type="xsd:string"/>
+        <xsd:attribute id="fr-FR" name="fr" use="required" type="xsd:string"/>
+        <xsd:attribute id="en-US" name="en" use="required" type="xsd:string"/>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+
+  <!-- Pages -->
+  <string key="pageHomeTitle" fr="Coffre personnel" en="Personal vault" />
+  <string key="vaultPageNotFound" fr="Cette page n’existe pas." en="This page does not exist." />
+  <string key="vaultAppTitle" fr="Coffre personnel" en="Personal vault" />
+  <string key="vaultBrandCaption" fr="Vos accès, en privé" en="Your credentials, kept private" />
+  <string key="vaultLocalStorage" fr="Stocké sur cet appareil" en="Stored on this device" />
+  <string key="vaultLock" fr="Verrouiller" en="Lock" />
+  <string key="vaultEntriesTitle" fr="Mes accès" en="My credentials" />
+  <string key="vaultSearch" fr="Rechercher un accès…" en="Search credentials…" />
+  <string key="vaultEmptyList" fr="Aucun accès enregistré." en="No credentials yet." />
+  <string key="vaultEmptyListHint" fr="Ajoutez votre première fiche pour commencer." en="Add your first entry to get started." />
+  <string key="vaultNoSearchResults" fr="Aucun résultat pour cette recherche." en="No results for this search." />
+  <string key="vaultEntryCount" fr="{0} fiche(s)" en="{0} entries" />
+  <string key="vaultNewEntry" fr="Nouvelle fiche" en="New entry" />
+  <string key="vaultNoUsername" fr="Sans identifiant" en="No username" />
+  <string key="vaultCreateHeading" fr="Créer votre coffre" en="Create your vault" />
+  <string key="vaultUnlockHeading" fr="Ouvrir votre coffre" en="Open your vault" />
+  <string key="vaultCreateDescription" fr="Choisissez une phrase secrète longue et unique. Elle ne sera jamais enregistrée." en="Choose a long, unique passphrase. It will never be stored." />
+  <string key="vaultUnlockDescription" fr="Déverrouillez le coffre conservé sur cet appareil avec votre phrase secrète." en="Unlock the vault stored on this device with your master passphrase." />
+  <string key="vaultMasterPassword" fr="Phrase secrète" en="Master passphrase" />
+  <string key="vaultCreate" fr="Créer le coffre" en="Create vault" />
+  <string key="vaultUnlock" fr="Déverrouiller" en="Unlock" />
+  <string key="vaultOpening" fr="Ouverture…" en="Opening…" />
+  <string key="vaultImportDivider" fr="ou importer une sauvegarde" en="or import a backup" />
+  <string key="vaultChooseFile" fr="Sélectionner un fichier .enc" en="Choose an .enc file" />
+  <string key="vaultImportAndUnlock" fr="Déverrouiller et importer" en="Unlock and import" />
+  <string key="vaultImportAndUnlock" fr="Déverrouiller et importer" en="Unlock and import" />
+  <string key="vaultEntryDetails" fr="Fiche d’accès" en="Credential entry" />
+  <string key="vaultEdit" fr="Modifier" en="Edit" />
+  <string key="vaultDelete" fr="Supprimer" en="Delete" />
+  <string key="vaultUsername" fr="Identifiant" en="Username" />
+  <string key="vaultPassword" fr="Mot de passe" en="Password" />
+  <string key="vaultShowPassword" fr="Afficher" en="Show" />
+  <string key="vaultHidePassword" fr="Masquer" en="Hide" />
+  <string key="vaultCopyPassword" fr="Copier le mot de passe" en="Copy password" />
+  <string key="vaultUrl" fr="Adresse web" en="Website" />
+  <string key="vaultDescription" fr="Description" en="Description" />
+  <string key="vaultCreatedAt" fr="Créée" en="Created" />
+  <string key="vaultUpdatedAt" fr="Modifiée" en="Updated" />
+  <string key="vaultNoSelectionTitle" fr="Un espace à vous" en="Your private space" />
+  <string key="vaultNoSelectionDescription" fr="Sélectionnez une fiche ou ajoutez un accès. Les données restent chiffrées sur cet appareil." en="Select an entry or add a credential. Data stays encrypted on this device." />
+  <string key="vaultAddEntry" fr="Ajouter un accès" en="Add credential" />
+  <string key="vaultNewEntryTitle" fr="Nouvelle fiche" en="New entry" />
+  <string key="vaultEditEntryTitle" fr="Modifier la fiche" en="Edit entry" />
+  <string key="vaultLabel" fr="Nom" en="Label" />
+  <string key="vaultSave" fr="Enregistrer" en="Save" />
+  <string key="vaultCancel" fr="Annuler" en="Cancel" />
+  <string key="vaultExport" fr="Exporter .enc" en="Export .enc" />
+  <string key="vaultImportPassword" fr="Phrase secrète du fichier à importer" en="Passphrase for the file to import" />
+  <string key="vaultReplaceVault" fr="Remplacer le coffre par cet import" en="Replace the vault with this import" />
+  <string key="vaultConfirmReplacement" fr="Confirmez-vous le remplacement complet de ce coffre ?" en="Do you want to replace this entire vault?" />
+  <string key="vaultConfirmDelete" fr="Supprimer définitivement cette fiche ?" en="Permanently delete this entry?" />
+  <string key="vaultConfirmReplace" fr="Confirmer le remplacement" en="Confirm replacement" />
+  <string key="vaultPassphraseRequired" fr="Saisissez une phrase secrète." en="Enter a passphrase." />
+  <string key="vaultImportPassphraseRequired" fr="Saisissez la phrase secrète du fichier à importer." en="Enter the passphrase for the file to import." />
+  <string key="vaultRequired" fr="Ce champ est obligatoire." en="This field is required." />
+  <string key="vaultPassphraseRequired" fr="Saisissez une phrase secrète." en="Enter a passphrase." />
+  <string key="vaultImportPassphraseRequired" fr="Saisissez la phrase secrète du fichier à importer." en="Enter the passphrase for the file to import." />
+  <string key="vaultRequired" fr="Ce champ est obligatoire." en="This field is required." />
+  <string key="vaultSecureContextHint" fr="Web Crypto nécessite HTTPS (localhost est accepté). Exportez régulièrement une sauvegarde chiffrée." en="Web Crypto requires HTTPS (localhost is allowed). Export an encrypted backup regularly." />
+  <string key="vaultSaved" fr="Fiche enregistrée dans le coffre chiffré." en="Entry saved to the encrypted vault." />
+  <string key="vaultUpdated" fr="Fiche mise à jour." en="Entry updated." />
+  <string key="vaultDeleted" fr="Fiche supprimée." en="Entry deleted." />
+  <string key="vaultExported" fr="Sauvegarde chiffrée exportée." en="Encrypted backup exported." />
+  <string key="vaultImported" fr="Coffre importé et enregistré localement." en="Vault imported and stored locally." />
+  <string key="vaultReplaced" fr="Coffre remplacé par la sauvegarde importée." en="Vault replaced with the imported backup." />
+  <string key="vaultCreated" fr="Coffre créé et déverrouillé." en="Vault created and unlocked." />
+  <string key="vaultUnlocked" fr="Coffre déverrouillé." en="Vault unlocked." />
+  <string key="vaultImportReadError" fr="Impossible de lire ce fichier .enc (20 Mo maximum)." en="Could not read this .enc file (20 MB maximum)." />
+  <string key="vaultCreated" fr="Coffre créé et déverrouillé." en="Vault created and unlocked." />
+  <string key="vaultUnlocked" fr="Coffre déverrouillé." en="Vault unlocked." />
+  <string key="vaultImportReadError" fr="Impossible de lire ce fichier .enc (20 Mo maximum)." en="Could not read this .enc file (20 MB maximum)." />
+
+</root>
