@@ -1,0 +1,15 @@
+﻿<Project>
+
+  <!-- User secrets shared by the Server, Model (dotnet ef) and Batch projects: run dotnet user-secrets set "KEY" "value" in the Server folder -->
+  <PropertyGroup>
+    <UserSecretsId>373F2CFC-6452-4609-A7D3-95E192D6FDD0</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AsyncFixer" Version="2.1.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+</Project>

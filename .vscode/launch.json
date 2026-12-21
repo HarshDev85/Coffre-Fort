@@ -1,0 +1,54 @@
+﻿{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Vault Full Stack",
+      "type": "blazorwasm",
+      "request": "launch",
+      "hosted": true,
+      "browser": "chrome",
+      "preLaunchTask": "build",
+      "program": "${workspaceFolder}/Server/bin/Debug/net10.0/Vault.Server.dll",
+      "cwd": "${workspaceFolder}/Server",
+      "url": "https://localhost:5001",
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "dotNetConfig": {
+        "preLaunchTask": "build"
+      }
+    },
+    {
+      "name": "Vault Server",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build",
+      "program": "${workspaceFolder}/Server/bin/Debug/net10.0/Vault.Server.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}/Server",
+      "stopAtEntry": false,
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "serverReadyAction": {
+        "action": "debugWithChrome",
+        "pattern": "\\bNow listening on:\\s+(https?://\\S+)"
+      }
+    },
+    {
+      "name": "Vault Batch",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-batch",
+      "program": "${workspaceFolder}/Batch/bin/Debug/net10.0/vault.dll",
+      "args": [
+        "-?"
+      ],
+      "cwd": "${workspaceFolder}/Server",
+      "stopAtEntry": false,
+      "env": {
+        "DOTNET_ENVIRONMENT": "Development"
+      }
+    }
+  ]
+}

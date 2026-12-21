@@ -1,0 +1,16 @@
+﻿@inherits LgLayoutComponentBase
+
+@*
+Add the "DefaultLayout" parameter into the "App.razor" file to activate this layout.
+Example :
+    <LgApp DefaultLayout="typeof(PageLayout)" ...
+
+*@
+
+@if (!IsLoading)
+{
+    <div>
+        <LgTitle Text="@Page.Title" />
+    </div>
+}
+@Body
