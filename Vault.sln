@@ -1,0 +1,24 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Vault.Core", "Vault.Core\Vault.Core.csproj", "{27D20321-515E-4935-9A13-E3E09440965B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Vault.Web", "Vault.Web\Vault.Web.csproj", "{3C4EF78E-8FAD-44B5-8391-C684486DDE76}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{27D20321-515E-4935-9A13-E3E09440965B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{27D20321-515E-4935-9A13-E3E09440965B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{27D20321-515E-4935-9A13-E3E09440965B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{27D20321-515E-4935-9A13-E3E09440965B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3C4EF78E-8FAD-44B5-8391-C684486DDE76}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3C4EF78E-8FAD-44B5-8391-C684486DDE76}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3C4EF78E-8FAD-44B5-8391-C684486DDE76}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3C4EF78E-8FAD-44B5-8391-C684486DDE76}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
