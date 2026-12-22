@@ -1,50 +1,69 @@
 ﻿# Coffre-Fort personnel
 
-Gestionnaire de mots de passe local-first avec Lagoon Toolkit. La solution applicative contient `Core/Vault.Core` (modèle, règles métier, recherche, contrats) et `Client/Vault.Client` (Blazor WebAssembly, composants Lagoon, interop navigateur et PWA). Il n’y a ni API ni projet serveur. L'application est sera utilisé sur PC / Mobile.
+Gestionnaire de mots de passe personnel, local-first, construit avec Lagoon Toolkit 4.3 (.NET 10). C'est une PWA Blazor WebAssembly autonome : elle s'installe sur PC et sur mobile, fonctionne hors ligne et ne dépend d'aucun serveur applicatif. L'interface est en français uniquement.
+
+La solution `Vault.sln` contient :
+
+- `Core/Vault.Core` : modèle, règles métier (phrase secrète, recherche, enregistrement, import), contrats de stockage et de chiffrement, sans dépendance à l'interface ;
+- `Client/Vault.Client` : application Blazor WebAssembly, composants Lagoon, interop navigateur (Web Crypto, IndexedDB) et PWA ;
+- `Tests/Vault.Tests` : tests .NET, plus les tests et outils JavaScript de `Tests/JavaScript`.
+
+## Fonctionnalités
+
+- **Création du coffre** : phrase secrète saisie deux fois, d'au moins 6 caractères (`VaultPassphrasePolicy.MinimumLength`), avec un indicateur de robustesse.
+- **Déverrouillage** : le coffre déchiffré reste en mémoire ; un rechargement de la page ou le bouton cadenas du menu le verrouille.
+- **Fiches** : nom, adresse web, identifiant, mot de passe, description ; recherche instantanée ; « Ouvrir le site » ouvre l'adresse dans un nouvel onglet, sans accès à la page du coffre (`noopener`).
+- **Sauvegarde** : export d'un fichier chiffré `.enc`.
+- **Import** : choix du fichier `.enc` puis de sa phrase secrète. Le fichier est déchiffré avant toute confirmation ; s'il existe déjà un coffre sur l'appareil, son remplacement est confirmé avec le nombre de fiches importées. Après l'import, la phrase secrète du fichier devient celle du coffre.
+- **Plusieurs onglets** : un enregistrement est refusé si un autre onglet a modifié le coffre entre-temps ; l'onglet recharge alors le coffre et garde la saisie en cours.
 
 ## Prérequis
 
-- SDK .NET 10
-- Node.js pour la publication Release Lagoon
-- Feed NuGet Lagoon configuré par `NuGet.Config`
-- Outil global `LGN` (`dotnet tool install -g LGN`); l’outil requis dans cet environnement est déjà installé
+- SDK .NET 10 (voir `global.json`)
+- Feed NuGet Lagoon configuré par `NuGet.Config` (aucun identifiant dans le dépôt)
+- Node.js pour les tests JavaScript et la vérification PWA
+- Google Chrome pour `pwa-check.mjs`
 
 ## Développement
 
 ```powershell
 dotnet restore Vault.sln
-dotnet run --project Client/Vault.Client.csproj
+dotnet run --project Client --launch-profile Kestrel.Client
 ```
 
-Ouvre l’URL HTTPS affichée par le DevServer. `localhost` est un contexte sécurisé accepté par Web Crypto. Le service worker est activé pour Release afin de ne pas cacher les modifications pendant le développement.
+L'application répond sur `http://localhost:5100` et `https://localhost:5101`. `localhost` est un contexte sécurisé accepté par Web Crypto. En Debug, le service worker est un simple bouchon, pour que les modifications ne soient pas masquées par le cache.
 
-## Publication statique PWA
+Arrêter `dotnet run` avant de recompiler : les fichiers sont verrouillés. Après une modification SCSS, recharger avec Ctrl+F5.
+
+## Publication
 
 ```powershell
 dotnet publish Client -c Release -o publish
 ```
 
-Publie le contenu de `publish/wwwroot` (environ 30 Mo) sur un hôte statique HTTPS. Pour un sous-chemin, ajoute par exemple `-p:StandaloneBaseHref=/coffre/` (avec les deux `/`). La publication crée l’index à la racine à partir du template Lagoon `_vroot` et liste les fichiers mis en cache par le service worker. Le service worker Lagoon met en cache les ressources statiques de l’application, jamais les données déchiffrées. Pour livrer une nouvelle version, incrémente `<Version>` dans `Client/Vault.Client.csproj` et remplace tout le contenu hébergé : les utilisateurs voient le bandeau « Une nouvelle version de l’application est disponible. Recharger ».
+La sortie se termine par deux lignes de `Tools/PrepareStaticSite.cs` (`index.html: base href ...` et `service-worker-assets.js: N files cached offline ...`). Le livrable est le contenu de `publish/wwwroot`, environ 30 Mo : il ne demande ni .NET ni base de données sur l'hébergement.
 
-Tester le site publié, puis vérifier le service worker, l’installabilité et le hors-ligne dans un Chrome headless isolé :
+- Pour un sous-chemin, ajouter par exemple `-p:StandaloneBaseHref=/coffre/` (avec les deux `/`).
+- Pour livrer une nouvelle version, incrémenter `<Version>` dans `Client/Vault.Client.csproj` et remplacer **tout** le contenu hébergé. À la visite suivante, la nouvelle version se télécharge en arrière-plan et le bandeau « Une nouvelle version de l'application est disponible. Recharger » permet de l'activer. Le coffre enregistré est conservé.
 
-```powershell
-node Tests/JavaScript/static-server.mjs publish/wwwroot
-node Tests/JavaScript/pwa-check.mjs http://127.0.0.1:4173/
-```
+## Hébergement
 
-Le premier chargement doit être en ligne pour installer l’application et remplir le cache. IndexedDB est propre à chaque navigateur/appareil : exporter régulièrement un fichier `.enc` vers une sauvegarde indépendante. Effacer les données du navigateur sans sauvegarde détruit le coffre local.
+- Le site doit être servi en **HTTPS** (ou sur `localhost`) : Web Crypto et le service worker l'exigent. Ouvrir `index.html` directement en `file://` ne fonctionne pas.
+- N'importe quel serveur de fichiers statiques convient (NAS, Caddy, Nginx, IIS…).
+- Le premier chargement doit être en ligne pour remplir le cache ; ensuite l'application démarre hors ligne, et peut être installée depuis Chrome ou Edge (« Installer l'application »).
+- Il y a **un coffre par origine et par navigateur** (base IndexedDB `coffre-vault`). Le même site ouvert dans un autre navigateur, un autre profil ou sur un autre appareil a son propre coffre : passer de l'un à l'autre par export / import d'un fichier `.enc`.
+- Effacer les données du navigateur sans sauvegarde détruit le coffre local : exporter régulièrement un fichier `.enc` vers une sauvegarde indépendante.
 
 ## Données et sécurité
 
-- IndexedDB reçoit uniquement l’enveloppe chiffrée `.enc`; les fiches déchiffrées restent en mémoire pendant le déverrouillage.
+- IndexedDB reçoit uniquement l'enveloppe chiffrée ; les fiches déchiffrées et la phrase secrète restent en mémoire pendant le déverrouillage, et disparaissent au verrouillage ou au rechargement.
 - Web Crypto utilise PBKDF2-SHA-256, 600 000 itérations par défaut (configurables dans `Client/wwwroot/appsettings.json`), un salt de 16 octets et AES-256-GCM avec un IV neuf de 12 octets à chaque chiffrement.
-- La recherche locale ignore casse et accents et ne porte que sur `Label`, `Username`, `Url` et `Description`, jamais sur `Password`.
-- Le mot de passe maître n’est pas enregistré ni envoyé à un service. Choisis une phrase secrète longue et unique.
-- Le fichier `.enc` expose uniquement les métadonnées KDF/cipher/date; les fiches sont dans le ciphertext authentifié.
-- Aucun SDK analytique ni journal applicatif de données personnelles n’est intégré.
+- Le fichier `.enc` n'expose que les métadonnées KDF / cipher / date ; les fiches sont dans le ciphertext authentifié.
+- La recherche ignore casse et accents et ne porte que sur le nom, l'identifiant, l'adresse web et la description, jamais sur le mot de passe.
+- La phrase secrète n'est ni enregistrée ni envoyée à un service : si elle est oubliée, le coffre ne peut pas être ouvert. Choisir une phrase longue et unique.
+- Aucun serveur applicatif, aucun SDK analytique, aucun journal de données personnelles.
 
-Le chiffrement protège les données au repos, mais ne protège pas un appareil compromis, une page d’origine malveillante ni un coffre laissé déverrouillé.
+Le chiffrement protège les données au repos, mais ne protège ni un appareil compromis, ni une page d'origine malveillante, ni un coffre laissé déverrouillé.
 
 ## Tests
 
@@ -53,4 +72,18 @@ dotnet test Vault.sln
 node --test Tests/JavaScript/vaultCrypto.test.mjs
 ```
 
-Les tests .NET couvrent la recherche (dont l’exclusion du mot de passe) et la logique de verrouillage/persistance. Les tests Node couvrent le format crypto, le round-trip, la fraîcheur du salt/IV et le rejet d’altérations.
+- Les tests .NET couvrent la recherche (dont l'exclusion du mot de passe), la politique de phrase secrète, le verrouillage et la persistance, la vérification d'un import sans effet de bord, et les conflits entre deux onglets.
+- Les tests Node couvrent le format crypto, le round-trip, la fraîcheur du salt / IV et le rejet des altérations.
+
+Vérification du site publié (service worker, cache, installabilité, démarrage et création d'un coffre hors ligne), dans un Chrome headless isolé avec un profil temporaire :
+
+```powershell
+node Tests/JavaScript/static-server.mjs publish/wwwroot
+node Tests/JavaScript/pwa-check.mjs http://127.0.0.1:4173/
+```
+
+Pour vérifier aussi la mise à jour, passer en deuxième argument une commande de publication d'une autre version (`"dotnet publish Client -c Release -o publish -p:Version=9.9.9"`) et en troisième le dossier du dépôt (`.`), puis republier normalement.
+
+## Suivi
+
+Le plan de durcissement et son avancement sont dans `Docs/Plans/Vault-Hardening-Plan.md`.
