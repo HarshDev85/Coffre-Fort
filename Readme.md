@@ -1,6 +1,6 @@
-﻿# Coffre personnel
+﻿# Coffre-Fort personnel
 
-Gestionnaire de mots de passe local-first avec Lagoon Toolkit. La solution applicative contient `Vault.Core` (modèle, règles métier, recherche, contrats) et `Vault.Web` (Blazor WebAssembly, composants Lagoon, interop navigateur et PWA). Il n’y a ni API ni projet serveur.
+Gestionnaire de mots de passe local-first avec Lagoon Toolkit. La solution applicative contient `Vault.Core` (modèle, règles métier, recherche, contrats) et `Vault.Web` (Blazor WebAssembly, composants Lagoon, interop navigateur et PWA). Il n’y a ni API ni projet serveur. L'application est sera utilisé sur PC / Mobile.
 
 ## Prérequis
 
