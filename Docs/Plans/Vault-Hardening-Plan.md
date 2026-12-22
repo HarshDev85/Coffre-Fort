@@ -97,11 +97,15 @@ Files: `Core/VaultService.cs`, `Tests/Core/VaultServiceTests.cs`, `Client/Compon
 Files: `Core/VaultService.cs`, `Core/VaultContracts.cs`, `Core/VaultException.cs`, `Client/wwwroot/js/vaultStorage.js`, `Client/Services/IndexedDbVaultStorage.cs`, `Client/Services/VaultErrors.cs`, `Client/Pages/Index.razor.cs`, `Client/Dico.xml`, `Tests/Core/VaultServiceTests.cs`.
 
 ### 1.5 Make the PWA installable and verify offline mode
-- [ ] Generate icons 192×192 and 512×512 (+ a `maskable` variant) and declare them with `sizes` and `purpose` in `manifest.json`.
-- [ ] `dotnet publish -c Release`, serve with `Tests/JavaScript/static-server.mjs`, check: installable, works offline after first load, update flow.
-- [ ] Check the `lgn-pwa` skill for the recommended standalone setup (service worker, `LocalServerRoutesHandler`) and decide whether to replace the current workarounds (anonymous auth providers, fake `api/-/configuration`).
+- [x] Icons 192×192 and 512×512 declared with `sizes` and `purpose: "any maskable"` in `manifest.json` (done with the branding).
+- [x] `dotnet publish Client -c Release -o publish`: 159 files cached offline (out of 160), about 30 MB. Served with `Tests/JavaScript/static-server.mjs`.
+- [x] Checked in an isolated headless Chrome (temporary profile) with the new `Tests/JavaScript/pwa-check.mjs` (2026-12-22): service worker activated and controlling the page, 159 cache entries, no manifest error, **no installability error**; offline: the app starts, Web Crypto available, a vault can be created and the unlock form comes back after a reload, no console error.
+- [x] Update flow: with a new version published while the page is open, the new service worker is downloaded and waits; Lagoon shows "Une nouvelle version de l'application est disponible. Recharger"; the click activates it, reloads the page, removes the old cache and keeps the stored vault. To deliver a version: increment `<Version>` and replace all the hosted files.
+- [x] Standalone setup: already aligned with the `lgn-pwa` template (`Client/Standalone`, `Tools/PrepareStaticSite.cs`, targets of the `.csproj`); the old workarounds are gone.
+- [x] Readme: publish command, `StandaloneBaseHref` (was the obsolete `VaultStaticBaseHref`), test commands, new version delivery.
+- [ ] To do by the user: check the "Installer l'application" prompt in their own Chrome/Edge (`node Tests/JavaScript/static-server.mjs publish/wwwroot`, then http://127.0.0.1:4173/); headless Chrome reports no installability error but cannot show the prompt.
 
-Files: `Client/wwwroot/manifest.json`, `Client/wwwroot/*.png`, possibly `Client/Main.cs`.
+Files: `Tests/JavaScript/pwa-check.mjs`, `Readme.md`.
 
 ---
 
