@@ -1,6 +1,6 @@
 # Vault hardening plan
 
-Status: **Not started** — created 2026-12-22 from the project review against the initial MVP spec.
+Status: **Phase 0 done** (except the manual offline check) — created 2026-12-22 from the project review against the initial MVP spec.
 Branch: `feature/vault-hardening` (from `develop`).
 
 Baseline at creation: build OK, 4 .NET tests and 2 Node tests passing. The MVP matches the spec
@@ -20,37 +20,38 @@ assets, all SHA-256 hashes match). Observed with `dotnet run` + `curl`: Debug mo
 Reference to read first: `lgn-pwa/references/architecture.md`. Load `lgn-toolkit` before editing.
 
 ### 0.1 Fix the development mode (Debug)
-- [ ] Replace the custom `PrepareVaultStaticPwaAssets` target with the template's `LagoonStandaloneDevRoot` (Debug only, copies `_vroot` to `obj/.../standalone-dev`, `Content` with `Link` **and** `ContentRoot`).
-- [ ] Rename properties to `StandaloneAppName` / `StandaloneBaseHref`; decide base href (`/` as in the template vs current `./`).
-- [ ] Check: `bin/Debug/net10.0/Vault.Web.staticwebassets.runtime.json` maps `index.html`, `styles.css`, `icons.svg` to `standalone-dev`; `dotnet run` serves `index.html` without `{BASE_HREF}` / `{APP_NAME}` and non-empty `styles.css`.
+- [x] Replace the custom `PrepareVaultStaticPwaAssets` target with the template's `LagoonStandaloneDevRoot` (Debug only, copies `_vroot` to `obj/.../standalone-dev`, `Content` with `Link` **and** `ContentRoot`).
+- [x] Rename properties to `StandaloneAppName` / `StandaloneBaseHref`; decide base href (`/` as in the template vs current `./`).
+- [x] Check: `bin/Debug/net10.0/Vault.Web.staticwebassets.runtime.json` maps `index.html`, `styles.css`, `icons.svg` to `standalone-dev`; `dotnet run` serves `index.html` without `{BASE_HREF}` / `{APP_NAME}` and non-empty `styles.css`.
 
-Current symptom: `index.html` served raw with `{BASE_HREF}` / `{APP_NAME}`; `styles.css`, `icons.svg`, `main.min.js` return 200 with an empty body.
+Symptom before the fix: `index.html` served raw with `{BASE_HREF}` / `{APP_NAME}`; `styles.css`, `icons.svg`, `main.min.js` return 200 with an empty body.
 
 ### 0.2 Add the post-publish step
-- [ ] Copy `Tools/PrepareStaticSite.cs` from the template and add the `LagoonStandaloneSite` target (`AfterTargets="Publish"`).
-- [ ] Check: publish output ends with the two `PrepareStaticSite` lines; `_vroot` duplicates no longer cached by the Service Worker.
+- [x] Copy `Tools/PrepareStaticSite.cs` from the template and add the `LagoonStandaloneSite` target (`AfterTargets="Publish"`).
+- [x] Check: publish output ends with the two `PrepareStaticSite` lines; `_vroot` duplicates no longer cached by the Service Worker.
 
 ### 0.3 Answer Lagoon server routes in the browser
-- [ ] Add `Standalone/LocalServerRoutesHandler.cs` (answers `api/-/configuration` and `ping/204`), wired in `Main.OnConfigureHttpClient`.
-- [ ] Remove `wwwroot/api/-/configuration` and the `OnLoadRemoteConfigurationAsync` override.
+- [x] Add `Standalone/LocalServerRoutesHandler.cs` (answers `api/-/configuration` and `ping/204`), wired in `Main.OnConfigureHttpClient`.
+- [x] Remove `wwwroot/api/-/configuration` and the `OnLoadRemoteConfigurationAsync` override.
 
-Current symptom: `ping/204` is unanswered → 404 or `index.html` (200) on a static host → Lagoon reports a lost session when coming back to the tab without an active Service Worker.
+Symptom before the fix: `ping/204` is unanswered → 404 or `index.html` (200) on a static host → Lagoon reports a lost session when coming back to the tab without an active Service Worker.
 
 ### 0.4 Replace the anonymous authentication by the local user
-- [ ] Add `Standalone/LocalAuthenticationStateProvider.cs` (fixed local user, also `IAccessTokenProvider`), registered **before** `base.RegisterOpenIdConnectProvider(...)`.
-- [ ] Remove `AnonymousAuthenticationStateProvider`, `AnonymousAccessTokenProvider` and `[AllowAnonymous]` on `Index`.
-- [ ] Note: this user is not a security mechanism; the master passphrase protects the vault.
+- [x] Add `Standalone/LocalAuthenticationStateProvider.cs` (fixed local user, also `IAccessTokenProvider`), registered **before** `base.RegisterOpenIdConnectProvider(...)`.
+- [x] Remove `AnonymousAuthenticationStateProvider`, `AnonymousAccessTokenProvider` and `[AllowAnonymous]` on `Index`.
+- [x] Note: this user is not a security mechanism; the master passphrase protects the vault.
 
 ### 0.5 Align configuration files
-- [ ] `wwwroot/appsettings.json`: add the `App` section (`Name`, `EnvironmentName`, `EnvironmentColor`), keep `VaultEncryption`.
-- [ ] `Properties/launchSettings.json`: single `Kestrel.Client` profile (5100/5101, `launchBrowser: false`); update `.vscode/launch.json` accordingly.
-- [ ] `global.json`: SDK `10.0.400`.
-- [ ] `Main.cs`: add `OnConfigureBehavior`; fix duplicated `<summary>`.
-- [ ] `Shared/MenuConfiguration.razor.cs` (code-behind, as in the template).
+- [x] `wwwroot/appsettings.json`: add the `App` section (`Name` only — see decisions log), keep `VaultEncryption`.
+- [x] `Properties/launchSettings.json`: single `Kestrel.Client` profile (5100/5101, `launchBrowser: false`); update `.vscode/launch.json` accordingly.
+- [x] `global.json`: SDK `10.0.400`.
+- [x] `Main.cs`: add `OnConfigureBehavior`; fix duplicated `<summary>`.
+- [x] `Shared/MenuConfiguration.razor.cs` (code-behind, as in the template).
 
 ### 0.6 Validate
-- [ ] `dotnet build Vault.Web` without error; `dotnet run` checked in the browser.
-- [ ] Clean `dotnet publish -c Release`, then the offline check-list of `lgn-pwa/references/exploitation.md` in Chrome/Edge (Service Worker active, cache, deep reload offline, no `api/` error in the console).
+- [x] `dotnet build Vault.Web` without error; `dotnet run` checked in the browser.
+- [x] Clean `dotnet publish -c Release`: both `PrepareStaticSite` lines printed, 155 assets cached, all hashes match, no `_vroot`/`api` entries; published site served statically starts without error.
+- [ ] Offline check-list of `lgn-pwa/references/exploitation.md` in Chrome/Edge (Service Worker active, cache, deep reload offline). **Not done**: the Claude built-in browser does not register Service Workers — to be run manually.
 
 ---
 
@@ -139,6 +140,8 @@ Files: `Vault.Web/wwwroot/manifest.json`, `Vault.Web/wwwroot/*.png`, possibly `V
 
 ## Phase 4 — Code quality / DESIRADE standards
 
+- [ ] Fix `"#vaultEntryCount".Translate(...)` in `Index.razor` (key passed with `#` → displays `##vaultEntryCount(fr)`; must be `"vaultEntryCount".Translate(...)`).
+- [ ] Page layout classes (`shell`, `topbar`, `workspace`, `sidebar`, `detail`, `field-grid`…) have no style in `resources/styles/main.scss`: rebuild the layout with Lagoon components (`LgFrame`, `LgSplitContainer`…) or add the SCSS.
 - [ ] Remove duplicate keys in `Vault.Web/Dico.xml` (`vaultImportAndUnlock`, `vaultPassphraseRequired`, `vaultImportPassphraseRequired`, `vaultRequired`, `vaultCreated`, `vaultUnlocked`, `vaultImportReadError`).
 - [ ] Remove dead code: `Tests/Services/FooServiceTests.cs`, unused `Shared/PageLayout`, empty `resources/main-js/sample.js`, empty Readme placeholders.
 - [ ] XML documentation on all public types/members (`Vault.Core`, Web services); fix duplicated `<summary>` in `Main.cs`; consider `GenerateDocumentationFile=true`.
@@ -158,4 +161,8 @@ Files: `Vault.Web/wwwroot/manifest.json`, `Vault.Web/wwwroot/*.png`, possibly `V
 
 ## Decisions log
 
-_(record decisions and deviations here as work progresses)_
+- 2026-12-22 — Phase 0: base href set to `/` as in the `lgn-pwa` template (was `./`). For a sub-path host (e.g. GitHub Pages `/repo/`), publish with `-p:StandaloneBaseHref=/repo/`.
+- 2026-12-22 — Phase 0: `App.EnvironmentName` / `EnvironmentColor` not set: a personal production app should not show a permanent "DEV" badge.
+- 2026-12-22 — Phase 0: `Vault.Web` / `Vault.Core` names kept (template uses `Client`): `Vault.Core` is the UI-agnostic library required by the spec; the solution stays a `.sln`.
+- 2026-12-22 — Phase 0: explicit reference to `Microsoft.AspNetCore.Components.WebAssembly.Authentication` 10.0.16 (aligned with the other ASP.NET packages; the template uses 10.0.15).
+- 2026-12-22 — Phase 0: `LocalServerRoutesHandler.CreateResponse` takes `HttpContent?` (project has `Nullable` enabled, the template does not).
