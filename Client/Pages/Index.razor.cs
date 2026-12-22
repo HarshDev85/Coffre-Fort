@@ -12,24 +12,18 @@ namespace Vault.Client.Pages;
 public partial class Index : LgPage
 {
 
-    private const long MaximumImportBytes = 20 * 1024 * 1024;
-
     /// <summary>
     /// Placeholder displayed instead of a hidden password (its length is not revealed).
     /// </summary>
     private const string PASSWORD_MASK = "••••••••••••";
-    private readonly List<string> _allowedExtensions = [".enc"];
     private bool _hasExistingVault;
     // The lock screen waits for the storage check: otherwise the creation form flashes before the unlock form
     private bool _vaultChecked;
     private bool _busy;
     private bool _editing;
     private bool _revealPassword;
-    private bool _confirmImport;
     private readonly UnlockForm _unlockForm = new();
-    private string _importPassword = string.Empty;
     private string _query = string.Empty;
-    private string? _importJson;
     private PasswordEntry? _selectedEntry;
     private EntryDraft _draft = new();
 
@@ -232,11 +226,8 @@ public partial class Index : LgPage
     private void ClearUnlockedState()
     {
         _query = string.Empty;
-        _importJson = null;
-        _confirmImport = false;
         _unlockForm.MasterPassword = string.Empty;
         _unlockForm.Confirmation = string.Empty;
-        _importPassword = string.Empty;
         _draft = new();
         _selectedEntry = null;
         _editing = false;
@@ -396,106 +387,18 @@ public partial class Index : LgPage
         }
     }
 
-    private async Task ReadImportFileAsync(IFileListEntry[] files)
-    {
-        _importJson = null;
-        _confirmImport = false;
-        if (files.Length != 1 || files[0].Size > MaximumImportBytes)
-        {
-            ShowWarning("#vaultImportReadError");
-            return;
-        }
-
-        try
-        {
-            using var reader = new StreamReader(files[0].Data);
-            _importJson = await reader.ReadToEndAsync();
-        }
-        catch (IOException)
-        {
-            ShowWarning("#vaultImportReadError");
-        }
-    }
-
     /// <summary>
-    /// Import a backup from the lock screen, with the passphrase typed in the unlock field; a vault already
-    /// stored on this device is only replaced once the replacement is confirmed.
+    /// A backup was imported: the vault is stored and unlocked, with the entries of the backup.
     /// </summary>
-    /// <param name="args">The action arguments.</param>
-    private async Task ImportWhileLockedAsync(ActionEventArgs args)
+    private void OnImported()
     {
-        if (_importJson is null || (_hasExistingVault && !_confirmImport))
-        {
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(_unlockForm.MasterPassword))
-        {
-            ShowWarning("#vaultImportPassphraseRequired");
-            return;
-        }
-
-        _busy = true;
-        try
-        {
-            await VaultService.ImportAsync(_importJson, _unlockForm.MasterPassword, args.CancellationToken);
-            _hasExistingVault = true;
-            _selectedEntry = null;
-            _importJson = null;
-            _confirmImport = false;
-            _unlockForm.MasterPassword = string.Empty;
-            _unlockForm.Confirmation = string.Empty;
-            ShowSuccess("#vaultImported");
-        }
-        catch (Exception ex)
-        {
-            ShowVaultError(ex);
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
-
-    private void ArmImport(ActionEventArgs args)
-    {
-        _confirmImport = true;
-    }
-
-    private async Task ImportIntoUnlockedAsync(ActionEventArgs args)
-    {
-        if (_importJson is null || string.IsNullOrWhiteSpace(_importPassword))
-        {
-            ShowWarning("#vaultImportPassphraseRequired");
-            return;
-        }
-
-        _busy = true;
-        try
-        {
-            await VaultService.ImportAsync(_importJson, _importPassword, args.CancellationToken);
-            _selectedEntry = null;
-            _query = string.Empty;
-            _importJson = null;
-            _importPassword = string.Empty;
-            _confirmImport = false;
-            ShowSuccess("#vaultReplaced");
-        }
-        catch (Exception ex)
-        {
-            ShowVaultError(ex);
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
-
-    private void CancelImport(ActionEventArgs args)
-    {
-        _importJson = null;
-        _importPassword = string.Empty;
-        _confirmImport = false;
+        _hasExistingVault = true;
+        _query = string.Empty;
+        _selectedEntry = null;
+        _editing = false;
+        _detailRequested = false;
+        _unlockForm.MasterPassword = string.Empty;
+        _unlockForm.Confirmation = string.Empty;
     }
 
     private void CancelEdit(ActionEventArgs args)

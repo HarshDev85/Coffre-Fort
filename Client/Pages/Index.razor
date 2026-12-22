@@ -36,33 +36,7 @@
 		</LgFrame>
 
 		<LgFrame Title="#vaultImportTitle" IconName="@IconNames.All.Hdd" Collapsable="true" DefaultCollapsed="true" ChildCssClass="vault-stack">
-			<LgInputFile Label="#vaultChooseFile" ActionMessage="#vaultChooseFile" AllowedFileExtensions="@_allowedExtensions"
-						 AllowMultipleFiles="false" MaxUploadSize="@MaximumImportBytes" UploadMode="UploadMode.Manual"
-						 OnChange="ReadImportFileAsync" UploadIconName="@IconNames.All.FileEarmarkLock" />
-			@if (_importJson is not null)
-			{
-				@* A vault already stored on this device is only replaced after an explicit confirmation *@
-				@if (_hasExistingVault && !_confirmImport)
-				{
-					<div class="vault-actions vault-actions-end">
-						<LgButton Text="#vaultReplaceVault" Kind="ButtonKind.Secondary" OnClick="ArmImport" />
-					</div>
-				}
-				else if (_hasExistingVault)
-				{
-					<LgLabel Text="#vaultConfirmReplacement" CssClass="vault-warning" />
-					<div class="vault-actions vault-actions-end">
-						<LgButton Text="#vaultCancel" IconName="@IconNames.Cancel" Kind="ButtonKind.Secondary" OnClick="CancelImport" />
-						<LgButton Text="#vaultConfirmReplace" Kind="ButtonKind.Error" Disabled="@_busy" OnClick="ImportWhileLockedAsync" />
-					</div>
-				}
-				else
-				{
-					<div class="vault-actions vault-actions-end">
-						<LgButton Text="#vaultImportAndUnlock" IconName="@IconNames.All.Unlock" Disabled="@_busy" OnClick="ImportWhileLockedAsync" />
-					</div>
-				}
-			}
+			<VaultImportPanel ReplacesVault="@_hasExistingVault" OnImported="OnImported" />
 		</LgFrame>
 	</div>
 }
@@ -203,27 +177,7 @@ else if (VaultService.IsUnlocked)
 				<LgToolbarButton Text="#vaultExport" IconName="@IconNames.All.Download" Disabled="@_busy" OnClick="ExportAsync" />
 			</Toolbar>
 			<ChildContent>
-				<LgInputFile Label="#vaultChooseFile" ActionMessage="#vaultChooseFile" AllowedFileExtensions="@_allowedExtensions"
-							 AllowMultipleFiles="false" MaxUploadSize="@MaximumImportBytes" UploadMode="UploadMode.Manual"
-							 OnChange="ReadImportFileAsync" UploadIconName="@IconNames.All.FileEarmarkLock" />
-				@if (_importJson is not null)
-				{
-					<LgPasswordBox Label="#vaultImportPassword" @bind-Value="_importPassword" />
-					@if (!_confirmImport)
-					{
-						<div class="vault-actions vault-actions-end">
-							<LgButton Text="#vaultReplaceVault" Kind="ButtonKind.Secondary" OnClick="ArmImport" />
-						</div>
-					}
-					else
-					{
-						<LgLabel Text="#vaultConfirmReplacement" CssClass="vault-warning" />
-						<div class="vault-actions vault-actions-end">
-							<LgButton Text="#vaultCancel" IconName="@IconNames.Cancel" Kind="ButtonKind.Secondary" OnClick="CancelImport" />
-							<LgButton Text="#vaultConfirmReplace" Kind="ButtonKind.Error" Disabled="@_busy" OnClick="ImportIntoUnlockedAsync" />
-						</div>
-					}
-				}
+				<VaultImportPanel ReplacesVault="true" OnImported="OnImported" />
 			</ChildContent>
 		</LgFrame>
 	</div>

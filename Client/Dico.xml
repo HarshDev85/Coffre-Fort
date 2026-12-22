@@ -70,8 +70,9 @@
   <string key="vaultExport" fr="Exporter .enc" />
   <string key="vaultChooseFile" fr="Sélectionner un fichier .enc" />
   <string key="vaultImportPassword" fr="Phrase secrète du fichier à importer" />
+  <string key="vaultImportPassphraseHint" fr="Après l'import, cette phrase secrète deviendra celle du coffre." />
   <string key="vaultReplaceVault" fr="Remplacer le coffre par cet import" />
-  <string key="vaultConfirmReplacement" fr="Confirmez-vous le remplacement complet de ce coffre ?" />
+  <string key="vaultConfirmReplacement" fr="Le coffre actuel sera entièrement remplacé par ce fichier ({0} fiche(s)), et sa phrase secrète deviendra celle du fichier. Confirmez-vous ?" />
   <string key="vaultConfirmReplace" fr="Confirmer le remplacement" />
 
   <!-- Validation and warnings -->

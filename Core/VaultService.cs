@@ -159,13 +159,32 @@ public sealed class VaultService
             ?? throw new VaultException(VaultErrorCode.StorageFailed);
     }
 
+    /// <summary>
+    /// Check that a backup file can be imported with a passphrase, without changing anything.
+    /// </summary>
+    /// <remarks>
+    /// Used before asking to confirm the replacement of the stored vault: a wrong passphrase or an invalid
+    /// file is reported at once (<see cref="VaultErrorCode.DecryptionFailed"/>, <see cref="VaultErrorCode.InvalidContent"/>...).
+    /// </remarks>
+    /// <param name="encryptedFileJson">The content of the backup file.</param>
+    /// <param name="password">The passphrase of the backup file.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The number of entries of the backup.</returns>
+    public async Task<int> VerifyImportAsync(string encryptedFileJson, string password, CancellationToken cancellationToken = default)
+    {
+        var entries = await ReadBackupAsync(encryptedFileJson, password, cancellationToken);
+        return entries.Count;
+    }
+
+    /// <summary>
+    /// Replace the stored vault by a backup file; the passphrase of the file becomes the passphrase of the vault.
+    /// </summary>
+    /// <param name="encryptedFileJson">The content of the backup file.</param>
+    /// <param name="password">The passphrase of the backup file.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     public async Task ImportAsync(string encryptedFileJson, string password, CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(password);
-        ArgumentException.ThrowIfNullOrWhiteSpace(encryptedFileJson);
-
-        var plaintext = await _crypto.DecryptAsync(encryptedFileJson, password, cancellationToken);
-        var entries = DeserializeEntries(plaintext);
+        var entries = await ReadBackupAsync(encryptedFileJson, password, cancellationToken);
 
         await _storage.SaveAsync(encryptedFileJson, cancellationToken);
         _entries = entries;
@@ -191,6 +210,15 @@ public sealed class VaultService
             _iterations,
             cancellationToken);
         await _storage.SaveAsync(encryptedFile, cancellationToken);
+    }
+
+    private async Task<List<PasswordEntry>> ReadBackupAsync(string encryptedFileJson, string password, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(password);
+        ArgumentException.ThrowIfNullOrWhiteSpace(encryptedFileJson);
+
+        var plaintext = await _crypto.DecryptAsync(encryptedFileJson, password, cancellationToken);
+        return DeserializeEntries(plaintext);
     }
 
     private void EnsureUnlocked()

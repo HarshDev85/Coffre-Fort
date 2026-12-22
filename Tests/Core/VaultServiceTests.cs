@@ -120,6 +120,26 @@ public sealed class VaultServiceTests
         Assert.Empty(vault.Search(null));
     }
 
+    [Fact]
+    public async Task Verifying_an_import_checks_the_passphrase_without_changing_the_vault()
+    {
+        var storage = new MemoryVaultStorage();
+        var crypto = new TestCryptoService();
+        var vault = new VaultService(storage, crypto, new VaultEncryptionOptions());
+        await vault.UnlockAsync("test master phrase", Xunit.TestContext.Current.CancellationToken);
+        var stored = await storage.LoadAsync(Xunit.TestContext.Current.CancellationToken);
+        var json = """
+            [{ "id": "8f2b3a52-1c1e-4d43-9f3e-3f1d1b3c9a10", "label": "A", "password": "p", "createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z" }]
+            """;
+        var backup = await crypto.EncryptAsync(json, "test master phrase", DateTimeOffset.UtcNow);
+
+        await Assert.ThrowsAsync<CryptographicException>(() => vault.VerifyImportAsync(backup, "wrong passphrase", Xunit.TestContext.Current.CancellationToken));
+        Assert.Equal(1, await vault.VerifyImportAsync(backup, "test master phrase", Xunit.TestContext.Current.CancellationToken));
+
+        Assert.Equal(stored, await storage.LoadAsync(Xunit.TestContext.Current.CancellationToken));
+        Assert.Empty(vault.Search(null));
+    }
+
     private sealed class MemoryVaultStorage : IVaultStorage
     {
         private string? _value;
