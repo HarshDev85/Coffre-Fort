@@ -103,7 +103,7 @@ Files: `Core/VaultService.cs`, `Core/VaultContracts.cs`, `Core/VaultException.cs
 - [x] Update flow: with a new version published while the page is open, the new service worker is downloaded and waits; Lagoon shows "Une nouvelle version de l'application est disponible. Recharger"; the click activates it, reloads the page, removes the old cache and keeps the stored vault. To deliver a version: increment `<Version>` and replace all the hosted files.
 - [x] Standalone setup: already aligned with the `lgn-pwa` template (`Client/Standalone`, `Tools/PrepareStaticSite.cs`, targets of the `.csproj`); the old workarounds are gone.
 - [x] Readme: publish command, `StandaloneBaseHref` (was the obsolete `VaultStaticBaseHref`), test commands, new version delivery.
-- [ ] To do by the user: check the "Installer l'application" prompt in their own Chrome/Edge (`node Tests/JavaScript/static-server.mjs publish/wwwroot`, then http://127.0.0.1:4173/); headless Chrome reports no installability error but cannot show the prompt.
+- [x] Installation checked by the user in their own browser on the published site (http://127.0.0.1:4173/, 2026-12-22): the app installs.
 
 Files: `Tests/JavaScript/pwa-check.mjs`, `Readme.md`.
 
