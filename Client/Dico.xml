@@ -105,6 +105,8 @@
   <string key="vaultErrorCryptoUnavailable" fr="Le chiffrement n’est pas disponible dans ce navigateur. Ouvrez l’application en HTTPS." />
   <string key="vaultErrorStorageUnavailable" fr="Le stockage local du navigateur n’est pas disponible (navigation privée ?)." />
   <string key="vaultErrorStorageFailed" fr="L’enregistrement local du coffre a échoué." />
+  <string key="vaultErrorModifiedElsewhere" fr="Le coffre a été modifié dans un autre onglet : votre modification n’a pas été enregistrée. Le coffre vient d’être rechargé, refaites-la si besoin." />
+  <string key="vaultErrorModifiedElsewhereLocked" fr="Le coffre a été modifié dans un autre onglet puis verrouillé ici : votre modification n’a pas été enregistrée. Ouvrez-le avec sa phrase secrète actuelle." />
   <string key="vaultErrorUnexpected" fr="Une erreur inattendue est survenue. Aucune donnée n’a été modifiée." />
 
 </root>

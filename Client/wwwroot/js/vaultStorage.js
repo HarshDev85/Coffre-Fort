@@ -70,6 +70,40 @@ export function save(encryptedFileJson) {
     return runTransaction("readwrite", store => store.put(encryptedFileJson, recordKey));
 }
 
+/**
+ * Store a vault only if the stored vault is still the expected one. The read and the write share one read-write
+ * transaction: IndexedDB runs such transactions on the same store one after the other, across tabs too.
+ * @param {string|null} expectedFileJson The stored vault the caller last read or wrote (null: none stored).
+ * @param {string} encryptedFileJson The new encrypted vault.
+ * @returns {Promise<boolean>} false, and nothing written, when the stored vault was changed elsewhere.
+ */
+export async function replace(expectedFileJson, encryptedFileJson) {
+    const database = await openDatabase();
+    try {
+        return await new Promise((resolve, reject) => {
+            let replaced = false;
+            try {
+                const transaction = database.transaction(storeName, "readwrite");
+                const store = transaction.objectStore(storeName);
+                const read = store.get(recordKey);
+                read.onsuccess = () => {
+                    if ((read.result ?? null) === (expectedFileJson ?? null)) {
+                        store.put(encryptedFileJson, recordKey);
+                        replaced = true;
+                    }
+                };
+                transaction.oncomplete = () => resolve(replaced);
+                transaction.onerror = () => reject(fail(errorCodes.storageFailed));
+                transaction.onabort = () => reject(fail(errorCodes.storageFailed));
+            } catch {
+                reject(fail(errorCodes.storageFailed));
+            }
+        });
+    } finally {
+        database.close();
+    }
+}
+
 export function clear() {
     return runTransaction("readwrite", store => store.delete(recordKey));
 }

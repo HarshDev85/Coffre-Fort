@@ -217,6 +217,11 @@ public partial class Index : LgPage
         {
             ClearUnlockedState();
         }
+        else if (_selectedEntry is not null)
+        {
+            // The vault may have been reloaded (changed in another tab): show the stored version of the entry
+            _selectedEntry = VaultService.Find(_selectedEntry.Id);
+        }
 
         StateHasChanged();
     }
@@ -493,6 +498,14 @@ public partial class Index : LgPage
     {
         if (exception is OperationCanceledException)
         {
+            return;
+        }
+
+        if (exception is VaultException { Code: VaultErrorCode.ModifiedElsewhere })
+        {
+            // Another tab stored a vault: this page now shows it, or the unlock form when it was locked
+            _hasExistingVault = true;
+            ShowError(VaultService.IsUnlocked ? "#vaultErrorModifiedElsewhere" : "#vaultErrorModifiedElsewhereLocked");
             return;
         }
 

@@ -140,6 +140,63 @@ public sealed class VaultServiceTests
         Assert.Empty(vault.Search(null));
     }
 
+    [Fact]
+    public async Task A_change_made_in_another_tab_is_not_overwritten()
+    {
+        var cancellationToken = Xunit.TestContext.Current.CancellationToken;
+        var storage = new MemoryVaultStorage();
+        var crypto = new TestCryptoService();
+        // Two tabs of the same browser share the same storage
+        var firstTab = new VaultService(storage, crypto, new VaultEncryptionOptions());
+        var secondTab = new VaultService(storage, crypto, new VaultEncryptionOptions());
+        await firstTab.UnlockAsync("test master phrase", cancellationToken);
+        await secondTab.UnlockAsync("test master phrase", cancellationToken);
+
+        await firstTab.AddAsync(NewEntry("First tab"), cancellationToken);
+        var error = await Assert.ThrowsAsync<VaultException>(() => secondTab.AddAsync(NewEntry("Second tab"), cancellationToken));
+
+        Assert.Equal(VaultErrorCode.ModifiedElsewhere, error.Code);
+        // Nothing written by the second tab, which now shows the stored vault
+        Assert.Equal("First tab", Assert.Single(secondTab.Search(null)).Label);
+        Assert.True(secondTab.IsUnlocked);
+
+        // Done again, the change is stored next to the first one
+        await secondTab.AddAsync(NewEntry("Second tab"), cancellationToken);
+        var reopened = new VaultService(storage, crypto, new VaultEncryptionOptions());
+        await reopened.UnlockAsync("test master phrase", cancellationToken);
+        Assert.Equal(["First tab", "Second tab"], reopened.Search(null).Select(entry => entry.Label).Order());
+    }
+
+    [Fact]
+    public async Task A_vault_replaced_with_another_passphrase_in_another_tab_is_locked()
+    {
+        var cancellationToken = Xunit.TestContext.Current.CancellationToken;
+        var storage = new MemoryVaultStorage();
+        var vault = new VaultService(storage, new TestCryptoService(), new VaultEncryptionOptions());
+        await vault.UnlockAsync("test master phrase", cancellationToken);
+        // Another tab imported a backup protected by another passphrase
+        await storage.SaveAsync("other-envelope", cancellationToken);
+
+        var error = await Assert.ThrowsAsync<VaultException>(() => vault.AddAsync(NewEntry("Lost"), cancellationToken));
+
+        Assert.Equal(VaultErrorCode.ModifiedElsewhere, error.Code);
+        Assert.False(vault.IsUnlocked);
+        Assert.Equal("other-envelope", await storage.LoadAsync(cancellationToken));
+    }
+
+    private static PasswordEntry NewEntry(string label)
+    {
+        var now = DateTimeOffset.UtcNow;
+        return new PasswordEntry
+        {
+            Id = Guid.NewGuid(),
+            Label = label,
+            Password = "secret-value",
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+    }
+
     private sealed class MemoryVaultStorage : IVaultStorage
     {
         private string? _value;
@@ -150,6 +207,17 @@ public sealed class VaultServiceTests
         {
             _value = encryptedFileJson;
             return Task.CompletedTask;
+        }
+
+        public Task<bool> ReplaceAsync(string? expectedFileJson, string encryptedFileJson, CancellationToken cancellationToken = default)
+        {
+            if (_value != expectedFileJson)
+            {
+                return Task.FromResult(false);
+            }
+
+            _value = encryptedFileJson;
+            return Task.FromResult(true);
         }
 
         public Task ClearAsync(CancellationToken cancellationToken = default)

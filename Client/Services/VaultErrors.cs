@@ -72,6 +72,7 @@ public static class VaultErrors
             VaultErrorCode.DuplicateEntry => "#vaultErrorDuplicateEntry",
             VaultErrorCode.EntryNotFound => "#vaultErrorEntryNotFound",
             VaultErrorCode.CryptoUnavailable => "#vaultErrorCryptoUnavailable",
+            VaultErrorCode.ModifiedElsewhere => "#vaultErrorModifiedElsewhere",
             VaultErrorCode.StorageUnavailable => "#vaultErrorStorageUnavailable",
             VaultErrorCode.StorageFailed => "#vaultErrorStorageFailed",
             _ => "#vaultErrorUnexpected"

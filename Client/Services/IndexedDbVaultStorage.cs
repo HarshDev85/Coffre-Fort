@@ -34,6 +34,21 @@ public sealed class IndexedDbVaultStorage(IJSRuntime jsRuntime) : IVaultStorage,
         }
     }
 
+    /// <inheritdoc/>
+    public async Task<bool> ReplaceAsync(string? expectedFileJson, string encryptedFileJson, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(encryptedFileJson);
+        try
+        {
+            var module = await GetModuleAsync();
+            return await module.InvokeAsync<bool>("replace", cancellationToken, expectedFileJson, encryptedFileJson);
+        }
+        catch (JSException ex)
+        {
+            throw VaultErrors.FromJs(ex, VaultErrorCode.StorageFailed);
+        }
+    }
+
     public async Task ClearAsync(CancellationToken cancellationToken = default)
     {
         try

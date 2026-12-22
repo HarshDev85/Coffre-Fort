@@ -38,6 +38,12 @@ public enum VaultErrorCode
     /// <summary>The browser cryptography API is unavailable (non-secure context).</summary>
     CryptoUnavailable,
 
+    /// <summary>
+    /// The stored vault was changed elsewhere (another tab) since it was read: nothing was written, and the vault
+    /// was reloaded (or locked when it can no longer be opened with the same passphrase).
+    /// </summary>
+    ModifiedElsewhere,
+
     /// <summary>The local storage is unavailable.</summary>
     StorageUnavailable,
 

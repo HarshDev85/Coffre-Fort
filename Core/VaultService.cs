@@ -10,6 +10,8 @@ public sealed class VaultService
     private readonly int _iterations;
     private List<PasswordEntry>? _entries;
     private string? _masterPassword;
+    // The stored vault as this instance last read or wrote it: a save is refused when the storage holds another one
+    private string? _storedFile;
 
     public VaultService(IVaultStorage storage, ICryptoService crypto, VaultEncryptionOptions options)
     {
@@ -81,6 +83,7 @@ public sealed class VaultService
         var entries = DeserializeEntries(plaintext);
         _entries = entries;
         _masterPassword = password;
+        _storedFile = encryptedFile;
         StateChanged?.Invoke();
     }
 
@@ -97,15 +100,7 @@ public sealed class VaultService
         var now = DateTimeOffset.UtcNow;
         var storedEntry = entry with { CreatedAt = now, UpdatedAt = now };
         entries.Add(storedEntry);
-        try
-        {
-            await SaveAsync(cancellationToken);
-        }
-        catch
-        {
-            entries.Remove(storedEntry);
-            throw;
-        }
+        await SaveChangesAsync(() => entries.Remove(storedEntry), cancellationToken);
     }
 
     public async Task UpdateAsync(PasswordEntry entry, CancellationToken cancellationToken = default)
@@ -118,21 +113,14 @@ public sealed class VaultService
             throw new VaultException(VaultErrorCode.EntryNotFound);
         }
 
-        var previousEntry = _entries[index];
-        _entries[index] = entry with
+        var entries = _entries;
+        var previousEntry = entries[index];
+        entries[index] = entry with
         {
             CreatedAt = previousEntry.CreatedAt,
             UpdatedAt = DateTimeOffset.UtcNow
         };
-        try
-        {
-            await SaveAsync(cancellationToken);
-        }
-        catch
-        {
-            _entries[index] = previousEntry;
-            throw;
-        }
+        await SaveChangesAsync(() => entries[index] = previousEntry, cancellationToken);
     }
 
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
@@ -141,22 +129,14 @@ public sealed class VaultService
         var entries = _entries!;
         var previousEntries = entries.ToList();
         entries.RemoveAll(entry => entry.Id == id);
-        try
-        {
-            await SaveAsync(cancellationToken);
-        }
-        catch
-        {
-            _entries = previousEntries;
-            throw;
-        }
+        await SaveChangesAsync(() => _entries = previousEntries, cancellationToken);
     }
 
     public async Task<string> ExportAsync(CancellationToken cancellationToken = default)
     {
-        await SaveAsync(cancellationToken);
-        return await _storage.LoadAsync(cancellationToken)
-            ?? throw new VaultException(VaultErrorCode.StorageFailed);
+        EnsureUnlocked();
+        await SaveChangesAsync(() => { }, cancellationToken);
+        return _storedFile!;
     }
 
     /// <summary>
@@ -189,6 +169,7 @@ public sealed class VaultService
         await _storage.SaveAsync(encryptedFileJson, cancellationToken);
         _entries = entries;
         _masterPassword = password;
+        _storedFile = encryptedFileJson;
         StateChanged?.Invoke();
     }
 
@@ -196,6 +177,7 @@ public sealed class VaultService
     {
         _entries = null;
         _masterPassword = null;
+        _storedFile = null;
         StateChanged?.Invoke();
     }
 
@@ -209,7 +191,63 @@ public sealed class VaultService
             DateTimeOffset.UtcNow,
             _iterations,
             cancellationToken);
-        await _storage.SaveAsync(encryptedFile, cancellationToken);
+        if (!await _storage.ReplaceAsync(_storedFile, encryptedFile, cancellationToken))
+        {
+            throw new VaultException(VaultErrorCode.ModifiedElsewhere);
+        }
+
+        _storedFile = encryptedFile;
+    }
+
+    /// <summary>
+    /// Store the entries changed in memory; on failure the change is undone, except when the vault was changed
+    /// elsewhere: the stored vault is then reloaded instead (see <see cref="VaultErrorCode.ModifiedElsewhere"/>).
+    /// </summary>
+    /// <param name="rollback">Undo the change made in memory.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    private async Task SaveChangesAsync(Action rollback, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await SaveAsync(cancellationToken);
+        }
+        catch (VaultException ex) when (ex.Code == VaultErrorCode.ModifiedElsewhere)
+        {
+            await ReloadAsync(cancellationToken);
+            throw;
+        }
+        catch
+        {
+            rollback();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Read again the stored vault with the current passphrase; lock the vault when it is gone or can no longer be
+    /// opened with it (replaced by an import with another passphrase).
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    private async Task ReloadAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var storedFile = await _storage.LoadAsync(cancellationToken);
+            if (storedFile is not null)
+            {
+                var plaintext = await _crypto.DecryptAsync(storedFile, _masterPassword!, cancellationToken);
+                _entries = DeserializeEntries(plaintext);
+                _storedFile = storedFile;
+                StateChanged?.Invoke();
+                return;
+            }
+        }
+        catch (Exception)
+        {
+            // The vault cannot be read again: it is locked below
+        }
+
+        Lock();
     }
 
     private async Task<List<PasswordEntry>> ReadBackupAsync(string encryptedFileJson, string password, CancellationToken cancellationToken)
