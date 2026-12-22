@@ -86,12 +86,15 @@ Files: `Client/Pages/Index.razor(.cs)`.
 Files: `Core/VaultService.cs`, `Tests/Core/VaultServiceTests.cs`, `Client/Components/VaultImportPanel.razor(.cs)`, `Client/Pages/Index.razor(.cs)`, `Client/_Imports.razor`, `Client/Dico.xml`.
 
 ### 1.4 Prevent lost writes with several tabs open
-- [ ] Before each save, reload the stored envelope and compare its `updatedAt` with the one known at unlock/last save; on mismatch, abort and ask the user to reload (no silent overwrite).
-- [ ] Track the last known `updatedAt` in `VaultService` (exposed through `ICryptoService`/envelope parsing, Core must stay UI-agnostic).
-- [ ] Optional: `BroadcastChannel` in `vaultStorage.js` to lock/refresh other tabs.
-- [ ] Tests: concurrent modification detected with an in-memory storage.
+- [x] Each save is a compare-and-swap: `IVaultStorage.ReplaceAsync(expected, new)` writes only if the stored vault is still the one this tab last read or wrote. In `vaultStorage.js` (`replace`) the read and the write share one IndexedDB read-write transaction, so two tabs cannot interleave.
+- [x] Deviation: `VaultService` keeps the whole stored envelope (`_storedFile`), not its `updatedAt`: exact comparison, no envelope parsing in Core.
+- [x] On conflict (`VaultErrorCode.ModifiedElsewhere`) nothing is written; the tab reloads the stored vault with its passphrase (or locks itself when it can no longer open it: vault cleared, or replaced by an import with another passphrase). The entry form keeps the typed change: saving again applies it on top of the other tab's change.
+- [x] Messages: `vaultErrorModifiedElsewhere` (reloaded) and `vaultErrorModifiedElsewhereLocked` (locked).
+- [x] Tests: two `VaultService` instances on one in-memory storage (change refused then applied again, both entries kept); vault replaced with another passphrase → locked, storage untouched.
+- [x] Checked in the browser with two tabs on a throwaway vault (127.0.0.1, 2026-12-22): second tab's save refused with the message, list reloaded, form kept, second save stored, both entries present after reopening.
+- [ ] Optional, not done: `BroadcastChannel` in `vaultStorage.js` to refresh the other tabs as soon as one saves (today a tab sees the change at its next save).
 
-Files: `Core/VaultService.cs`, `Core/VaultContracts.cs`, `Client/wwwroot/js/vaultStorage.js`.
+Files: `Core/VaultService.cs`, `Core/VaultContracts.cs`, `Core/VaultException.cs`, `Client/wwwroot/js/vaultStorage.js`, `Client/Services/IndexedDbVaultStorage.cs`, `Client/Services/VaultErrors.cs`, `Client/Pages/Index.razor.cs`, `Client/Dico.xml`, `Tests/Core/VaultServiceTests.cs`.
 
 ### 1.5 Make the PWA installable and verify offline mode
 - [ ] Generate icons 192×192 and 512×512 (+ a `maskable` variant) and declare them with `sizes` and `purpose` in `manifest.json`.
