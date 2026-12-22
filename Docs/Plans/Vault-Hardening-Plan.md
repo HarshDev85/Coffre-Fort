@@ -58,12 +58,13 @@ Symptom before the fix: `ping/204` is unanswered → 404 or `index.html` (200) o
 ## Phase 1 — Critical (data-loss risks)
 
 ### 1.1 Confirm the master passphrase on vault creation
-- [ ] Add a "confirm passphrase" field on the lock screen when no vault exists (`_hasExistingVault == false`).
-- [ ] Refuse creation if both values differ.
-- [ ] Enforce a minimum length (e.g. 12 characters) in `Vault.Core` (`VaultService.UnlockAsync` when creating), not only in the UI.
-- [ ] Optional: simple strength hint (length / character classes), no external library.
-- [ ] Dico keys FR/EN for the new labels and messages.
-- [ ] Tests: creation rejected under minimum length.
+- [x] Add a "confirm passphrase" field on the lock screen when no vault exists (`_hasExistingVault == false`).
+- [x] Refuse creation if both values differ (`#vaultPassphraseMismatch`).
+- [x] Enforce a minimum length in `Vault.Core` (`VaultPassphrasePolicy.MinimumLength`, currently 6; counted in text elements; `VaultService.UnlockAsync` throws `VaultErrorCode.PassphraseTooShort` when creating), also checked by the UI before submitting. Unlocking an existing vault or importing a file is not affected.
+- [x] Strength hint (`VaultPassphrasePolicy.Evaluate`: too short / fair / good / strong, from length and kinds of characters, no library; length thresholds `GoodLength` / `MixedStrongLength` / `StrongLength` derived from `MinimumLength` (+2 / +4 / +8), kinds thresholds `GoodKinds` = 2 / `StrongKinds` = 3): thin `LgProgress` gauge with a coloured text below the first field.
+- [x] Dico keys FR/EN: `vaultConfirmMasterPassword`, `vaultPassphraseMismatch`, `vaultErrorPassphraseTooShort`, `vaultStrength*`; the minimum is a `{0}` parameter filled from `MinimumLength` (`Translate(args)`, `VaultErrors.GetMessage`), never written in the Dico; `vaultCreateDescription` states it and that a forgotten passphrase cannot be recovered.
+- [x] Tests (written against `MinimumLength`, not a fixed value): creation rejected under the minimum length, new vault stored at creation, strength levels and length of an emoji (`VaultPassphrasePolicyTests`).
+- [x] Also (2026-12-22): a new vault is stored as soon as it is created (empty), so the confirmed passphrase is kept and the next visit shows the unlock form; the lock screen waits for the storage check before rendering (no flash of the creation form). Checked in the browser on a throwaway vault (127.0.0.1): too short refused, mismatch refused, creation, reload → unlock form, unlock.
 
 Files: `Core/VaultService.cs`, `Client/Pages/Index.razor(.cs)`, `Client/Dico.xml`.
 
@@ -155,7 +156,7 @@ Files: `Client/wwwroot/manifest.json`, `Client/wwwroot/*.png`, possibly `Client/
 - [x] Branding (2026-12-22): vault icon (`wwwroot/icons/icon.svg` source, 192/512 PNG declared in `manifest.json` as any maskable, `icon.png` 180px, `favicon.ico` as a 16x16 pixel-art vault made with `lgn-favicon`) and "HarshDev" header logo (`images/header-logo.png`, 250x74 transparent), and a dark-text variant (`images/about-logo.png`, shown 36px high) listed before Desirade in the About window (`DevelopedByLogoUri`) to make the app installable. Not yet checked: install prompt in Chrome / Edge (Debug serves a stub service worker; offline needs the Release publish).
 - [x] Styles split (2026-12-22): `main.scss` only sets `$custom-rgaa` and imports `layout.scss` (navy palette over Lagoon.UI.Custom, logos, header gradient) then `vault.scss` (frame fixes and vault page styles; field focus colour now follows `$primary`). Icon, favicon and HarshDev logos recoloured to the navy palette. Loading screen: navy gradient (`$auth-step-container-bg`) and the application name kept on one line on phones; manifest `theme_color` / `background_color` set to navy.
 - [x] Lock menu item is icon only (2026-12-22): `HideRootLevelText="false"` removed, the text stays as tooltip. Checked: reloading the page locks the vault (key and decrypted entries only live in memory).
-- Note: a new vault is only stored once its first entry is saved; until then any passphrase "creates" it again after locking. Covered by 1.1 (confirm the passphrase on creation).
+- Note (solved by 1.1): a new vault was only stored once its first entry was saved; it is now stored at creation.
 - [x] Remove duplicate keys in `Client/Dico.xml` (`vaultImportAndUnlock`, `vaultPassphraseRequired`, `vaultImportPassphraseRequired`, `vaultRequired`, `vaultCreated`, `vaultUnlocked`, `vaultImportReadError`); dead key `vaultPageNotFound` removed; keys grouped by screen with comments. Done 2026-12-22.
 - [x] User-facing error texts translated (2026-12-22): `Vault.Core` throws `VaultException` with a `VaultErrorCode`; the JS modules throw stable codes (`VAULT_*`) mapped by `VaultErrors.FromJs`; `Index` shows `#vaultError*` keys through `ShowError` instead of `ShowException`. Tests added (.NET + Node).
 - [ ] Remove dead code: `Tests/Services/FooServiceTests.cs`, unused `Shared/PageLayout`, empty `resources/main-js/sample.js`, empty Readme placeholders.
