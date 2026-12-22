@@ -69,8 +69,9 @@ Symptom before the fix: `ping/204` is unanswered → 404 or `index.html` (200) o
 Files: `Core/VaultService.cs`, `Client/Pages/Index.razor(.cs)`, `Client/Dico.xml`.
 
 ### 1.2 Confirm import from the locked screen
-- [ ] When a local vault already exists, `ImportWhileLockedAsync` must require an explicit confirmation (same pattern as `ArmImport` / `vaultConfirmReplacement`) before overwriting.
-- [ ] When no local vault exists, no confirmation is needed.
+- [x] When a local vault already exists, `ImportWhileLockedAsync` requires an explicit confirmation (same pattern as the unlocked import: "Remplacer le coffre par cet import" → `vaultConfirmReplacement` + Annuler / "Confirmer le remplacement"); the method itself refuses to run without it.
+- [x] When no local vault exists, no confirmation is needed ("Déverrouiller et importer" as before).
+- [x] Checked in the browser on a throwaway vault (127.0.0.1, 2026-12-22): stored vault → only the replace button; cancel keeps the stored vault; confirm replaces it and opens the imported entries; no stored vault → direct import button.
 
 Files: `Client/Pages/Index.razor(.cs)`.
 
