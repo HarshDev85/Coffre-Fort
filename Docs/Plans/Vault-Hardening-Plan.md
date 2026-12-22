@@ -11,6 +11,49 @@ Legend: `[ ]` todo · `[x]` done · `[~]` in progress · `[-]` dropped (give the
 
 ---
 
+## Phase 0 — Realign the Lagoon PWA standalone foundation (`lgn-pwa`)
+
+Audit of 2026-12-22 against the `lgn-pwa` reference template (`~/.claude/skills/lgn-pwa/templates/project`).
+Verified: Release publish is sound (root `index.html` with placeholders replaced, 161 Service Worker
+assets, all SHA-256 hashes match). Observed with `dotnet run` + `curl`: Debug mode is broken.
+
+Reference to read first: `lgn-pwa/references/architecture.md`. Load `lgn-toolkit` before editing.
+
+### 0.1 Fix the development mode (Debug)
+- [ ] Replace the custom `PrepareVaultStaticPwaAssets` target with the template's `LagoonStandaloneDevRoot` (Debug only, copies `_vroot` to `obj/.../standalone-dev`, `Content` with `Link` **and** `ContentRoot`).
+- [ ] Rename properties to `StandaloneAppName` / `StandaloneBaseHref`; decide base href (`/` as in the template vs current `./`).
+- [ ] Check: `bin/Debug/net10.0/Vault.Web.staticwebassets.runtime.json` maps `index.html`, `styles.css`, `icons.svg` to `standalone-dev`; `dotnet run` serves `index.html` without `{BASE_HREF}` / `{APP_NAME}` and non-empty `styles.css`.
+
+Current symptom: `index.html` served raw with `{BASE_HREF}` / `{APP_NAME}`; `styles.css`, `icons.svg`, `main.min.js` return 200 with an empty body.
+
+### 0.2 Add the post-publish step
+- [ ] Copy `Tools/PrepareStaticSite.cs` from the template and add the `LagoonStandaloneSite` target (`AfterTargets="Publish"`).
+- [ ] Check: publish output ends with the two `PrepareStaticSite` lines; `_vroot` duplicates no longer cached by the Service Worker.
+
+### 0.3 Answer Lagoon server routes in the browser
+- [ ] Add `Standalone/LocalServerRoutesHandler.cs` (answers `api/-/configuration` and `ping/204`), wired in `Main.OnConfigureHttpClient`.
+- [ ] Remove `wwwroot/api/-/configuration` and the `OnLoadRemoteConfigurationAsync` override.
+
+Current symptom: `ping/204` is unanswered → 404 or `index.html` (200) on a static host → Lagoon reports a lost session when coming back to the tab without an active Service Worker.
+
+### 0.4 Replace the anonymous authentication by the local user
+- [ ] Add `Standalone/LocalAuthenticationStateProvider.cs` (fixed local user, also `IAccessTokenProvider`), registered **before** `base.RegisterOpenIdConnectProvider(...)`.
+- [ ] Remove `AnonymousAuthenticationStateProvider`, `AnonymousAccessTokenProvider` and `[AllowAnonymous]` on `Index`.
+- [ ] Note: this user is not a security mechanism; the master passphrase protects the vault.
+
+### 0.5 Align configuration files
+- [ ] `wwwroot/appsettings.json`: add the `App` section (`Name`, `EnvironmentName`, `EnvironmentColor`), keep `VaultEncryption`.
+- [ ] `Properties/launchSettings.json`: single `Kestrel.Client` profile (5100/5101, `launchBrowser: false`); update `.vscode/launch.json` accordingly.
+- [ ] `global.json`: SDK `10.0.400`.
+- [ ] `Main.cs`: add `OnConfigureBehavior`; fix duplicated `<summary>`.
+- [ ] `Shared/MenuConfiguration.razor.cs` (code-behind, as in the template).
+
+### 0.6 Validate
+- [ ] `dotnet build Vault.Web` without error; `dotnet run` checked in the browser.
+- [ ] Clean `dotnet publish -c Release`, then the offline check-list of `lgn-pwa/references/exploitation.md` in Chrome/Edge (Service Worker active, cache, deep reload offline, no `api/` error in the console).
+
+---
+
 ## Phase 1 — Critical (data-loss risks)
 
 ### 1.1 Confirm the master passphrase on vault creation
@@ -107,6 +150,7 @@ Files: `Vault.Web/wwwroot/manifest.json`, `Vault.Web/wwwroot/*.png`, possibly `V
 
 ## Order of work
 
+0. Phase 0 first: it restores the development loop needed for everything else (one commit per item, `build(...)` / `refactor(...)`).
 1. Phase 1 (each item = one commit, `fix(...)` / `feat(...)`).
 2. Phase 3.1 before any real data is stored (format change is cheapest now).
 3. Phase 2.1 then 2.2 → 2.6.
