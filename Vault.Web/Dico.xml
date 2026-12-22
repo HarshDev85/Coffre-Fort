@@ -34,7 +34,6 @@
   <string key="vaultEmptyListHint" fr="Ajoutez votre première fiche pour commencer." en="Add your first entry to get started." />
   <string key="vaultNoSearchResults" fr="Aucun résultat pour cette recherche." en="No results for this search." />
   <string key="vaultNewEntry" fr="Nouvelle fiche" en="New entry" />
-  <string key="vaultNoUsername" fr="Sans identifiant" en="No username" />
   <string key="vaultNoSelectionTitle" fr="Un espace à vous" en="Your private space" />
   <string key="vaultNoSelectionDescription" fr="Sélectionnez une fiche ou ajoutez un accès. Les données restent chiffrées sur cet appareil." en="Select an entry or add a credential. Data stays encrypted on this device." />
 
@@ -52,6 +51,9 @@
   <string key="vaultEditEntryTitle" fr="Modifier la fiche" en="Edit entry" />
   <string key="vaultShowPassword" fr="Afficher" en="Show" />
   <string key="vaultHidePassword" fr="Masquer" en="Hide" />
+  <string key="vaultBackToList" fr="Retour à la liste" en="Back to the list" />
+  <string key="vaultCopyUsername" fr="Copier l’identifiant" en="Copy username" />
+  <string key="vaultOpenUrl" fr="Ouvrir le site" en="Open website" />
   <string key="vaultCopyPassword" fr="Copier le mot de passe" en="Copy password" />
   <string key="vaultEdit" fr="Modifier" en="Edit" />
   <string key="vaultDelete" fr="Supprimer" en="Delete" />

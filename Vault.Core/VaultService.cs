@@ -27,6 +27,11 @@ public sealed class VaultService
         _iterations = options.Iterations;
     }
 
+    /// <summary>
+    /// Raised when the vault is unlocked or locked, so that every view follows the same state.
+    /// </summary>
+    public event Action? StateChanged;
+
     public bool IsUnlocked => _entries is not null && _masterPassword is not null;
 
     public IReadOnlyList<PasswordEntry> Search(string? query)
@@ -50,6 +55,7 @@ public sealed class VaultService
         {
             _entries = [];
             _masterPassword = password;
+            StateChanged?.Invoke();
             return;
         }
 
@@ -57,6 +63,7 @@ public sealed class VaultService
         var entries = DeserializeEntries(plaintext);
         _entries = entries;
         _masterPassword = password;
+        StateChanged?.Invoke();
     }
 
     public async Task AddAsync(PasswordEntry entry, CancellationToken cancellationToken = default)
@@ -145,12 +152,14 @@ public sealed class VaultService
         await _storage.SaveAsync(encryptedFileJson, cancellationToken);
         _entries = entries;
         _masterPassword = password;
+        StateChanged?.Invoke();
     }
 
     public void Lock()
     {
         _entries = null;
         _masterPassword = null;
+        StateChanged?.Invoke();
     }
 
     private async Task SaveAsync(CancellationToken cancellationToken)

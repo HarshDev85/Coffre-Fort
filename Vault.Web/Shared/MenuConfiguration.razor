@@ -6,6 +6,10 @@
         <LgMenuItem Link="Pages.Index.Link()" />
     </Menu>
     <Toolbar>
+        @if (VaultService.IsUnlocked)
+        {
+            <LgMenuItem Text="#vaultLock" IconName="@IconNames.All.Lock" HideRootLevelText="false" OnClick="Lock" />
+        }
 @{
 #if DEBUG
 }

@@ -1,133 +1,171 @@
 ﻿@inherits LgPage
 
-@if (!_isUnlocked)
+@if (!VaultService.IsUnlocked)
 {
-	<LgFrame Title="@(_hasExistingVault ? "#vaultUnlockHeading" : "#vaultCreateHeading")" IconName="@IconNames.All.ShieldLock">
-		<LgLabel Text="@(_hasExistingVault ? "#vaultUnlockDescription" : "#vaultCreateDescription")" />
-		<LgPasswordBox Label="#vaultMasterPassword" @bind-Value="_masterPassword" AutoFocus="true" />
-		<LgButton Text="@(_busy ? "#vaultOpening" : _hasExistingVault ? "#vaultUnlock" : "#vaultCreate")"
-				  IconName="@IconNames.All.Unlock" Disabled="@_busy" OnClick="UnlockAsync" />
-		<LgLabel Text="#vaultSecureContextHint" />
-	</LgFrame>
+	<div class="vault-lock">
+		<LgFrame Title="@(_hasExistingVault ? "#vaultUnlockHeading" : "#vaultCreateHeading")" IconName="@IconNames.All.ShieldLock">
+			@* The form lets the Enter key submit the master passphrase *@
+			<LgEditForm Model="_unlockForm" OnSubmit="UnlockAsync" IgnoreFormTracking="true" CssClass="vault-stack">
+				<LgLabel Text="@(_hasExistingVault ? "#vaultUnlockDescription" : "#vaultCreateDescription")" />
+				<div class="vault-field">
+					<LgPasswordBox Label="#vaultMasterPassword" @bind-Value="_unlockForm.MasterPassword" AutoFocus="true" />
+					<LgButton Text="@(_busy ? "#vaultOpening" : _hasExistingVault ? "#vaultUnlock" : "#vaultCreate")"
+							  IconName="@IconNames.All.Unlock" Disabled="@_busy" IsSubmit="true" />
+				</div>
+				<LgLabel Text="#vaultSecureContextHint" CssClass="vault-hint" />
+			</LgEditForm>
+		</LgFrame>
 
-	<LgFrame Title="#vaultImportTitle" IconName="@IconNames.All.Upload" Collapsable="true" DefaultCollapsed="true">
-		<LgInputFile Label="#vaultChooseFile" ActionMessage="#vaultChooseFile" AllowedFileExtensions="@_allowedExtensions"
-					 AllowMultipleFiles="false" MaxUploadSize="@MaximumImportBytes" UploadMode="UploadMode.Manual"
-					 OnChange="ReadImportFileAsync" />
-		@if (_importJson is not null)
-		{
-			<LgButton Text="#vaultImportAndUnlock" IconName="@IconNames.All.Unlock" Disabled="@_busy" OnClick="ImportWhileLockedAsync" />
-		}
-	</LgFrame>
+		<LgFrame Title="#vaultImportTitle" IconName="@IconNames.All.Hdd" Collapsable="true" DefaultCollapsed="true" ChildCssClass="vault-stack">
+			<LgInputFile Label="#vaultChooseFile" ActionMessage="#vaultChooseFile" AllowedFileExtensions="@_allowedExtensions"
+						 AllowMultipleFiles="false" MaxUploadSize="@MaximumImportBytes" UploadMode="UploadMode.Manual"
+						 OnChange="ReadImportFileAsync" />
+			@if (_importJson is not null)
+			{
+				<div class="vault-actions vault-actions-end">
+					<LgButton Text="#vaultImportAndUnlock" IconName="@IconNames.All.Unlock" Disabled="@_busy" OnClick="ImportWhileLockedAsync" />
+				</div>
+			}
+		</LgFrame>
+	</div>
 }
 else
 {
-	<LgToolbar>
-		<LgToolbarButton Text="#vaultNewEntry" IconName="@IconNames.Add" OnClick="StartNewEntry" />
-		<LgToolbarButton Text="#vaultLock" IconName="@IconNames.All.Lock" Kind="ButtonKind.Secondary" OnClick="Lock" />
-	</LgToolbar>
-
-	<LgSplitContainer StorageKey="sc-vault-entries" Collapsable="true" HeadMinSize="300px" HeadMaxSize="50%" style="height: calc(100vh - 170px)">
-		<HeadContent>
-			<LgTextBox Placeholder="#vaultSearch" AriaLabel="#vaultSearch" OnInput="UpdateSearch" Value="@_query" />
-			<LgListView TItem="PasswordEntry" Items="VisibleEntries" Title="#vaultEntriesTitle" IconName="@IconNames.All.Key"
-						StateId="vault-entry-list" KeyField="Id" ItemMinWidth="100%" AllowPaging="false" ActiveItem="_selectedEntry" ActiveItemChanged="SelectEntry"
-						NoDataTitle="@(_query.Length == 0 ? "#vaultEmptyList" : "#vaultNoSearchResults")"
-						NoDataDescription="@(_query.Length == 0 ? "#vaultEmptyListHint" : string.Empty)">
-				<BodyContent Context="entry">
-					<strong>@entry.Label</strong>
-					<br />
-					@if (string.IsNullOrWhiteSpace(entry.Username))
-					{
-						<LgLabel Text="#vaultNoUsername" />
-					}
-					else
-					{
-						@entry.Username
-					}
-				</BodyContent>
-			</LgListView>
-		</HeadContent>
-		<MainContent>
-			@if (_editing)
-			{
-				<LgFrame Title="@(_draft.Id is null ? "#vaultNewEntryTitle" : "#vaultEditEntryTitle")" IconName="@IconNames.Edit">
-					<LgEditForm Model="_draft" OnValidSubmit="SaveEntryAsync">
-						<div class="row">
-							<div class="col-md-6">
-								<LgTextBox Label="#vaultLabel" MaxLength="160" @bind-Value="_draft.Label" />
+	<div class="@UnlockedCssClass">
+		<LgSplitContainer StorageKey="sc-vault-entries" Collapsable="true" HeadMinSize="340px" HeadMaxSize="50%"
+						  CssClass="vault-split" HeadCssClass="vault-split-head" MainCssClass="vault-split-main">
+			<HeadContent>
+				<div class="vault-field vault-list-actions">
+					<LgTextBox Placeholder="#vaultSearch" AriaLabel="@("vaultSearch".Translate())" OnInput="UpdateSearch" OnKeyUp="SearchKeyUp" Value="@_query" AutoFocus="true" />
+					<LgButton Text="#vaultNewEntry" IconName="@IconNames.Add" OnClick="StartNewEntry" />
+				</div>
+				<LgListView TItem="PasswordEntry" Items="VisibleEntries" Title="#vaultEntriesTitle" IconName="@IconNames.All.Key"
+							StateId="vault-entry-list" KeyField="Id" ItemMinWidth="100%" AllowPaging="false" ActiveItem="_selectedEntry" ActiveItemChanged="SelectEntry"
+							NoDataTitle="@(_query.Length == 0 ? "#vaultEmptyList" : "#vaultNoSearchResults")"
+							NoDataDescription="@(_query.Length == 0 ? "#vaultEmptyListHint" : string.Empty)">
+					<BodyContent Context="entry">
+						<div class="vault-entry-label">@entry.Label</div>
+						@if (!string.IsNullOrWhiteSpace(entry.Username))
+						{
+							<div class="vault-entry-user">@entry.Username</div>
+						}
+					</BodyContent>
+				</LgListView>
+			</HeadContent>
+			<MainContent>
+				@if (IsDetailShown)
+				{
+					@* Only visible on small screens, where the list and the detail are displayed one at a time *@
+					<div class="vault-back">
+						<LgButton Text="#vaultBackToList" IconName="@IconNames.All.ArrowLeft" Kind="ButtonKind.Secondary" ButtonSize="ButtonSize.Small" OnClick="BackToList" />
+					</div>
+				}
+				@if (_editing)
+				{
+					<LgFrame Title="@(_draft.Id is null ? "#vaultNewEntryTitle" : "#vaultEditEntryTitle")" Kind=Kind.Primary  IconName="@IconNames.Edit" CssClass="vault-detail">
+						<LgEditForm Model="_draft" OnValidSubmit="SaveEntryAsync" CssClass="vault-edit-form">
+							<div class="row">
+								<div class="col-lg-6">
+									<LgTextBox Label="#vaultLabel" MaxLength="160" @bind-Value="_draft.Label" AutoFocus="@(!_focusPassword)" />
+								</div>
+								<div class="col-lg-6">
+									<LgTextBox Label="#vaultUrl" MaxLength="2048" @bind-Value="_draft.Url" />
+								</div>
+								<div class="col-lg-6">
+									<LgTextBox Label="#vaultUsername" MaxLength="320" @bind-Value="_draft.Username" />
+								</div>
+								<div class="col-lg-6">
+									<LgPasswordBox Label="#vaultPassword" @bind-Value="_draft.Password" AutoFocus="@_focusPassword" />
+								</div>
 							</div>
-							<div class="col-md-6">
-								<LgTextBox Label="#vaultUsername" MaxLength="320" @bind-Value="_draft.Username" />
-							</div>
-							<div class="col-md-6">
-								<LgPasswordBox Label="#vaultPassword" @bind-Value="_draft.Password" />
-							</div>
-							<div class="col-md-6">
-								<LgTextBox Label="#vaultUrl" MaxLength="2048" @bind-Value="_draft.Url" />
-							</div>
-							<div class="col-12">
+							@* The description fills the remaining height of the frame *@
+							<div class="vault-description">
 								<LgTextBox Label="#vaultDescription" TextMode="TextBoxMode.Multiline" Rows="4" MaxLength="4000" @bind-Value="_draft.Description" />
 							</div>
-						</div>
-						<LgButton Text="#vaultSave" IconName="@IconNames.Save" IsSubmit="true" Disabled="@_busy" />
-						<LgButton Text="#vaultCancel" IconName="@IconNames.Cancel" Kind="ButtonKind.Secondary" OnClick="CancelEdit" />
-					</LgEditForm>
-				</LgFrame>
-			}
-			else if (_selectedEntry is not null)
-			{
-				<LgFrame IconName="@IconNames.All.Key">
-					<TitleContent>@_selectedEntry.Label</TitleContent>
-					<Toolbar>
-						<LgToolbarButton Text="#vaultEdit" IconName="@IconNames.Edit" OnClick="StartEdit" />
-						<LgToolbarButton Text="#vaultDelete" IconName="@IconNames.Delete" Kind="ButtonKind.Error"
-										 ConfirmationMessage="#vaultConfirmDelete" OnClick="DeleteEntryAsync" />
-					</Toolbar>
-					<ChildContent>
-						<div class="row">
-							<div class="col-md-6">
-								<LgTextBox Label="#vaultUsername" ReadOnly="true" Value="@_selectedEntry.Username" />
+							<div class="vault-actions vault-actions-end">
+								<LgButton Text="#vaultCancel" IconName="@IconNames.Cancel" Kind="ButtonKind.Secondary" OnClick="CancelEdit" />
+								<LgButton Text="#vaultSave" IconName="@IconNames.Save" IsSubmit="true" Disabled="@_busy" />
 							</div>
-							<div class="col-md-6">
-								@* A read-only LgPasswordBox renders its value in clear text: show a fixed mask until the user reveals it *@
-								<LgTextBox Label="#vaultPassword" ReadOnly="true" Value="@(_revealPassword ? _selectedEntry.Password : PASSWORD_MASK)" />
-								<LgButton Text="@(_revealPassword ? "#vaultHidePassword" : "#vaultShowPassword")"
-										  IconName="@(_revealPassword ? IconNames.All.EyeSlash : IconNames.All.Eye)"
-										  Kind="ButtonKind.Secondary" OnClick="TogglePassword" />
-								<LgCopyButton Value="@_selectedEntry.Password" Text="#vaultCopyPassword" Kind="ButtonKind.Secondary" />
+						</LgEditForm>
+					</LgFrame>
+				}
+				else if (_selectedEntry is not null)
+				{
+					<LgFrame IconName="@IconNames.All.Key" CssClass="vault-detail">
+						<TitleContent>@_selectedEntry.Label</TitleContent>
+						<Toolbar>
+							<LgToolbarGroup>
+								<LgToolbarButton Text="#vaultDelete" IconName="@IconNames.Delete" Kind="ButtonKind.Error"
+												 ConfirmationMessage="#vaultConfirmDelete" OnClick="DeleteEntryAsync" />
+								<LgToolbarButton Text="#vaultEdit" IconName="@IconNames.Edit" OnClick="StartEdit" />
+							</LgToolbarGroup>
+						</Toolbar>
+						<ChildContent>
+							@* Fields are disabled (not read-only) to keep their frame; their actions sit on the same line *@
+							<div class="row">
+								<div class="col-lg-6">
+									<LgTextBox Label="#vaultLabel" Disabled="true" Value="@_selectedEntry.Label" />
+								</div>
+								<div class="col-lg-6">
+									<div class="vault-field">
+										<LgTextBox Label="#vaultUrl" Disabled="true" Value="@_selectedEntry.Url" />
+										@if (EntryUri is not null)
+										{
+											<LgButton IconName="@IconNames.All.BoxArrowUpRight" Kind="ButtonKind.Secondary" Uri="@EntryUri" Target="_blank"
+													  Tooltip="@("vaultOpenUrl".Translate())" AriaLabel="@("vaultOpenUrl".Translate())" />
+										}
+									</div>
+								</div>
+								<div class="col-lg-6">
+									<div class="vault-field">
+										<LgTextBox Label="#vaultUsername" Disabled="true" Value="@_selectedEntry.Username" />
+										@if (!string.IsNullOrEmpty(_selectedEntry.Username))
+										{
+											<LgCopyButton Value="@_selectedEntry.Username" Text="" IconName="@IconNames.All.Clipboard" Kind="ButtonKind.Secondary"
+														  Tooltip="@("vaultCopyUsername".Translate())" AriaLabel="@("vaultCopyUsername".Translate())" />
+										}
+									</div>
+								</div>
+								<div class="col-lg-6">
+									<div class="vault-field">
+										@* A disabled LgPasswordBox would still hold the password in clear text: show a fixed mask until the user reveals it *@
+										<LgTextBox Label="#vaultPassword" Disabled="true" Value="@(_revealPassword ? _selectedEntry.Password : PASSWORD_MASK)" />
+										<LgButton IconName="@(_revealPassword ? IconNames.All.EyeSlash : IconNames.All.Eye)" Kind="ButtonKind.Secondary" OnClick="TogglePassword"
+												  Tooltip="@((_revealPassword ? "vaultHidePassword" : "vaultShowPassword").Translate())"
+												  AriaLabel="@((_revealPassword ? "vaultHidePassword" : "vaultShowPassword").Translate())" />
+										<LgCopyButton Value="@_selectedEntry.Password" Text="" IconName="@IconNames.All.Clipboard" Kind="ButtonKind.Secondary"
+													  Tooltip="@("vaultCopyPassword".Translate())" AriaLabel="@("vaultCopyPassword".Translate())" />
+									</div>
+								</div>
 							</div>
-							<div class="col-12">
-								@if (EntryUri is not null)
-								{
-									<LgLabel Text="#vaultUrl" />
-									<LgHyperlink Uri="@EntryUri" Target="_blank">@_selectedEntry.Url</LgHyperlink>
-								}
-								else
-								{
-									<LgTextBox Label="#vaultUrl" ReadOnly="true" Value="@_selectedEntry.Url" />
-								}
+							@* The description fills the remaining height of the frame *@
+							<div class="vault-description">
+								<LgTextBox Label="#vaultDescription" Disabled="true" TextMode="TextBoxMode.Multiline" Rows="4" Value="@_selectedEntry.Description" />
 							</div>
-							<div class="col-12">
-								<LgTextBox Label="#vaultDescription" ReadOnly="true" TextMode="TextBoxMode.Multiline" Rows="4" Value="@_selectedEntry.Description" />
+							<div class="row">
+								<div class="col-lg-6">
+									<LgTextBox Label="#vaultCreatedAt" Disabled="true" Value="@FormatDate(_selectedEntry.CreatedAt)" />
+								</div>
+								<div class="col-lg-6">
+									<LgTextBox Label="#vaultUpdatedAt" Disabled="true" Value="@FormatDate(_selectedEntry.UpdatedAt)" />
+								</div>
 							</div>
-							<div class="col-md-6">
-								<LgTextBox Label="#vaultCreatedAt" ReadOnly="true" Value="@FormatDate(_selectedEntry.CreatedAt)" />
-							</div>
-							<div class="col-md-6">
-								<LgTextBox Label="#vaultUpdatedAt" ReadOnly="true" Value="@FormatDate(_selectedEntry.UpdatedAt)" />
-							</div>
-						</div>
-					</ChildContent>
-				</LgFrame>
-			}
-			else
-			{
-				<LgEmptyMessage Title="#vaultNoSelectionTitle" Description="#vaultNoSelectionDescription" IconName="@IconNames.All.ShieldLock" />
-			}
+						</ChildContent>
+					</LgFrame>
+				}
+				else
+				{
+					<LgEmptyMessage Title="#vaultNoSelectionTitle" Description="#vaultNoSelectionDescription" IconName="@IconNames.All.ShieldLock" CssClass="vault-empty" />
+				}
+			</MainContent>
+		</LgSplitContainer>
 
-			<LgFrame Title="#vaultBackupTitle" IconName="@IconNames.All.Download" Collapsable="true" DefaultCollapsed="true">
-				<LgButton Text="#vaultExport" IconName="@IconNames.All.Download" Disabled="@_busy" OnClick="ExportAsync" />
+		<LgFrame Title="#vaultBackupTitle" IconName="@IconNames.All.Hdd" Collapsable="true" DefaultCollapsed="true"
+				 CssClass="vault-backup" ChildCssClass="vault-stack">
+			<Toolbar>
+				<LgToolbarButton Text="#vaultExport" IconName="@IconNames.All.Download" Disabled="@_busy" OnClick="ExportAsync" />
+			</Toolbar>
+			<ChildContent>
 				<LgInputFile Label="#vaultChooseFile" ActionMessage="#vaultChooseFile" AllowedFileExtensions="@_allowedExtensions"
 							 AllowMultipleFiles="false" MaxUploadSize="@MaximumImportBytes" UploadMode="UploadMode.Manual"
 							 OnChange="ReadImportFileAsync" />
@@ -136,16 +174,20 @@ else
 					<LgPasswordBox Label="#vaultImportPassword" @bind-Value="_importPassword" />
 					@if (!_confirmImport)
 					{
-						<LgButton Text="#vaultReplaceVault" Kind="ButtonKind.Secondary" OnClick="ArmImport" />
+						<div class="vault-actions vault-actions-end">
+							<LgButton Text="#vaultReplaceVault" Kind="ButtonKind.Secondary" OnClick="ArmImport" />
+						</div>
 					}
 					else
 					{
-						<LgLabel Text="#vaultConfirmReplacement" />
-						<LgButton Text="#vaultConfirmReplace" Kind="ButtonKind.Error" Disabled="@_busy" OnClick="ImportIntoUnlockedAsync" />
-						<LgButton Text="#vaultCancel" IconName="@IconNames.Cancel" Kind="ButtonKind.Secondary" OnClick="CancelImport" />
+						<LgLabel Text="#vaultConfirmReplacement" CssClass="vault-warning" />
+						<div class="vault-actions vault-actions-end">
+							<LgButton Text="#vaultCancel" IconName="@IconNames.Cancel" Kind="ButtonKind.Secondary" OnClick="CancelImport" />
+							<LgButton Text="#vaultConfirmReplace" Kind="ButtonKind.Error" Disabled="@_busy" OnClick="ImportIntoUnlockedAsync" />
+						</div>
 					}
 				}
-			</LgFrame>
-		</MainContent>
-	</LgSplitContainer>
+			</ChildContent>
+		</LgFrame>
+	</div>
 }

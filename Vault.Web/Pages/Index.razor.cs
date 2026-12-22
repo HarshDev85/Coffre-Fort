@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.AspNetCore.Components.Web;
 using Vault.Web.Services;
 
 namespace Vault.Web.Pages;
@@ -19,17 +20,35 @@ public partial class Index : LgPage
     private const string PASSWORD_MASK = "••••••••••••";
     private readonly List<string> _allowedExtensions = [".enc"];
     private bool _hasExistingVault;
-    private bool _isUnlocked;
     private bool _busy;
     private bool _editing;
     private bool _revealPassword;
     private bool _confirmImport;
-    private string _masterPassword = string.Empty;
+    private readonly UnlockForm _unlockForm = new();
     private string _importPassword = string.Empty;
     private string _query = string.Empty;
     private string? _importJson;
     private PasswordEntry? _selectedEntry;
     private EntryDraft _draft = new();
+
+    /// <summary>
+    /// On small screens, indicates whether the user opened an entry (detail shown instead of the list).
+    /// </summary>
+    private bool _detailRequested;
+    // The form focuses the password when the name is already filled (new entry from the search box)
+    private bool _focusPassword;
+    // Give the focus back to the search box after the next render (entry saved or edit cancelled)
+    private bool _focusSearch;
+
+    /// <summary>
+    /// Gets whether an entry detail or the entry form is shown in place of the list on small screens.
+    /// </summary>
+    private bool IsDetailShown => _detailRequested && (_editing || _selectedEntry is not null);
+
+    /// <summary>
+    /// Gets the CSS classes of the unlocked view (list / detail split and backup frame).
+    /// </summary>
+    private string UnlockedCssClass => IsDetailShown ? "vault-unlocked vault-show-detail" : "vault-unlocked";
     private ICollection<PasswordEntry> VisibleEntries => VaultService.Search(_query).ToList();
 
     /// <summary>
@@ -84,6 +103,43 @@ public partial class Index : LgPage
     #region methods
 
     /// <summary>
+    /// Subscribe to the vault state.
+    /// </summary>
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        VaultService.StateChanged += OnVaultStateChanged;
+    }
+
+    /// <summary>
+    /// Unsubscribe from the vault state.
+    /// </summary>
+    /// <param name="disposing">Indicates whether managed resources are released.</param>
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            VaultService.StateChanged -= OnVaultStateChanged;
+        }
+
+        base.Dispose(disposing);
+    }
+
+    /// <summary>
+    /// Give the focus back to the search box once the entry form is closed.
+    /// </summary>
+    /// <param name="firstRender">Indicates whether this is the first render of the page.</param>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (_focusSearch)
+        {
+            _focusSearch = false;
+            await JS.FocusAsync(".vault-list-actions input");
+        }
+    }
+
+    /// <summary>
     /// Method to load the content of the page.
     /// </summary>
     /// <param name="e">Contains the "CancellationToken" to manage the loading cancellation.</param>
@@ -101,9 +157,18 @@ public partial class Index : LgPage
         }
     }
 
-    private async Task UnlockAsync(ActionEventArgs args)
+    /// <summary>
+    /// Unlock (or create) the vault with the master passphrase; also submitted by the Enter key.
+    /// </summary>
+    /// <param name="editContext">The unlock form context.</param>
+    private async Task UnlockAsync(EditContext editContext)
     {
-        if (string.IsNullOrWhiteSpace(_masterPassword))
+        if (_busy)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_unlockForm.MasterPassword))
         {
             ShowWarning("#vaultPassphraseRequired");
             return;
@@ -112,10 +177,9 @@ public partial class Index : LgPage
         _busy = true;
         try
         {
-            await VaultService.UnlockAsync(_masterPassword, args.CancellationToken);
-            _isUnlocked = true;
-            _masterPassword = string.Empty;
-            _selectedEntry = VaultService.Search(string.Empty).FirstOrDefault();
+            await VaultService.UnlockAsync(_unlockForm.MasterPassword, CancellationToken.None);
+            _unlockForm.MasterPassword = string.Empty;
+            _selectedEntry = null;
             ShowSuccess(_hasExistingVault ? "#vaultUnlocked" : "#vaultCreated");
         }
         catch (Exception ex)
@@ -128,15 +192,33 @@ public partial class Index : LgPage
         }
     }
 
-    private void Lock(ActionEventArgs args)
+    /// <summary>
+    /// Follow the vault state: when it is locked (from the header toolbar or elsewhere), clear everything shown by the page.
+    /// </summary>
+    private void OnVaultStateChanged()
     {
-        VaultService.Lock();
-        _isUnlocked = false;
-        _masterPassword = string.Empty;
+        if (!VaultService.IsUnlocked)
+        {
+            ClearUnlockedState();
+        }
+
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// Clear the page data that only makes sense while the vault is unlocked.
+    /// </summary>
+    private void ClearUnlockedState()
+    {
+        _query = string.Empty;
+        _importJson = null;
+        _confirmImport = false;
+        _unlockForm.MasterPassword = string.Empty;
         _importPassword = string.Empty;
         _draft = new();
         _selectedEntry = null;
         _editing = false;
+        _detailRequested = false;
         _revealPassword = false;
     }
 
@@ -156,20 +238,38 @@ public partial class Index : LgPage
     private void SelectEntry(PasswordEntry entry)
     {
         _selectedEntry = entry;
+        _detailRequested = true;
         _revealPassword = false;
         _editing = false;
     }
 
     private void StartNewEntry(ActionEventArgs args)
     {
+        OpenNewEntry(string.Empty);
+    }
+
+    // Enter in the search box opens a new entry named after the searched text
+    private void SearchKeyUp(KeyboardEventArgs args)
+    {
+        if (args.Key is "Enter" or "NumpadEnter")
+        {
+            OpenNewEntry(_query.Trim());
+        }
+    }
+
+    private void OpenNewEntry(string label)
+    {
         _query = string.Empty;
-        _draft = new();
+        _draft = new EntryDraft { Label = label };
+        _focusPassword = label.Length > 0;
         _selectedEntry = null;
         _editing = true;
+        _detailRequested = true;
     }
 
     private void StartEdit(ActionEventArgs args)
     {
+        _focusPassword = false;
         if (_selectedEntry is null)
         {
             return;
@@ -218,6 +318,7 @@ public partial class Index : LgPage
 
             _selectedEntry = VaultService.Find(entry.Id);
             _editing = false;
+            _focusSearch = true;
         }
         catch (Exception ex)
         {
@@ -241,6 +342,7 @@ public partial class Index : LgPage
         {
             await VaultService.DeleteAsync(_selectedEntry.Id, args.CancellationToken);
             _selectedEntry = null;
+            _detailRequested = false;
             ShowSuccess("#vaultDeleted");
         }
         catch (Exception ex)
@@ -295,7 +397,7 @@ public partial class Index : LgPage
 
     private async Task ImportWhileLockedAsync(ActionEventArgs args)
     {
-        if (_importJson is null || string.IsNullOrWhiteSpace(_masterPassword))
+        if (_importJson is null || string.IsNullOrWhiteSpace(_unlockForm.MasterPassword))
         {
             ShowWarning("#vaultImportPassphraseRequired");
             return;
@@ -304,12 +406,11 @@ public partial class Index : LgPage
         _busy = true;
         try
         {
-            await VaultService.ImportAsync(_importJson, _masterPassword, args.CancellationToken);
-            _isUnlocked = true;
+            await VaultService.ImportAsync(_importJson, _unlockForm.MasterPassword, args.CancellationToken);
             _hasExistingVault = true;
-            _selectedEntry = VaultService.Search(string.Empty).FirstOrDefault();
+            _selectedEntry = null;
             _importJson = null;
-            _masterPassword = string.Empty;
+            _unlockForm.MasterPassword = string.Empty;
             ShowSuccess("#vaultImported");
         }
         catch (Exception ex)
@@ -339,7 +440,7 @@ public partial class Index : LgPage
         try
         {
             await VaultService.ImportAsync(_importJson, _importPassword, args.CancellationToken);
-            _selectedEntry = VaultService.Search(string.Empty).FirstOrDefault();
+            _selectedEntry = null;
             _query = string.Empty;
             _importJson = null;
             _importPassword = string.Empty;
@@ -367,6 +468,24 @@ public partial class Index : LgPage
     {
         _editing = false;
         _selectedEntry = _draft.Id is Guid id ? VaultService.Find(id) : null;
+        _focusSearch = true;
+    }
+
+    /// <summary>
+    /// Go back to the entry list on small screens; an entry being edited is discarded and the entry is unselected
+    /// (an entry still active in the list could not be opened again).
+    /// </summary>
+    /// <param name="args">The action arguments.</param>
+    private void BackToList(ActionEventArgs args)
+    {
+        if (_editing)
+        {
+            CancelEdit(args);
+        }
+
+        _selectedEntry = null;
+        _revealPassword = false;
+        _detailRequested = false;
     }
 
     private void TogglePassword(ActionEventArgs args)
@@ -396,6 +515,17 @@ public partial class Index : LgPage
     private static string FormatDate(DateTimeOffset date) => date.ToLocalTime().ToString("d MMM yyyy HH:mm");
 
     private static string? EmptyToNull(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>
+    /// Model of the unlock form.
+    /// </summary>
+    private sealed class UnlockForm
+    {
+        /// <summary>
+        /// Gets or sets the master passphrase typed by the user.
+        /// </summary>
+        public string MasterPassword { get; set; } = string.Empty;
+    }
 
     private sealed class EntryDraft
     {
