@@ -181,5 +181,6 @@ Files: `Client/wwwroot/manifest.json`, `Client/wwwroot/*.png`, possibly `Client/
 - 2026-12-22 — Phase 0: `App.EnvironmentName` / `EnvironmentColor` not set: a personal production app should not show a permanent "DEV" badge.
 - 2026-12-22 — Phase 0: `Vault.Web` / `Vault.Core` names kept (template uses `Client`): `Vault.Core` is the UI-agnostic library required by the spec; the solution stays a `.sln`.
 - 2026-12-22 — Projects renamed to the Lagoon convention: `Vault.Web` → `Vault.Client` in `Client/` (namespace `Vault.Client`), `Vault.Core` moved to `Core/` (name and namespace unchanged). Build: `dotnet build Client`. Stored vaults are unaffected (IndexedDB is tied to the origin).
+- 2026-12-22 — French only: the `Dico.xml` schema declares only `fr` (the `en` attribute was removed from the schema and the 79 keys), `index.html` uses `lang="fr"`. New keys need only a French text; re-adding English means declaring `en` again and translating every key.
 - 2026-12-22 — Phase 0: explicit reference to `Microsoft.AspNetCore.Components.WebAssembly.Authentication` 10.0.16 (aligned with the other ASP.NET packages; the template uses 10.0.15).
 - 2026-12-22 — Phase 0: `LocalServerRoutesHandler.CreateResponse` takes `HttpContent?` (project has `Nullable` enabled, the template does not).
