@@ -54,9 +54,7 @@ public sealed class VaultService
         }
 
         var plaintext = await _crypto.DecryptAsync(encryptedFile, password, cancellationToken);
-        var entries = JsonSerializer.Deserialize<List<PasswordEntry>>(plaintext, JsonOptions)
-            ?? throw new InvalidDataException("The decrypted vault is invalid.");
-        ValidateEntries(entries);
+        var entries = DeserializeEntries(plaintext);
         _entries = entries;
         _masterPassword = password;
     }
@@ -68,7 +66,7 @@ public sealed class VaultService
         ValidateEntry(entry);
         if (entries.Any(existing => existing.Id == entry.Id))
         {
-            throw new InvalidOperationException("An entry with this identifier already exists.");
+            throw new VaultException(VaultErrorCode.DuplicateEntry);
         }
 
         var now = DateTimeOffset.UtcNow;
@@ -92,7 +90,7 @@ public sealed class VaultService
         var index = _entries!.FindIndex(existing => existing.Id == entry.Id);
         if (index < 0)
         {
-            throw new KeyNotFoundException("The entry to update was not found.");
+            throw new VaultException(VaultErrorCode.EntryNotFound);
         }
 
         var previousEntry = _entries[index];
@@ -133,7 +131,7 @@ public sealed class VaultService
     {
         await SaveAsync(cancellationToken);
         return await _storage.LoadAsync(cancellationToken)
-            ?? throw new InvalidOperationException("The encrypted vault is unavailable.");
+            ?? throw new VaultException(VaultErrorCode.StorageFailed);
     }
 
     public async Task ImportAsync(string encryptedFileJson, string password, CancellationToken cancellationToken = default)
@@ -142,9 +140,7 @@ public sealed class VaultService
         ArgumentException.ThrowIfNullOrWhiteSpace(encryptedFileJson);
 
         var plaintext = await _crypto.DecryptAsync(encryptedFileJson, password, cancellationToken);
-        var entries = JsonSerializer.Deserialize<List<PasswordEntry>>(plaintext, JsonOptions)
-            ?? throw new InvalidDataException("The imported vault is invalid.");
-        ValidateEntries(entries);
+        var entries = DeserializeEntries(plaintext);
 
         await _storage.SaveAsync(encryptedFileJson, cancellationToken);
         _entries = entries;
@@ -174,33 +170,52 @@ public sealed class VaultService
     {
         if (!IsUnlocked)
         {
-            throw new InvalidOperationException("The vault is locked.");
+            throw new VaultException(VaultErrorCode.Locked);
         }
     }
 
-    private static void ValidateEntries(IEnumerable<PasswordEntry> entries)
+    private static List<PasswordEntry> DeserializeEntries(string plaintext)
     {
+        List<PasswordEntry>? entries;
+        try
+        {
+            entries = JsonSerializer.Deserialize<List<PasswordEntry>>(plaintext, JsonOptions);
+        }
+        catch (JsonException ex)
+        {
+            throw new VaultException(VaultErrorCode.InvalidContent, ex);
+        }
+
+        if (entries is null)
+        {
+            throw new VaultException(VaultErrorCode.InvalidContent);
+        }
+
         var ids = new HashSet<Guid>();
         foreach (var entry in entries)
         {
-            ValidateEntry(entry);
-            if (!ids.Add(entry.Id))
+            if (entry is null || !IsValidEntry(entry) || !ids.Add(entry.Id))
             {
-                throw new InvalidDataException("The vault contains duplicate identifiers.");
+                throw new VaultException(VaultErrorCode.InvalidContent);
             }
         }
+
+        return entries;
     }
 
     private static void ValidateEntry(PasswordEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        ArgumentException.ThrowIfNullOrWhiteSpace(entry.Label);
-        ArgumentException.ThrowIfNullOrWhiteSpace(entry.Password);
-        if (entry.Id == Guid.Empty ||
-            entry.CreatedAt.Offset != TimeSpan.Zero ||
-            entry.UpdatedAt.Offset != TimeSpan.Zero)
+        if (!IsValidEntry(entry))
         {
-            throw new InvalidDataException("The entry metadata is invalid.");
+            throw new VaultException(VaultErrorCode.InvalidEntry);
         }
     }
+
+    private static bool IsValidEntry(PasswordEntry entry) =>
+        !string.IsNullOrWhiteSpace(entry.Label) &&
+        !string.IsNullOrWhiteSpace(entry.Password) &&
+        entry.Id != Guid.Empty &&
+        entry.CreatedAt.Offset == TimeSpan.Zero &&
+        entry.UpdatedAt.Offset == TimeSpan.Zero;
 }

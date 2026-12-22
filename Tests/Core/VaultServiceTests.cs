@@ -32,10 +32,64 @@ public sealed class VaultServiceTests
 
         vault.Lock();
         Assert.False(vault.IsUnlocked);
-        Assert.Throws<InvalidOperationException>(() => vault.Search("cafe"));
+        Assert.Equal(VaultErrorCode.Locked, Assert.Throws<VaultException>(() => vault.Search("cafe")).Code);
 
         await vault.UnlockAsync("test master phrase", Xunit.TestContext.Current.CancellationToken);
         Assert.Equal("secret-value", Assert.Single(vault.Search("cafe")).Password);
+    }
+
+    [Fact]
+    public async Task Invalid_decrypted_content_is_reported_with_a_stable_code()
+    {
+        var storage = new MemoryVaultStorage();
+        var crypto = new TestCryptoService();
+        await storage.SaveAsync(await crypto.EncryptAsync("{ not json", "test master phrase", DateTimeOffset.UtcNow), Xunit.TestContext.Current.CancellationToken);
+        var vault = new VaultService(storage, crypto, new VaultEncryptionOptions());
+
+        var exception = await Assert.ThrowsAsync<VaultException>(() => vault.UnlockAsync("test master phrase", Xunit.TestContext.Current.CancellationToken));
+
+        Assert.Equal(VaultErrorCode.InvalidContent, exception.Code);
+        Assert.False(vault.IsUnlocked);
+    }
+
+    [Fact]
+    public async Task Duplicate_identifiers_in_a_vault_are_rejected()
+    {
+        var storage = new MemoryVaultStorage();
+        var crypto = new TestCryptoService();
+        var id = Guid.NewGuid();
+        var json = $$"""
+            [
+              { "id": "{{id}}", "label": "A", "password": "p", "createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z" },
+              { "id": "{{id}}", "label": "B", "password": "p", "createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z" }
+            ]
+            """;
+        await storage.SaveAsync(await crypto.EncryptAsync(json, "test master phrase", DateTimeOffset.UtcNow), Xunit.TestContext.Current.CancellationToken);
+        var vault = new VaultService(storage, crypto, new VaultEncryptionOptions());
+
+        var exception = await Assert.ThrowsAsync<VaultException>(() => vault.UnlockAsync("test master phrase", Xunit.TestContext.Current.CancellationToken));
+
+        Assert.Equal(VaultErrorCode.InvalidContent, exception.Code);
+    }
+
+    [Fact]
+    public async Task Updating_a_missing_entry_is_reported_with_a_stable_code()
+    {
+        var vault = new VaultService(new MemoryVaultStorage(), new TestCryptoService(), new VaultEncryptionOptions());
+        await vault.UnlockAsync("test master phrase", Xunit.TestContext.Current.CancellationToken);
+        var now = DateTimeOffset.UtcNow;
+        var entry = new PasswordEntry
+        {
+            Id = Guid.NewGuid(),
+            Label = "Missing",
+            Password = "secret-value",
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        var exception = await Assert.ThrowsAsync<VaultException>(() => vault.UpdateAsync(entry, Xunit.TestContext.Current.CancellationToken));
+
+        Assert.Equal(VaultErrorCode.EntryNotFound, exception.Code);
     }
 
     private sealed class MemoryVaultStorage : IVaultStorage

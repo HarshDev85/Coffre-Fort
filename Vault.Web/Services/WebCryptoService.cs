@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.JSInterop;
+using Vault.Web.Services;
 
 namespace Vault.Web;
 
@@ -20,14 +21,21 @@ public sealed class WebCryptoService(IJSRuntime jsRuntime) : ICryptoService, IAs
         ArgumentException.ThrowIfNullOrWhiteSpace(password);
         ValidateIterations(iterations);
 
-        var module = await GetModuleAsync();
-        return await module.InvokeAsync<string>(
-            "encrypt",
-            cancellationToken,
-            plaintextJson,
-            password,
-            updatedAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
-            iterations);
+        try
+        {
+            var module = await GetModuleAsync();
+            return await module.InvokeAsync<string>(
+                "encrypt",
+                cancellationToken,
+                plaintextJson,
+                password,
+                updatedAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
+                iterations);
+        }
+        catch (JSException ex)
+        {
+            throw VaultErrors.FromJs(ex, VaultErrorCode.CryptoUnavailable);
+        }
     }
 
     public async Task<string> DecryptAsync(
@@ -38,8 +46,21 @@ public sealed class WebCryptoService(IJSRuntime jsRuntime) : ICryptoService, IAs
         ArgumentException.ThrowIfNullOrWhiteSpace(encryptedFileJson);
         ArgumentException.ThrowIfNullOrWhiteSpace(password);
 
-        var envelope = JsonSerializer.Deserialize<VaultFileEnvelope>(encryptedFileJson, JsonOptions)
-            ?? throw new InvalidDataException("Invalid encrypted vault file.");
+        VaultFileEnvelope? envelope;
+        try
+        {
+            envelope = JsonSerializer.Deserialize<VaultFileEnvelope>(encryptedFileJson, JsonOptions);
+        }
+        catch (JsonException ex)
+        {
+            throw new VaultException(VaultErrorCode.InvalidFile, ex);
+        }
+
+        if (envelope is null)
+        {
+            throw new VaultException(VaultErrorCode.InvalidFile);
+        }
+
         if (envelope.SchemaVersion != 1 ||
             envelope.Kdf != "PBKDF2-SHA256" ||
             envelope.Cipher != "AES-256-GCM" ||
@@ -47,11 +68,18 @@ public sealed class WebCryptoService(IJSRuntime jsRuntime) : ICryptoService, IAs
             envelope.Iterations > VaultEncryptionDefaults.MaximumIterations ||
             envelope.UpdatedAt.Offset != TimeSpan.Zero)
         {
-            throw new InvalidDataException("Unsupported encrypted vault format.");
+            throw new VaultException(VaultErrorCode.UnsupportedFormat);
         }
 
-        var module = await GetModuleAsync();
-        return await module.InvokeAsync<string>("decrypt", cancellationToken, encryptedFileJson, password);
+        try
+        {
+            var module = await GetModuleAsync();
+            return await module.InvokeAsync<string>("decrypt", cancellationToken, encryptedFileJson, password);
+        }
+        catch (JSException ex)
+        {
+            throw VaultErrors.FromJs(ex, VaultErrorCode.DecryptionFailed);
+        }
     }
 
     public async ValueTask DisposeAsync()

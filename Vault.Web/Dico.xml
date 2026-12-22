@@ -89,4 +89,18 @@
   <string key="vaultImported" fr="Coffre importé et enregistré localement." en="Vault imported and stored locally." />
   <string key="vaultReplaced" fr="Coffre remplacé par la sauvegarde importée." en="Vault replaced with the imported backup." />
 
+  <!-- Errors -->
+  <string key="vaultErrorLocked" fr="Le coffre est verrouillé. Déverrouillez-le pour continuer." en="The vault is locked. Unlock it to continue." />
+  <string key="vaultErrorInvalidFile" fr="Ce fichier n’est pas un coffre chiffré valide." en="This file is not a valid encrypted vault." />
+  <string key="vaultErrorUnsupportedFormat" fr="Ce fichier utilise un format de coffre non pris en charge." en="This file uses an unsupported vault format." />
+  <string key="vaultErrorDecryptionFailed" fr="Impossible de déverrouiller ce coffre. Vérifiez la phrase secrète et l’intégrité du fichier." en="Unable to unlock this vault. Check the passphrase and the integrity of the file." />
+  <string key="vaultErrorInvalidContent" fr="Le contenu déchiffré du coffre est invalide." en="The decrypted vault content is invalid." />
+  <string key="vaultErrorInvalidEntry" fr="Cette fiche est invalide : le nom et le mot de passe sont obligatoires." en="This entry is invalid: the label and the password are required." />
+  <string key="vaultErrorDuplicateEntry" fr="Une fiche avec cet identifiant existe déjà." en="An entry with this identifier already exists." />
+  <string key="vaultErrorEntryNotFound" fr="Cette fiche n’existe plus dans le coffre." en="This entry no longer exists in the vault." />
+  <string key="vaultErrorCryptoUnavailable" fr="Le chiffrement n’est pas disponible dans ce navigateur. Ouvrez l’application en HTTPS." en="Encryption is not available in this browser. Open the application over HTTPS." />
+  <string key="vaultErrorStorageUnavailable" fr="Le stockage local du navigateur n’est pas disponible (navigation privée ?)." en="The browser local storage is not available (private browsing?)." />
+  <string key="vaultErrorStorageFailed" fr="L’enregistrement local du coffre a échoué." en="Saving the vault locally failed." />
+  <string key="vaultErrorUnexpected" fr="Une erreur inattendue est survenue. Aucune donnée n’a été modifiée." en="An unexpected error occurred. No data was changed." />
+
 </root>

@@ -1,0 +1,67 @@
+namespace Vault.Core;
+
+/// <summary>
+/// Stable identifiers of the vault errors that can be shown to the user.
+/// </summary>
+/// <remarks>
+/// The UI layer maps each value to a translated message; the values never carry sensitive data.
+/// </remarks>
+public enum VaultErrorCode
+{
+    /// <summary>The operation requires an unlocked vault.</summary>
+    Locked,
+
+    /// <summary>The file is not a valid encrypted vault file.</summary>
+    InvalidFile,
+
+    /// <summary>The file uses a schema version, KDF or cipher that is not supported.</summary>
+    UnsupportedFormat,
+
+    /// <summary>Decryption failed: wrong passphrase or altered file.</summary>
+    DecryptionFailed,
+
+    /// <summary>The decrypted content is not a valid list of entries.</summary>
+    InvalidContent,
+
+    /// <summary>An entry is invalid (missing label or password, invalid metadata).</summary>
+    InvalidEntry,
+
+    /// <summary>An entry with the same identifier already exists.</summary>
+    DuplicateEntry,
+
+    /// <summary>The entry to update does not exist.</summary>
+    EntryNotFound,
+
+    /// <summary>The browser cryptography API is unavailable (non-secure context).</summary>
+    CryptoUnavailable,
+
+    /// <summary>The local storage is unavailable.</summary>
+    StorageUnavailable,
+
+    /// <summary>Reading or writing the local storage failed.</summary>
+    StorageFailed
+}
+
+/// <summary>
+/// An expected vault error, identified by a <see cref="VaultErrorCode"/>.
+/// </summary>
+public sealed class VaultException : Exception
+{
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="VaultException"/> class.
+    /// </summary>
+    /// <param name="code">The error code.</param>
+    /// <param name="innerException">The exception that caused this error, if any.</param>
+    public VaultException(VaultErrorCode code, Exception? innerException = null)
+        : base($"Vault error: {code}.", innerException)
+    {
+        Code = code;
+    }
+
+    /// <summary>
+    /// Gets the error code.
+    /// </summary>
+    public VaultErrorCode Code { get; }
+
+}

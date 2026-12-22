@@ -1,4 +1,5 @@
 using Microsoft.JSInterop;
+using Vault.Web.Services;
 
 namespace Vault.Web;
 
@@ -8,21 +9,42 @@ public sealed class IndexedDbVaultStorage(IJSRuntime jsRuntime) : IVaultStorage,
 
     public async Task<string?> LoadAsync(CancellationToken cancellationToken = default)
     {
-        var module = await GetModuleAsync();
-        return await module.InvokeAsync<string?>("load", cancellationToken);
+        try
+        {
+            var module = await GetModuleAsync();
+            return await module.InvokeAsync<string?>("load", cancellationToken);
+        }
+        catch (JSException ex)
+        {
+            throw VaultErrors.FromJs(ex, VaultErrorCode.StorageFailed);
+        }
     }
 
     public async Task SaveAsync(string encryptedFileJson, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(encryptedFileJson);
-        var module = await GetModuleAsync();
-        await module.InvokeVoidAsync("save", cancellationToken, encryptedFileJson);
+        try
+        {
+            var module = await GetModuleAsync();
+            await module.InvokeVoidAsync("save", cancellationToken, encryptedFileJson);
+        }
+        catch (JSException ex)
+        {
+            throw VaultErrors.FromJs(ex, VaultErrorCode.StorageFailed);
+        }
     }
 
     public async Task ClearAsync(CancellationToken cancellationToken = default)
     {
-        var module = await GetModuleAsync();
-        await module.InvokeVoidAsync("clear", cancellationToken);
+        try
+        {
+            var module = await GetModuleAsync();
+            await module.InvokeVoidAsync("clear", cancellationToken);
+        }
+        catch (JSException ex)
+        {
+            throw VaultErrors.FromJs(ex, VaultErrorCode.StorageFailed);
+        }
     }
 
     public async Task DownloadAsync(string encryptedFileJson, string fileName, CancellationToken cancellationToken = default)

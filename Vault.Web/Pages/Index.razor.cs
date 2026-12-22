@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Components.Forms;
+using Vault.Web.Services;
 
 namespace Vault.Web.Pages;
 
@@ -60,7 +61,7 @@ public partial class Index : LgPage
         }
         catch (Exception ex)
         {
-            ShowException(ex);
+            ShowVaultError(ex);
         }
     }
 
@@ -83,7 +84,7 @@ public partial class Index : LgPage
         }
         catch (Exception ex)
         {
-            ShowException(ex);
+            ShowVaultError(ex);
         }
         finally
         {
@@ -173,7 +174,7 @@ public partial class Index : LgPage
         }
         catch (Exception ex)
         {
-            ShowException(ex);
+            ShowVaultError(ex);
         }
         finally
         {
@@ -197,7 +198,7 @@ public partial class Index : LgPage
         }
         catch (Exception ex)
         {
-            ShowException(ex);
+            ShowVaultError(ex);
         }
         finally
         {
@@ -216,7 +217,7 @@ public partial class Index : LgPage
         }
         catch (Exception ex)
         {
-            ShowException(ex);
+            ShowVaultError(ex);
         }
         finally
         {
@@ -239,9 +240,9 @@ public partial class Index : LgPage
             using var reader = new StreamReader(files[0].Data);
             _importJson = await reader.ReadToEndAsync();
         }
-        catch (Exception ex)
+        catch (IOException)
         {
-            ShowException(ex);
+            ShowWarning("#vaultImportReadError");
         }
     }
 
@@ -266,7 +267,7 @@ public partial class Index : LgPage
         }
         catch (Exception ex)
         {
-            ShowException(ex);
+            ShowVaultError(ex);
         }
         finally
         {
@@ -300,7 +301,7 @@ public partial class Index : LgPage
         }
         catch (Exception ex)
         {
-            ShowException(ex);
+            ShowVaultError(ex);
         }
         finally
         {
@@ -324,6 +325,20 @@ public partial class Index : LgPage
     private void TogglePassword(ActionEventArgs args)
     {
         _revealPassword = !_revealPassword;
+    }
+
+    /// <summary>
+    /// Show a translated error message; the exception itself is neither shown nor traced (no sensitive data in logs).
+    /// </summary>
+    /// <param name="exception">The exception.</param>
+    private void ShowVaultError(Exception exception)
+    {
+        if (exception is OperationCanceledException)
+        {
+            return;
+        }
+
+        ShowError(VaultErrors.GetMessageKey(exception));
     }
 
     private static string? EmptyToNull(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

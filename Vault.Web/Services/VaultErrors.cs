@@ -1,0 +1,68 @@
+using Microsoft.JSInterop;
+
+namespace Vault.Web.Services;
+
+/// <summary>
+/// Converts the vault errors into translated user messages and the JavaScript error codes into <see cref="VaultException"/>.
+/// </summary>
+public static class VaultErrors
+{
+
+    /// <summary>
+    /// JavaScript error codes (see <c>wwwroot/js/vaultCrypto.js</c> and <c>wwwroot/js/vaultStorage.js</c>) and their .NET equivalent.
+    /// </summary>
+    private static readonly (string JsCode, VaultErrorCode Code)[] JsCodes =
+    [
+        ("VAULT_INVALID_FILE", VaultErrorCode.InvalidFile),
+        ("VAULT_UNSUPPORTED_FORMAT", VaultErrorCode.UnsupportedFormat),
+        ("VAULT_DECRYPTION_FAILED", VaultErrorCode.DecryptionFailed),
+        ("VAULT_CRYPTO_UNAVAILABLE", VaultErrorCode.CryptoUnavailable),
+        ("VAULT_STORAGE_UNAVAILABLE", VaultErrorCode.StorageUnavailable),
+        ("VAULT_STORAGE_FAILED", VaultErrorCode.StorageFailed)
+    ];
+
+    /// <summary>
+    /// Converts an error raised by a vault JavaScript module into a <see cref="VaultException"/>.
+    /// </summary>
+    /// <param name="exception">The JavaScript exception.</param>
+    /// <param name="fallback">The code used when the JavaScript error has no known code.</param>
+    /// <returns>The vault exception to throw.</returns>
+    public static VaultException FromJs(JSException exception, VaultErrorCode fallback)
+    {
+        foreach (var (jsCode, code) in JsCodes)
+        {
+            if (exception.Message.StartsWith(jsCode, StringComparison.Ordinal))
+            {
+                return new VaultException(code, exception);
+            }
+        }
+
+        return new VaultException(fallback, exception);
+    }
+
+    /// <summary>
+    /// Gets the dictionary key (with its "#" prefix) of the message to show for an exception.
+    /// </summary>
+    /// <param name="exception">The exception.</param>
+    /// <returns>The dictionary key of a message that never contains sensitive data.</returns>
+    public static string GetMessageKey(Exception exception) => exception switch
+    {
+        VaultException vaultException => vaultException.Code switch
+        {
+            VaultErrorCode.Locked => "#vaultErrorLocked",
+            VaultErrorCode.InvalidFile => "#vaultErrorInvalidFile",
+            VaultErrorCode.UnsupportedFormat => "#vaultErrorUnsupportedFormat",
+            VaultErrorCode.DecryptionFailed => "#vaultErrorDecryptionFailed",
+            VaultErrorCode.InvalidContent => "#vaultErrorInvalidContent",
+            VaultErrorCode.InvalidEntry => "#vaultErrorInvalidEntry",
+            VaultErrorCode.DuplicateEntry => "#vaultErrorDuplicateEntry",
+            VaultErrorCode.EntryNotFound => "#vaultErrorEntryNotFound",
+            VaultErrorCode.CryptoUnavailable => "#vaultErrorCryptoUnavailable",
+            VaultErrorCode.StorageUnavailable => "#vaultErrorStorageUnavailable",
+            VaultErrorCode.StorageFailed => "#vaultErrorStorageFailed",
+            _ => "#vaultErrorUnexpected"
+        },
+        _ => "#vaultErrorUnexpected"
+    };
+
+}

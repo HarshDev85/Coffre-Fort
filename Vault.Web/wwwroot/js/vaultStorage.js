@@ -2,16 +2,40 @@ const databaseName = "coffre-vault";
 const storeName = "encrypted-vault";
 const recordKey = "primary";
 
+/**
+ * Stable error codes, mapped to translated messages by the .NET layer (IndexedDbVaultStorage).
+ */
+export const errorCodes = Object.freeze({
+    storageUnavailable: "VAULT_STORAGE_UNAVAILABLE",
+    storageFailed: "VAULT_STORAGE_FAILED"
+});
+
+function fail(code) {
+    const error = new Error(code);
+    error.name = "VaultError";
+    return error;
+}
+
 function openDatabase() {
     return new Promise((resolve, reject) => {
-        const request = indexedDB.open(databaseName, 1);
+        if (!globalThis.indexedDB) {
+            reject(fail(errorCodes.storageUnavailable));
+            return;
+        }
+        let request;
+        try {
+            request = indexedDB.open(databaseName, 1);
+        } catch {
+            reject(fail(errorCodes.storageUnavailable));
+            return;
+        }
         request.onupgradeneeded = () => {
             if (!request.result.objectStoreNames.contains(storeName)) {
                 request.result.createObjectStore(storeName);
             }
         };
         request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(new Error("IndexedDB is unavailable."));
+        request.onerror = () => reject(fail(errorCodes.storageUnavailable));
     });
 }
 
@@ -19,12 +43,19 @@ async function runTransaction(mode, action) {
     const database = await openDatabase();
     try {
         return await new Promise((resolve, reject) => {
-            const transaction = database.transaction(storeName, mode);
-            const request = action(transaction.objectStore(storeName));
+            let transaction;
+            let request;
+            try {
+                transaction = database.transaction(storeName, mode);
+                request = action(transaction.objectStore(storeName));
+            } catch {
+                reject(fail(errorCodes.storageFailed));
+                return;
+            }
             transaction.oncomplete = () => resolve(request.result);
-            request.onerror = () => reject(new Error("Local vault storage failed."));
-            transaction.onerror = () => reject(new Error("Local vault storage failed."));
-            transaction.onabort = () => reject(new Error("Local vault storage failed."));
+            request.onerror = () => reject(fail(errorCodes.storageFailed));
+            transaction.onerror = () => reject(fail(errorCodes.storageFailed));
+            transaction.onabort = () => reject(fail(errorCodes.storageFailed));
         });
     } finally {
         database.close();

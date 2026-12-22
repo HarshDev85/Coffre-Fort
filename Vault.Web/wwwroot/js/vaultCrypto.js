@@ -3,6 +3,30 @@ const minimumIterations = 600000;
 const maximumIterations = 5000000;
 const maximumEnvelopeLength = 20 * 1024 * 1024;
 
+/**
+ * Stable error codes, mapped to translated messages by the .NET layer (WebCryptoService).
+ * Error messages never contain sensitive data.
+ */
+export const errorCodes = Object.freeze({
+    invalidFile: "VAULT_INVALID_FILE",
+    unsupportedFormat: "VAULT_UNSUPPORTED_FORMAT",
+    invalidParameters: "VAULT_INVALID_PARAMETERS",
+    decryptionFailed: "VAULT_DECRYPTION_FAILED",
+    cryptoUnavailable: "VAULT_CRYPTO_UNAVAILABLE"
+});
+
+function fail(code) {
+    const error = new Error(code);
+    error.name = "VaultError";
+    return error;
+}
+
+function ensureCrypto() {
+    if (!globalThis.crypto?.subtle || typeof globalThis.crypto.getRandomValues !== "function") {
+        throw fail(errorCodes.cryptoUnavailable);
+    }
+}
+
 function toBase64(bytes) {
     let binary = "";
     for (let offset = 0; offset < bytes.length; offset += 0x8000) {
@@ -13,9 +37,14 @@ function toBase64(bytes) {
 
 function fromBase64(value) {
     if (typeof value !== "string" || value.length === 0 || value.length > maximumEnvelopeLength) {
-        throw new Error("Invalid encrypted vault.");
+        throw fail(errorCodes.invalidFile);
     }
-    const binary = atob(value);
+    let binary;
+    try {
+        binary = atob(value);
+    } catch {
+        throw fail(errorCodes.invalidFile);
+    }
     return Uint8Array.from(binary, character => character.charCodeAt(0));
 }
 
@@ -28,14 +57,14 @@ function validateEnvelope(envelope) {
         envelope.iterations > maximumIterations ||
         typeof envelope.updatedAt !== "string" ||
         !Number.isFinite(Date.parse(envelope.updatedAt))) {
-        throw new Error("Unsupported encrypted vault format.");
+        throw fail(errorCodes.unsupportedFormat);
     }
 
     const salt = fromBase64(envelope.salt);
     const iv = fromBase64(envelope.iv);
     const ciphertext = fromBase64(envelope.ciphertext);
     if (salt.length !== 16 || iv.length !== 12 || ciphertext.length < 16) {
-        throw new Error("Invalid encrypted vault.");
+        throw fail(errorCodes.invalidFile);
     }
     return { salt, iv, ciphertext };
 }
@@ -70,8 +99,9 @@ function additionalData(envelope) {
 export async function encrypt(plaintextJson, password, updatedAt, iterations) {
     if (typeof plaintextJson !== "string" || typeof password !== "string" || password.length === 0 ||
         !Number.isInteger(iterations) || iterations < minimumIterations || iterations > maximumIterations) {
-        throw new Error("Invalid encryption parameters.");
+        throw fail(errorCodes.invalidParameters);
     }
+    ensureCrypto();
 
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -97,14 +127,15 @@ export async function encrypt(plaintextJson, password, updatedAt, iterations) {
 export async function decrypt(encryptedFileJson, password) {
     if (typeof encryptedFileJson !== "string" || encryptedFileJson.length > maximumEnvelopeLength ||
         typeof password !== "string" || password.length === 0) {
-        throw new Error("Invalid encrypted vault.");
+        throw fail(errorCodes.invalidFile);
     }
+    ensureCrypto();
 
     let envelope;
     try {
         envelope = JSON.parse(encryptedFileJson);
     } catch {
-        throw new Error("Invalid encrypted vault.");
+        throw fail(errorCodes.invalidFile);
     }
 
     const { salt, iv, ciphertext } = validateEnvelope(envelope);
@@ -116,6 +147,6 @@ export async function decrypt(encryptedFileJson, password) {
             ciphertext);
         return new TextDecoder("utf-8", { fatal: true }).decode(plaintext);
     } catch {
-        throw new Error("Impossible de déverrouiller ce coffre. Vérifiez la phrase secrète et l’intégrité du fichier.");
+        throw fail(errorCodes.decryptionFailed);
     }
 }

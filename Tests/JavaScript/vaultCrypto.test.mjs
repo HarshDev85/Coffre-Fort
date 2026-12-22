@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-const { encrypt, decrypt } = await import("../../Vault.Web/wwwroot/js/vaultCrypto.js");
+const { encrypt, decrypt, errorCodes } = await import("../../Vault.Web/wwwroot/js/vaultCrypto.js");
 
 test("encryption uses the versioned format and fresh salt and IV", async () => {
     const plaintext = JSON.stringify([{ id: "sample", password: "test-only" }]);
@@ -23,8 +23,16 @@ test("encryption uses the versioned format and fresh salt and IV", async () => {
 test("wrong password and authenticated metadata changes are rejected", async () => {
     const encrypted = JSON.parse(await encrypt("[]", "test master phrase", new Date().toISOString(), 600000));
 
-    await assert.rejects(() => decrypt(JSON.stringify(encrypted), "wrong phrase"));
+    await assert.rejects(() => decrypt(JSON.stringify(encrypted), "wrong phrase"), { message: errorCodes.decryptionFailed });
 
     encrypted.updatedAt = new Date(Date.now() + 1000).toISOString();
-    await assert.rejects(() => decrypt(JSON.stringify(encrypted), "test master phrase"));
+    await assert.rejects(() => decrypt(JSON.stringify(encrypted), "test master phrase"), { message: errorCodes.decryptionFailed });
+});
+
+test("invalid and unsupported files are reported with stable codes", async () => {
+    const encrypted = JSON.parse(await encrypt("[]", "test master phrase", new Date().toISOString(), 600000));
+
+    await assert.rejects(() => decrypt("{ not json", "test master phrase"), { message: errorCodes.invalidFile });
+    await assert.rejects(() => decrypt(JSON.stringify({ ...encrypted, iv: "not base64!" }), "test master phrase"), { message: errorCodes.invalidFile });
+    await assert.rejects(() => decrypt(JSON.stringify({ ...encrypted, schemaVersion: 2 }), "test master phrase"), { message: errorCodes.unsupportedFormat });
 });
