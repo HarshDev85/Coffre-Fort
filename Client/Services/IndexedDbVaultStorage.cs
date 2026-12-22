@@ -1,7 +1,7 @@
 using Microsoft.JSInterop;
-using Vault.Web.Services;
+using Vault.Client.Services;
 
-namespace Vault.Web;
+namespace Vault.Client;
 
 public sealed class IndexedDbVaultStorage(IJSRuntime jsRuntime) : IVaultStorage, IAsyncDisposable
 {

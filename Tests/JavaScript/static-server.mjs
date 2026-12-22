@@ -2,7 +2,7 @@ import { createReadStream, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, resolve, sep } from "node:path";
 
-const root = resolve(process.argv[2] ?? "Vault.Web/bin/Release/net10.0/publish/wwwroot");
+const root = resolve(process.argv[2] ?? "Client/bin/Release/net10.0/publish/wwwroot");
 const basePath = normalizeBasePath(process.argv[3] ?? "/");
 const port = Number(process.env.PORT ?? 4173);
 const contentTypes = new Map([

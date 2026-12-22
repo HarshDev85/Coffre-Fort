@@ -1,4 +1,4 @@
-﻿namespace Vault.Web;
+﻿namespace Vault.Client;
 
 /// <summary>
 /// The entry point of the application.

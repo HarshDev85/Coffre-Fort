@@ -1,6 +1,6 @@
 using Microsoft.JSInterop;
 
-namespace Vault.Web.Services;
+namespace Vault.Client.Services;
 
 /// <summary>
 /// Converts the vault errors into translated user messages and the JavaScript error codes into <see cref="VaultException"/>.

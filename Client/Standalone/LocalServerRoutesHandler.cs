@@ -2,7 +2,7 @@ using System.Net;
 using System.Text;
 using System.Web;
 
-namespace Vault.Web.Standalone;
+namespace Vault.Client.Standalone;
 
 /// <summary>
 /// Answers in the browser the requests that the Lagoon client sends to its server for its own needs.

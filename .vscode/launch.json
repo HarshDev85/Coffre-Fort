@@ -2,14 +2,14 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Vault Web (Standalone PWA)",
+      "name": "Vault Client (Standalone PWA)",
       "type": "blazorwasm",
       "request": "launch",
       "hosted": false,
       "browser": "edge",
       "preLaunchTask": "build",
-      "program": "${workspaceFolder}/Vault.Web/bin/Debug/net10.0/Vault.Web.dll",
-      "cwd": "${workspaceFolder}/Vault.Web",
+      "program": "${workspaceFolder}/Client/bin/Debug/net10.0/Vault.Client.dll",
+      "cwd": "${workspaceFolder}/Client",
       "url": "https://localhost:5101",
       "env": {
         "ASPNETCORE_ENVIRONMENT": "Development"

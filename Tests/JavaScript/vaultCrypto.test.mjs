@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-const { encrypt, decrypt, errorCodes } = await import("../../Vault.Web/wwwroot/js/vaultCrypto.js");
+const { encrypt, decrypt, errorCodes } = await import("../../Client/wwwroot/js/vaultCrypto.js");
 
 test("encryption uses the versioned format and fresh salt and IV", async () => {
     const plaintext = JSON.stringify([{ id: "sample", password: "test-only" }]);

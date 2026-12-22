@@ -1,9 +1,9 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Web;
-using Vault.Web.Services;
+using Vault.Client.Services;
 
-namespace Vault.Web.Pages;
+namespace Vault.Client.Pages;
 
 /// <summary>
 /// The home page of the application.

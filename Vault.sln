@@ -5,9 +5,9 @@ VisualStudioVersion = 17.4.33110.190
 MinimumVisualStudioVersion = 16.0.0.0
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Vault.Tests", "Tests\Vault.Tests.csproj", "{5F580565-F5DB-4122-AC4C-296A17675645}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Vault.Web", "Vault.Web\Vault.Web.csproj", "{06A446D2-4777-4DE2-84BD-8449C5A825B3}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Vault.Client", "Client\Vault.Client.csproj", "{06A446D2-4777-4DE2-84BD-8449C5A825B3}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Vault.Core", "Vault.Core\Vault.Core.csproj", "{EAD35A2B-0B02-406C-B27F-7BBB718FBCA6}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Vault.Core", "Core\Vault.Core.csproj", "{EAD35A2B-0B02-406C-B27F-7BBB718FBCA6}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

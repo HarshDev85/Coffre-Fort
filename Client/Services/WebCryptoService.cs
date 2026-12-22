@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.JSInterop;
-using Vault.Web.Services;
+using Vault.Client.Services;
 
-namespace Vault.Web;
+namespace Vault.Client;
 
 public sealed class WebCryptoService(IJSRuntime jsRuntime) : ICryptoService, IAsyncDisposable
 {

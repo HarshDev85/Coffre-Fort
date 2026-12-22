@@ -65,20 +65,20 @@ Symptom before the fix: `ping/204` is unanswered → 404 or `index.html` (200) o
 - [ ] Dico keys FR/EN for the new labels and messages.
 - [ ] Tests: creation rejected under minimum length.
 
-Files: `Vault.Core/VaultService.cs`, `Vault.Web/Pages/Index.razor(.cs)`, `Vault.Web/Dico.xml`.
+Files: `Core/VaultService.cs`, `Client/Pages/Index.razor(.cs)`, `Client/Dico.xml`.
 
 ### 1.2 Confirm import from the locked screen
 - [ ] When a local vault already exists, `ImportWhileLockedAsync` must require an explicit confirmation (same pattern as `ArmImport` / `vaultConfirmReplacement`) before overwriting.
 - [ ] When no local vault exists, no confirmation is needed.
 
-Files: `Vault.Web/Pages/Index.razor(.cs)`.
+Files: `Client/Pages/Index.razor(.cs)`.
 
 ### 1.3 Make the master-passphrase change on import explicit
 - [ ] Decision: after import, the vault passphrase becomes the imported file's passphrase (current behaviour) — state it clearly in the confirmation message.
 - [ ] Alternative to evaluate: offer to re-encrypt the imported entries with the current passphrase.
 - [ ] Update `vaultConfirmReplacement` text accordingly.
 
-Files: `Vault.Core/VaultService.cs` (if alternative chosen), `Vault.Web/Dico.xml`.
+Files: `Core/VaultService.cs` (if alternative chosen), `Client/Dico.xml`.
 
 ### 1.4 Prevent lost writes with several tabs open
 - [ ] Before each save, reload the stored envelope and compare its `updatedAt` with the one known at unlock/last save; on mismatch, abort and ask the user to reload (no silent overwrite).
@@ -86,14 +86,14 @@ Files: `Vault.Core/VaultService.cs` (if alternative chosen), `Vault.Web/Dico.xml
 - [ ] Optional: `BroadcastChannel` in `vaultStorage.js` to lock/refresh other tabs.
 - [ ] Tests: concurrent modification detected with an in-memory storage.
 
-Files: `Vault.Core/VaultService.cs`, `Vault.Core/VaultContracts.cs`, `Vault.Web/wwwroot/js/vaultStorage.js`.
+Files: `Core/VaultService.cs`, `Core/VaultContracts.cs`, `Client/wwwroot/js/vaultStorage.js`.
 
 ### 1.5 Make the PWA installable and verify offline mode
 - [ ] Generate icons 192×192 and 512×512 (+ a `maskable` variant) and declare them with `sizes` and `purpose` in `manifest.json`.
 - [ ] `dotnet publish -c Release`, serve with `Tests/JavaScript/static-server.mjs`, check: installable, works offline after first load, update flow.
 - [ ] Check the `lgn-pwa` skill for the recommended standalone setup (service worker, `LocalServerRoutesHandler`) and decide whether to replace the current workarounds (anonymous auth providers, fake `api/-/configuration`).
 
-Files: `Vault.Web/wwwroot/manifest.json`, `Vault.Web/wwwroot/*.png`, possibly `Vault.Web/Main.cs`.
+Files: `Client/wwwroot/manifest.json`, `Client/wwwroot/*.png`, possibly `Client/Main.cs`.
 
 ---
 
@@ -156,12 +156,12 @@ Files: `Vault.Web/wwwroot/manifest.json`, `Vault.Web/wwwroot/*.png`, possibly `V
 - [x] Styles split (2026-12-22): `main.scss` only sets `$custom-rgaa` and imports `layout.scss` (navy palette over Lagoon.UI.Custom, logos, header gradient) then `vault.scss` (frame fixes and vault page styles; field focus colour now follows `$primary`). Icon, favicon and HarshDev logos recoloured to the navy palette. Loading screen: navy gradient (`$auth-step-container-bg`) and the application name kept on one line on phones; manifest `theme_color` / `background_color` set to navy.
 - [x] Lock menu item is icon only (2026-12-22): `HideRootLevelText="false"` removed, the text stays as tooltip. Checked: reloading the page locks the vault (key and decrypted entries only live in memory).
 - Note: a new vault is only stored once its first entry is saved; until then any passphrase "creates" it again after locking. Covered by 1.1 (confirm the passphrase on creation).
-- [x] Remove duplicate keys in `Vault.Web/Dico.xml` (`vaultImportAndUnlock`, `vaultPassphraseRequired`, `vaultImportPassphraseRequired`, `vaultRequired`, `vaultCreated`, `vaultUnlocked`, `vaultImportReadError`); dead key `vaultPageNotFound` removed; keys grouped by screen with comments. Done 2026-12-22.
+- [x] Remove duplicate keys in `Client/Dico.xml` (`vaultImportAndUnlock`, `vaultPassphraseRequired`, `vaultImportPassphraseRequired`, `vaultRequired`, `vaultCreated`, `vaultUnlocked`, `vaultImportReadError`); dead key `vaultPageNotFound` removed; keys grouped by screen with comments. Done 2026-12-22.
 - [x] User-facing error texts translated (2026-12-22): `Vault.Core` throws `VaultException` with a `VaultErrorCode`; the JS modules throw stable codes (`VAULT_*`) mapped by `VaultErrors.FromJs`; `Index` shows `#vaultError*` keys through `ShowError` instead of `ShowException`. Tests added (.NET + Node).
 - [ ] Remove dead code: `Tests/Services/FooServiceTests.cs`, unused `Shared/PageLayout`, empty `resources/main-js/sample.js`, empty Readme placeholders.
-- [ ] XML documentation on all public types/members (`Vault.Core`, Web services); fix duplicated `<summary>` in `Main.cs`; consider `GenerateDocumentationFile=true`.
+- [ ] XML documentation on all public types/members (`Vault.Core`, client services); fix duplicated `<summary>` in `Main.cs`; consider `GenerateDocumentationFile=true`.
 - [ ] Align `LangVersion` across projects.
-- [ ] Run `lgn-validate` on `Vault.Web` and replace native HTML where a Lagoon component exists.
+- [ ] Run `lgn-validate` on `Vault.Client` and replace native HTML where a Lagoon component exists.
 - [ ] Extend tests: update/delete/import, rollback on save failure, iteration bounds, duplicate IDs; JS tamper tests on `ciphertext` and `iv`, iteration bounds.
 
 ---
@@ -179,5 +179,6 @@ Files: `Vault.Web/wwwroot/manifest.json`, `Vault.Web/wwwroot/*.png`, possibly `V
 - 2026-12-22 — Phase 0: base href set to `/` as in the `lgn-pwa` template (was `./`). For a sub-path host (e.g. GitHub Pages `/repo/`), publish with `-p:StandaloneBaseHref=/repo/`.
 - 2026-12-22 — Phase 0: `App.EnvironmentName` / `EnvironmentColor` not set: a personal production app should not show a permanent "DEV" badge.
 - 2026-12-22 — Phase 0: `Vault.Web` / `Vault.Core` names kept (template uses `Client`): `Vault.Core` is the UI-agnostic library required by the spec; the solution stays a `.sln`.
+- 2026-12-22 — Projects renamed to the Lagoon convention: `Vault.Web` → `Vault.Client` in `Client/` (namespace `Vault.Client`), `Vault.Core` moved to `Core/` (name and namespace unchanged). Build: `dotnet build Client`. Stored vaults are unaffected (IndexedDB is tied to the origin).
 - 2026-12-22 — Phase 0: explicit reference to `Microsoft.AspNetCore.Components.WebAssembly.Authentication` 10.0.16 (aligned with the other ASP.NET packages; the template uses 10.0.15).
 - 2026-12-22 — Phase 0: `LocalServerRoutesHandler.CreateResponse` takes `HttpContent?` (project has `Nullable` enabled, the template does not).

@@ -1,4 +1,4 @@
-﻿namespace Vault.Web.Shared;
+﻿namespace Vault.Client.Shared;
 
 /// <summary>
 /// Navigation menus of the application.

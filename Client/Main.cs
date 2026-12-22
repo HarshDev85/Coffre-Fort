@@ -1,7 +1,7 @@
 ﻿using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
-using Vault.Web.Standalone;
+using Vault.Client.Standalone;
 
-namespace Vault.Web;
+namespace Vault.Client;
 
 /// <summary>
 /// The web assembly application's configuration and event manager.

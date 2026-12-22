@@ -1,4 +1,4 @@
-﻿namespace Vault.Web.Services;
+﻿namespace Vault.Client.Services;
 
 /// <summary>
 /// Services defined in this application.

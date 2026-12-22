@@ -1,4 +1,4 @@
-﻿namespace Vault.Web.Shared;
+﻿namespace Vault.Client.Shared;
 
 /// <summary>
 /// Optional page layout (title above the page content).

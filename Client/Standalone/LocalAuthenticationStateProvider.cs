@@ -2,7 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.WebAssembly.Authentication;
 
-namespace Vault.Web.Standalone;
+namespace Vault.Client.Standalone;
 
 /// <summary>
 /// Authentication state of a standalone application: a fixed local user, always signed in.
