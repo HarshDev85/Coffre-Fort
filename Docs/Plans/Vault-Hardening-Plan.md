@@ -140,9 +140,10 @@ Files: `Vault.Web/wwwroot/manifest.json`, `Vault.Web/wwwroot/*.png`, possibly `V
 
 ## Phase 4 — Code quality / DESIRADE standards
 
-- [ ] Fix `"#vaultEntryCount".Translate(...)` in `Index.razor` (key passed with `#` → displays `##vaultEntryCount(fr)`; must be `"vaultEntryCount".Translate(...)`).
+- [x] Fix `"#vaultEntryCount".Translate(...)` in `Index.razor` (key passed with `#` → displays `##vaultEntryCount(fr)`; must be `"vaultEntryCount".Translate(...)`).
 - [ ] Page layout classes (`shell`, `topbar`, `workspace`, `sidebar`, `detail`, `field-grid`…) have no style in `resources/styles/main.scss`: rebuild the layout with Lagoon components (`LgFrame`, `LgSplitContainer`…) or add the SCSS.
-- [ ] Remove duplicate keys in `Vault.Web/Dico.xml` (`vaultImportAndUnlock`, `vaultPassphraseRequired`, `vaultImportPassphraseRequired`, `vaultRequired`, `vaultCreated`, `vaultUnlocked`, `vaultImportReadError`).
+- [x] Remove duplicate keys in `Vault.Web/Dico.xml` (`vaultImportAndUnlock`, `vaultPassphraseRequired`, `vaultImportPassphraseRequired`, `vaultRequired`, `vaultCreated`, `vaultUnlocked`, `vaultImportReadError`); dead key `vaultPageNotFound` removed; keys grouped by screen with comments. Done 2026-12-22.
+- [ ] User-facing texts not yet translated: exception messages of `VaultService` / `WebCryptoService` (English) and the French decrypt error of `vaultCrypto.js`, shown raw by `ShowException` → map them to Dico keys in `Vault.Web` (Core stays UI-agnostic, e.g. dedicated exception types). See also 2.6.
 - [ ] Remove dead code: `Tests/Services/FooServiceTests.cs`, unused `Shared/PageLayout`, empty `resources/main-js/sample.js`, empty Readme placeholders.
 - [ ] XML documentation on all public types/members (`Vault.Core`, Web services); fix duplicated `<summary>` in `Main.cs`; consider `GenerateDocumentationFile=true`.
 - [ ] Align `LangVersion` across projects.
