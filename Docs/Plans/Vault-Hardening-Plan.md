@@ -76,11 +76,14 @@ Files: `Core/VaultService.cs`, `Client/Pages/Index.razor(.cs)`, `Client/Dico.xml
 Files: `Client/Pages/Index.razor(.cs)`.
 
 ### 1.3 Make the master-passphrase change on import explicit
-- [ ] Decision: after import, the vault passphrase becomes the imported file's passphrase (current behaviour) — state it clearly in the confirmation message.
-- [ ] Alternative to evaluate: offer to re-encrypt the imported entries with the current passphrase.
-- [ ] Update `vaultConfirmReplacement` text accordingly.
+- [x] Decision: after import, the vault passphrase becomes the imported file's passphrase (current behaviour) — stated under the passphrase field (`vaultImportPassphraseHint`) and in the confirmation message.
+- [x] Alternative evaluated and not kept: re-encrypting the imported entries with the current passphrase is only possible while unlocked (the lock screen does not know the current passphrase); the explicit message is enough.
+- [x] `vaultConfirmReplacement` now gives the number of entries of the file and says the passphrase changes.
+- [x] The import frame has its own fields on both screens (file, then "Phrase secrète du fichier à importer"): the lock screen no longer reuses the unlock field. Shared component `Client/Components/VaultImportPanel` (user request, 2026-12-22).
+- [x] The file is opened with the typed passphrase before the confirmation is shown (`VaultService.VerifyImportAsync`, no side effect, unit-tested): a wrong passphrase is reported at once; the passphrase field is frozen while confirming.
+- [x] Checked in the browser on a throwaway vault (127.0.0.1, 2026-12-22): no stored vault → direct import, wrong passphrase refused with nothing stored; stored vault locked and unlocked → wrong passphrase refused without confirmation, right passphrase → "2 fiche(s)" confirmation, cancel keeps the vault, confirm replaces it.
 
-Files: `Core/VaultService.cs` (if alternative chosen), `Client/Dico.xml`.
+Files: `Core/VaultService.cs`, `Tests/Core/VaultServiceTests.cs`, `Client/Components/VaultImportPanel.razor(.cs)`, `Client/Pages/Index.razor(.cs)`, `Client/_Imports.razor`, `Client/Dico.xml`.
 
 ### 1.4 Prevent lost writes with several tabs open
 - [ ] Before each save, reload the stored envelope and compare its `updatedAt` with the one known at unlock/last save; on mismatch, abort and ask the user to reload (no silent overwrite).
