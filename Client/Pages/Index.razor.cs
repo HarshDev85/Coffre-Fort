@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.JSInterop;
 using Vault.Client.Services;
 
 namespace Vault.Client.Pages;
@@ -365,6 +366,19 @@ public partial class Index : LgPage
         finally
         {
             _busy = false;
+        }
+    }
+
+    /// <summary>
+    /// Open the web address of the selected entry in a new browser tab, cut from the vault tab
+    /// (<c>noopener</c>: the opened site cannot reach the vault page through <c>window.opener</c>).
+    /// </summary>
+    /// <param name="args">The action arguments.</param>
+    private void OpenEntryUri(ActionEventArgs args)
+    {
+        if (EntryUri is { } uri)
+        {
+            JS.InvokeVoid("open", uri, "_blank", "noopener,noreferrer");
         }
     }
 

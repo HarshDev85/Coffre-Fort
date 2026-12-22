@@ -122,7 +122,7 @@ else if (VaultService.IsUnlocked)
 										<LgTextBox Label="#vaultUrl" Disabled="true" Value="@_selectedEntry.Url" />
 										@if (EntryUri is not null)
 										{
-											<LgButton IconName="@IconNames.All.BoxArrowUpRight" Kind="ButtonKind.Secondary" Uri="@EntryUri" Target="_blank"
+											<LgButton IconName="@IconNames.All.BoxArrowUpRight" Kind="ButtonKind.Secondary" OnClick="OpenEntryUri"
 													  Tooltip="@("vaultOpenUrl".Translate())" AriaLabel="@("vaultOpenUrl".Translate())" />
 										}
 									</div>
