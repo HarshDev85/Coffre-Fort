@@ -417,9 +417,19 @@ public partial class Index : LgPage
         }
     }
 
+    /// <summary>
+    /// Import a backup from the lock screen, with the passphrase typed in the unlock field; a vault already
+    /// stored on this device is only replaced once the replacement is confirmed.
+    /// </summary>
+    /// <param name="args">The action arguments.</param>
     private async Task ImportWhileLockedAsync(ActionEventArgs args)
     {
-        if (_importJson is null || string.IsNullOrWhiteSpace(_unlockForm.MasterPassword))
+        if (_importJson is null || (_hasExistingVault && !_confirmImport))
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_unlockForm.MasterPassword))
         {
             ShowWarning("#vaultImportPassphraseRequired");
             return;
@@ -432,6 +442,7 @@ public partial class Index : LgPage
             _hasExistingVault = true;
             _selectedEntry = null;
             _importJson = null;
+            _confirmImport = false;
             _unlockForm.MasterPassword = string.Empty;
             _unlockForm.Confirmation = string.Empty;
             ShowSuccess("#vaultImported");
