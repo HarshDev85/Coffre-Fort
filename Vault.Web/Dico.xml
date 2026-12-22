@@ -12,9 +12,6 @@
 
   <!-- Application -->
   <string key="pageHomeTitle" fr="Coffre personnel" en="Personal vault" />
-  <string key="vaultAppTitle" fr="Coffre personnel" en="Personal vault" />
-  <string key="vaultBrandCaption" fr="Vos accès, en privé" en="Your credentials, kept private" />
-  <string key="vaultLocalStorage" fr="Stocké sur cet appareil" en="Stored on this device" />
   <string key="vaultSecureContextHint" fr="Web Crypto nécessite HTTPS (localhost est accepté). Exportez régulièrement une sauvegarde chiffrée." en="Web Crypto requires HTTPS (localhost is allowed). Export an encrypted backup regularly." />
 
   <!-- Lock screen: create, unlock, import -->
@@ -27,21 +24,19 @@
   <string key="vaultUnlock" fr="Déverrouiller" en="Unlock" />
   <string key="vaultOpening" fr="Ouverture…" en="Opening…" />
   <string key="vaultLock" fr="Verrouiller" en="Lock" />
-  <string key="vaultImportDivider" fr="ou importer une sauvegarde" en="or import a backup" />
+  <string key="vaultImportTitle" fr="Importer une sauvegarde" en="Import a backup" />
   <string key="vaultImportAndUnlock" fr="Déverrouiller et importer" en="Unlock and import" />
 
   <!-- Entry list and search -->
-  <string key="vaultEntriesTitle" fr="Mes accès" en="My credentials" />
+  <string key="vaultEntriesTitle" fr="{0} accès" en="{0} credentials" />
   <string key="vaultSearch" fr="Rechercher un accès…" en="Search credentials…" />
   <string key="vaultEmptyList" fr="Aucun accès enregistré." en="No credentials yet." />
   <string key="vaultEmptyListHint" fr="Ajoutez votre première fiche pour commencer." en="Add your first entry to get started." />
   <string key="vaultNoSearchResults" fr="Aucun résultat pour cette recherche." en="No results for this search." />
-  <string key="vaultEntryCount" fr="{0} fiche(s)" en="{0} entries" />
   <string key="vaultNewEntry" fr="Nouvelle fiche" en="New entry" />
   <string key="vaultNoUsername" fr="Sans identifiant" en="No username" />
   <string key="vaultNoSelectionTitle" fr="Un espace à vous" en="Your private space" />
   <string key="vaultNoSelectionDescription" fr="Sélectionnez une fiche ou ajoutez un accès. Les données restent chiffrées sur cet appareil." en="Select an entry or add a credential. Data stays encrypted on this device." />
-  <string key="vaultAddEntry" fr="Ajouter un accès" en="Add credential" />
 
   <!-- Entry fields -->
   <string key="vaultLabel" fr="Nom" en="Label" />
@@ -53,7 +48,6 @@
   <string key="vaultUpdatedAt" fr="Modifiée" en="Updated" />
 
   <!-- Entry details and editor -->
-  <string key="vaultEntryDetails" fr="Fiche d’accès" en="Credential entry" />
   <string key="vaultNewEntryTitle" fr="Nouvelle fiche" en="New entry" />
   <string key="vaultEditEntryTitle" fr="Modifier la fiche" en="Edit entry" />
   <string key="vaultShowPassword" fr="Afficher" en="Show" />
@@ -66,6 +60,7 @@
   <string key="vaultCancel" fr="Annuler" en="Cancel" />
 
   <!-- Export and import -->
+  <string key="vaultBackupTitle" fr="Sauvegarde et restauration" en="Backup and restore" />
   <string key="vaultExport" fr="Exporter .enc" en="Export .enc" />
   <string key="vaultChooseFile" fr="Sélectionner un fichier .enc" en="Choose an .enc file" />
   <string key="vaultImportPassword" fr="Phrase secrète du fichier à importer" en="Passphrase for the file to import" />

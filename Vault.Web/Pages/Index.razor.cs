@@ -12,6 +12,11 @@ public partial class Index : LgPage
 {
 
     private const long MaximumImportBytes = 20 * 1024 * 1024;
+
+    /// <summary>
+    /// Placeholder displayed instead of a hidden password (its length is not revealed).
+    /// </summary>
+    private const string PASSWORD_MASK = "••••••••••••";
     private readonly List<string> _allowedExtensions = [".enc"];
     private bool _hasExistingVault;
     private bool _isUnlocked;
@@ -25,7 +30,38 @@ public partial class Index : LgPage
     private string? _importJson;
     private PasswordEntry? _selectedEntry;
     private EntryDraft _draft = new();
-    private ICollection<PasswordEntry> VisibleEntries => Vault.Search(_query).ToList();
+    private ICollection<PasswordEntry> VisibleEntries => VaultService.Search(_query).ToList();
+
+    /// <summary>
+    /// Gets the web address of the selected entry when it is a valid HTTP(S) URL; otherwise <c>null</c>.
+    /// </summary>
+    private string? EntryUri =>
+        Uri.TryCreate(_selectedEntry?.Url, UriKind.Absolute, out var entryUri) &&
+        (entryUri.Scheme == Uri.UriSchemeHttps || entryUri.Scheme == Uri.UriSchemeHttp)
+            ? entryUri.AbsoluteUri
+            : null;
+
+    #region dependencies injections
+
+    /// <summary>
+    /// The vault business service (lock state, entries, search, import and export).
+    /// </summary>
+    [Inject]
+    public VaultService VaultService { get; set; } = default!;
+
+    /// <summary>
+    /// The storage of the encrypted vault.
+    /// </summary>
+    [Inject]
+    public IVaultStorage VaultStorage { get; set; } = default!;
+
+    /// <summary>
+    /// The browser storage, used to download the encrypted backup file.
+    /// </summary>
+    [Inject]
+    public IndexedDbVaultStorage IndexedDbVaultStorage { get; set; } = default!;
+
+    #endregion
 
     #region URL, icon and title for this page
 
@@ -57,7 +93,7 @@ public partial class Index : LgPage
         await SetTitleAsync(Link());
         try
         {
-            _hasExistingVault = await Storage.LoadAsync(e.CancellationToken) is not null;
+            _hasExistingVault = await VaultStorage.LoadAsync(e.CancellationToken) is not null;
         }
         catch (Exception ex)
         {
@@ -76,10 +112,10 @@ public partial class Index : LgPage
         _busy = true;
         try
         {
-            await Vault.UnlockAsync(_masterPassword, args.CancellationToken);
+            await VaultService.UnlockAsync(_masterPassword, args.CancellationToken);
             _isUnlocked = true;
             _masterPassword = string.Empty;
-            _selectedEntry = Vault.Search(string.Empty).FirstOrDefault();
+            _selectedEntry = VaultService.Search(string.Empty).FirstOrDefault();
             ShowSuccess(_hasExistingVault ? "#vaultUnlocked" : "#vaultCreated");
         }
         catch (Exception ex)
@@ -94,7 +130,7 @@ public partial class Index : LgPage
 
     private void Lock(ActionEventArgs args)
     {
-        Vault.Lock();
+        VaultService.Lock();
         _isUnlocked = false;
         _masterPassword = string.Empty;
         _importPassword = string.Empty;
@@ -107,10 +143,21 @@ public partial class Index : LgPage
     private void UpdateSearch(ChangeEventArgs args)
     {
         _query = args.Value?.ToString() ?? string.Empty;
-        if (_selectedEntry is not null && !Vault.Search(_query).Any(entry => entry.Id == _selectedEntry.Id))
+        if (_selectedEntry is not null && !VaultService.Search(_query).Any(entry => entry.Id == _selectedEntry.Id))
         {
             _selectedEntry = null;
         }
+    }
+
+    /// <summary>
+    /// Select an entry of the list; its password is hidden again.
+    /// </summary>
+    /// <param name="entry">The selected entry.</param>
+    private void SelectEntry(PasswordEntry entry)
+    {
+        _selectedEntry = entry;
+        _revealPassword = false;
+        _editing = false;
     }
 
     private void StartNewEntry(ActionEventArgs args)
@@ -160,16 +207,16 @@ public partial class Index : LgPage
 
             if (_draft.Id is null)
             {
-                await Vault.AddAsync(entry);
+                await VaultService.AddAsync(entry);
                 ShowSuccess("#vaultSaved");
             }
             else
             {
-                await Vault.UpdateAsync(entry);
+                await VaultService.UpdateAsync(entry);
                 ShowSuccess("#vaultUpdated");
             }
 
-            _selectedEntry = Vault.Find(entry.Id);
+            _selectedEntry = VaultService.Find(entry.Id);
             _editing = false;
         }
         catch (Exception ex)
@@ -192,7 +239,7 @@ public partial class Index : LgPage
         _busy = true;
         try
         {
-            await Vault.DeleteAsync(_selectedEntry.Id, args.CancellationToken);
+            await VaultService.DeleteAsync(_selectedEntry.Id, args.CancellationToken);
             _selectedEntry = null;
             ShowSuccess("#vaultDeleted");
         }
@@ -211,8 +258,8 @@ public partial class Index : LgPage
         _busy = true;
         try
         {
-            var encryptedFile = await Vault.ExportAsync(args.CancellationToken);
-            await BrowserStorage.DownloadAsync(encryptedFile, $"coffre-{DateTime.UtcNow:yyyyMMdd}.enc", args.CancellationToken);
+            var encryptedFile = await VaultService.ExportAsync(args.CancellationToken);
+            await IndexedDbVaultStorage.DownloadAsync(encryptedFile, $"coffre-{DateTime.UtcNow:yyyyMMdd}.enc", args.CancellationToken);
             ShowSuccess("#vaultExported");
         }
         catch (Exception ex)
@@ -257,10 +304,10 @@ public partial class Index : LgPage
         _busy = true;
         try
         {
-            await Vault.ImportAsync(_importJson, _masterPassword, args.CancellationToken);
+            await VaultService.ImportAsync(_importJson, _masterPassword, args.CancellationToken);
             _isUnlocked = true;
             _hasExistingVault = true;
-            _selectedEntry = Vault.Search(string.Empty).FirstOrDefault();
+            _selectedEntry = VaultService.Search(string.Empty).FirstOrDefault();
             _importJson = null;
             _masterPassword = string.Empty;
             ShowSuccess("#vaultImported");
@@ -291,8 +338,8 @@ public partial class Index : LgPage
         _busy = true;
         try
         {
-            await Vault.ImportAsync(_importJson, _importPassword, args.CancellationToken);
-            _selectedEntry = Vault.Search(string.Empty).FirstOrDefault();
+            await VaultService.ImportAsync(_importJson, _importPassword, args.CancellationToken);
+            _selectedEntry = VaultService.Search(string.Empty).FirstOrDefault();
             _query = string.Empty;
             _importJson = null;
             _importPassword = string.Empty;
@@ -319,7 +366,7 @@ public partial class Index : LgPage
     private void CancelEdit(ActionEventArgs args)
     {
         _editing = false;
-        _selectedEntry = _draft.Id is Guid id ? Vault.Find(id) : null;
+        _selectedEntry = _draft.Id is Guid id ? VaultService.Find(id) : null;
     }
 
     private void TogglePassword(ActionEventArgs args)
@@ -340,6 +387,13 @@ public partial class Index : LgPage
 
         ShowError(VaultErrors.GetMessageKey(exception));
     }
+
+    /// <summary>
+    /// Format a UTC date in the local time zone of the browser.
+    /// </summary>
+    /// <param name="date">The UTC date.</param>
+    /// <returns>The formatted local date.</returns>
+    private static string FormatDate(DateTimeOffset date) => date.ToLocalTime().ToString("d MMM yyyy HH:mm");
 
     private static string? EmptyToNull(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
