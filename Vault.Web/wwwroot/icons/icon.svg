@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1a6f8a"/>
+      <stop offset="1" stop-color="#0b2f45"/>
+    </linearGradient>
+    <linearGradient id="door" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4f7f9"/>
+      <stop offset="1" stop-color="#c9d6de"/>
+    </linearGradient>
+    <linearGradient id="dial" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2fb3a5"/>
+      <stop offset="1" stop-color="#09645f"/>
+    </linearGradient>
+  </defs>
+  <!-- full-bleed background (maskable) -->
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- vault body, inside the maskable safe zone -->
+  <rect x="116" y="112" width="280" height="272" rx="38" fill="url(#door)"/>
+  <rect x="136" y="132" width="240" height="232" rx="26" fill="none" stroke="#9fb3c0" stroke-width="6"/>
+  <!-- hinges -->
+  <rect x="104" y="160" width="20" height="44" rx="8" fill="#9fb3c0"/>
+  <rect x="104" y="292" width="20" height="44" rx="8" fill="#9fb3c0"/>
+  <!-- dial -->
+  <circle cx="256" cy="248" r="76" fill="url(#dial)"/>
+  <circle cx="256" cy="248" r="76" fill="none" stroke="#0b2f45" stroke-opacity=".25" stroke-width="6"/>
+  <g stroke="#e9fbf8" stroke-width="10" stroke-linecap="round">
+    <line x1="256" y1="196" x2="256" y2="214"/>
+    <line x1="256" y1="282" x2="256" y2="300"/>
+    <line x1="204" y1="248" x2="222" y2="248"/>
+    <line x1="290" y1="248" x2="308" y2="248"/>
+  </g>
+  <circle cx="256" cy="248" r="26" fill="#e9fbf8"/>
+  <circle cx="256" cy="248" r="10" fill="#09645f"/>
+  <!-- handle -->
+  <rect x="342" y="218" width="16" height="60" rx="8" fill="#9fb3c0"/>
+  <!-- feet -->
+  <rect x="150" y="384" width="44" height="18" rx="6" fill="#9fb3c0"/>
+  <rect x="318" y="384" width="44" height="18" rx="6" fill="#9fb3c0"/>
+</svg>

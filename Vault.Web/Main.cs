@@ -19,7 +19,7 @@ public class Main : LgCustomApplication
     /// <param name="app">Default behaviors of the application.</param>
     protected override void OnConfigureBehavior(ApplicationBehavior app)
     {
-        app.DevelopedByLogoUri = new List<string> { LOGO_URI_DZ };
+        app.DevelopedByLogoUri = new List<string> { "images/about-logo.png", LOGO_URI_DZ };
     }
 
     /// <summary>

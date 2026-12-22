@@ -323,3 +323,8 @@ $header-logo: "~/images/header-logo.png";
         row-gap: .25rem;
     }
 }
+
+// HarshDev logo in the About window: rendered at twice its size, shown at the height of the Desirade logo
+.about-app-developer-info .developedBy-logo[src$="about-logo.png"] {
+    height: 36px;
+}
