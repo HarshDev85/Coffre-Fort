@@ -1,43 +1,61 @@
-﻿using Microsoft.Extensions.Configuration;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Components.Authorization;
+﻿using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
+using Vault.Web.Standalone;
 
 namespace Vault.Web;
 
 /// <summary>
 /// The web assembly application's configuration and event manager.
 /// </summary>
+/// <remarks>
+/// This application runs without the Lagoon server: the configuration request and the authentication,
+/// normally served by the server, are answered in the browser (see the "Standalone" folder).
+/// </remarks>
 public class Main : LgCustomApplication
 {
 
-    protected override void RegisterOpenIdConnectProvider(IServiceCollection services, Action<AuthorizationOptions> authConfigure)
+    /// <summary>
+    /// Configure the default behaviors of the application.
+    /// </summary>
+    /// <param name="app">Default behaviors of the application.</param>
+    protected override void OnConfigureBehavior(ApplicationBehavior app)
     {
-        services.AddAuthorizationCore(authConfigure);
-        services.AddScoped<AuthenticationStateProvider, AnonymousAuthenticationStateProvider>();
-        services.AddScoped<IAccessTokenProvider, AnonymousAccessTokenProvider>();
-        services.AddScoped<BaseAddressAuthorizationMessageHandler>();
+        app.DevelopedByLogoUri = new List<string> { LOGO_URI_DZ };
     }
 
     /// <summary>
+    /// Answer in the browser the requests that the Lagoon client sends to its own server routes.
+    /// </summary>
+    /// <param name="builder">An HttpClient builder.</param>
+    /// <param name="name">The name of the HttpClient.</param>
+    protected override void OnConfigureHttpClient(IHttpClientBuilder builder, string name)
+    {
+        base.OnConfigureHttpClient(builder, name);
+        builder.AddHttpMessageHandler(() => new LocalServerRoutesHandler());
+    }
+
+    /// <summary>
+    /// Register a local user instead of the OIDC provider of the Lagoon server.
+    /// </summary>
+    /// <param name="services">The collection to register services.</param>
+    /// <param name="authConfigure">An action delegate to configure the authorization options.</param>
+    protected override void RegisterOpenIdConnectProvider(IServiceCollection services, Action<AuthorizationOptions> authConfigure)
+    {
+        // Registered first: the OIDC registration of the base method uses "TryAdd" and keeps them
+        services.AddScoped<LocalAuthenticationStateProvider>();
+        services.AddScoped<AuthenticationStateProvider>(sp => sp.GetRequiredService<LocalAuthenticationStateProvider>());
+        services.AddScoped<IAccessTokenProvider>(sp => sp.GetRequiredService<LocalAuthenticationStateProvider>());
+        // The base method registers the authorization services and the policies of the application
+        base.RegisterOpenIdConnectProvider(services, authConfigure);
+    }
+
     /// <summary>
     /// Register additional services for the application.
     /// </summary>
-    /// <param name="builder">The WebApplicationBuilder.</param>
-    protected override void OnInitialize(Microsoft.AspNetCore.Components.WebAssembly.Hosting.WebAssemblyHostBuilder builder)
+    /// <param name="builder">The WebAssemblyHostBuilder.</param>
+    protected override void OnInitialize(WebAssemblyHostBuilder builder)
     {
-        // Set the target DOM element for root component
         builder.RootComponents.Add<Shared.App>("#app");
-        // Register services defined in this application
         Services.Registry.RegisterServices(builder.Services, builder.Configuration);
-    }
-
-    protected override Task OnLoadRemoteConfigurationAsync(IConfigurationBuilder configuration, HttpClient httpClient)
-    {
-        configuration.AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["Lagoon:RemotePublicUrl"] = httpClient.BaseAddress?.ToString()
-        });
-        return Task.CompletedTask;
     }
 
     /// <inheritdoc/>
