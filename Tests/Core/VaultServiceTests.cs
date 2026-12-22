@@ -92,6 +92,34 @@ public sealed class VaultServiceTests
         Assert.Equal(VaultErrorCode.EntryNotFound, exception.Code);
     }
 
+    [Fact]
+    public async Task Creating_a_vault_with_a_short_passphrase_is_refused()
+    {
+        var storage = new MemoryVaultStorage();
+        var vault = new VaultService(storage, new TestCryptoService(), new VaultEncryptionOptions());
+
+        var exception = await Assert.ThrowsAsync<VaultException>(() => vault.UnlockAsync(new string('x', VaultPassphrasePolicy.MinimumLength - 1), Xunit.TestContext.Current.CancellationToken));
+
+        Assert.Equal(VaultErrorCode.PassphraseTooShort, exception.Code);
+        Assert.False(vault.IsUnlocked);
+        Assert.Null(await storage.LoadAsync(Xunit.TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task A_new_vault_is_stored_as_soon_as_it_is_created()
+    {
+        var storage = new MemoryVaultStorage();
+        var vault = new VaultService(storage, new TestCryptoService(), new VaultEncryptionOptions());
+
+        await vault.UnlockAsync("test master phrase", Xunit.TestContext.Current.CancellationToken);
+        vault.Lock();
+
+        Assert.NotNull(await storage.LoadAsync(Xunit.TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<CryptographicException>(() => vault.UnlockAsync("another long phrase", Xunit.TestContext.Current.CancellationToken));
+        await vault.UnlockAsync("test master phrase", Xunit.TestContext.Current.CancellationToken);
+        Assert.Empty(vault.Search(null));
+    }
+
     private sealed class MemoryVaultStorage : IVaultStorage
     {
         private string? _value;

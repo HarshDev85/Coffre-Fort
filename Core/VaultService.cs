@@ -53,8 +53,26 @@ public sealed class VaultService
         var encryptedFile = await _storage.LoadAsync(cancellationToken);
         if (encryptedFile is null)
         {
+            // No vault yet: create and store it now, so that the confirmed passphrase is the one kept
+            // (an empty vault used to be stored only with its first entry: any passphrase "created" it again).
+            if (!VaultPassphrasePolicy.IsLongEnough(password))
+            {
+                throw new VaultException(VaultErrorCode.PassphraseTooShort);
+            }
+
             _entries = [];
             _masterPassword = password;
+            try
+            {
+                await SaveAsync(cancellationToken);
+            }
+            catch
+            {
+                _entries = null;
+                _masterPassword = null;
+                throw;
+            }
+
             StateChanged?.Invoke();
             return;
         }

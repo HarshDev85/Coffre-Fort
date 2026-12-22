@@ -324,3 +324,24 @@
 .about-app-developer-info .developedBy-logo[src$="about-logo.png"] {
     height: 36px;
 }
+
+// Strength gauge of the passphrase of a new vault (lock screen): a thin bar with its text below
+.vault-strength {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+
+    // The text is shown below: hide the percentage Lagoon writes inside the bar
+    .progress {
+        height: .4rem;
+
+        span {
+            display: none;
+        }
+    }
+
+    .vault-strength-text {
+        font-size: .85rem;
+        font-weight: 600;
+    }
+}

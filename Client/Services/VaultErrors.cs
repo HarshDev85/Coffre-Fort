@@ -41,6 +41,19 @@ public static class VaultErrors
     }
 
     /// <summary>
+    /// Gets the translated message to show for an exception, with its parameters (e.g. the minimum passphrase length).
+    /// </summary>
+    /// <param name="exception">The exception.</param>
+    /// <returns>A translated message that never contains sensitive data.</returns>
+    public static string GetMessage(Exception exception)
+    {
+        var key = GetMessageKey(exception)[1..];
+        return exception is VaultException { Code: VaultErrorCode.PassphraseTooShort }
+            ? key.Translate(VaultPassphrasePolicy.MinimumLength)
+            : key.Translate();
+    }
+
+    /// <summary>
     /// Gets the dictionary key (with its "#" prefix) of the message to show for an exception.
     /// </summary>
     /// <param name="exception">The exception.</param>
@@ -50,6 +63,7 @@ public static class VaultErrors
         VaultException vaultException => vaultException.Code switch
         {
             VaultErrorCode.Locked => "#vaultErrorLocked",
+            VaultErrorCode.PassphraseTooShort => "#vaultErrorPassphraseTooShort",
             VaultErrorCode.InvalidFile => "#vaultErrorInvalidFile",
             VaultErrorCode.UnsupportedFormat => "#vaultErrorUnsupportedFormat",
             VaultErrorCode.DecryptionFailed => "#vaultErrorDecryptionFailed",

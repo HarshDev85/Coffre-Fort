@@ -11,6 +11,9 @@ public enum VaultErrorCode
     /// <summary>The operation requires an unlocked vault.</summary>
     Locked,
 
+    /// <summary>The master passphrase of a new vault is shorter than <see cref="VaultPassphrasePolicy.MinimumLength"/>.</summary>
+    PassphraseTooShort,
+
     /// <summary>The file is not a valid encrypted vault file.</summary>
     InvalidFile,
 

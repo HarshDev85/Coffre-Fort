@@ -20,6 +20,8 @@ public partial class Index : LgPage
     private const string PASSWORD_MASK = "••••••••••••";
     private readonly List<string> _allowedExtensions = [".enc"];
     private bool _hasExistingVault;
+    // The lock screen waits for the storage check: otherwise the creation form flashes before the unlock form
+    private bool _vaultChecked;
     private bool _busy;
     private bool _editing;
     private bool _revealPassword;
@@ -155,6 +157,10 @@ public partial class Index : LgPage
         {
             ShowVaultError(ex);
         }
+        finally
+        {
+            _vaultChecked = true;
+        }
     }
 
     /// <summary>
@@ -174,13 +180,28 @@ public partial class Index : LgPage
             return;
         }
 
+        var creating = !_hasExistingVault;
+        if (creating && !VaultPassphrasePolicy.IsLongEnough(_unlockForm.MasterPassword))
+        {
+            ShowWarning("vaultErrorPassphraseTooShort".Translate(VaultPassphrasePolicy.MinimumLength));
+            return;
+        }
+
+        if (creating && _unlockForm.MasterPassword != _unlockForm.Confirmation)
+        {
+            ShowWarning("#vaultPassphraseMismatch");
+            return;
+        }
+
         _busy = true;
         try
         {
             await VaultService.UnlockAsync(_unlockForm.MasterPassword, CancellationToken.None);
             _unlockForm.MasterPassword = string.Empty;
+            _unlockForm.Confirmation = string.Empty;
+            _hasExistingVault = true;
             _selectedEntry = null;
-            ShowSuccess(_hasExistingVault ? "#vaultUnlocked" : "#vaultCreated");
+            ShowSuccess(creating ? "#vaultCreated" : "#vaultUnlocked");
         }
         catch (Exception ex)
         {
@@ -214,6 +235,7 @@ public partial class Index : LgPage
         _importJson = null;
         _confirmImport = false;
         _unlockForm.MasterPassword = string.Empty;
+        _unlockForm.Confirmation = string.Empty;
         _importPassword = string.Empty;
         _draft = new();
         _selectedEntry = null;
@@ -411,6 +433,7 @@ public partial class Index : LgPage
             _selectedEntry = null;
             _importJson = null;
             _unlockForm.MasterPassword = string.Empty;
+            _unlockForm.Confirmation = string.Empty;
             ShowSuccess("#vaultImported");
         }
         catch (Exception ex)
@@ -494,6 +517,47 @@ public partial class Index : LgPage
     }
 
     /// <summary>
+    /// Strength of the passphrase typed for a new vault.
+    /// </summary>
+    private PassphraseStrength Strength => VaultPassphrasePolicy.Evaluate(_unlockForm.MasterPassword);
+
+    /// <summary>
+    /// Filled part of the strength gauge (1 to 4).
+    /// </summary>
+    private int StrengthValue => (int)Strength + 1;
+
+    /// <summary>
+    /// Colour of the strength gauge.
+    /// </summary>
+    private Kind StrengthKind => Strength switch
+    {
+        PassphraseStrength.TooShort => Kind.Error,
+        PassphraseStrength.Fair => Kind.Warning,
+        _ => Kind.Success
+    };
+
+    /// <summary>
+    /// CSS class of the strength text, coloured like the gauge.
+    /// </summary>
+    private string StrengthCssClass => Strength switch
+    {
+        PassphraseStrength.TooShort => "vault-strength-text text-danger",
+        PassphraseStrength.Fair => "vault-strength-text text-warning",
+        _ => "vault-strength-text text-success"
+    };
+
+    /// <summary>
+    /// Translated text of the strength gauge.
+    /// </summary>
+    private string StrengthLabel => Strength switch
+    {
+        PassphraseStrength.TooShort => "vaultStrengthTooShort".Translate(VaultPassphrasePolicy.MinimumLength),
+        PassphraseStrength.Fair => "vaultStrengthFair".Translate(),
+        PassphraseStrength.Good => "vaultStrengthGood".Translate(),
+        _ => "vaultStrengthStrong".Translate()
+    };
+
+    /// <summary>
     /// Show a translated error message; the exception itself is neither shown nor traced (no sensitive data in logs).
     /// </summary>
     /// <param name="exception">The exception.</param>
@@ -504,7 +568,7 @@ public partial class Index : LgPage
             return;
         }
 
-        ShowError(VaultErrors.GetMessageKey(exception));
+        ShowError(VaultErrors.GetMessage(exception));
     }
 
     /// <summary>
@@ -525,6 +589,11 @@ public partial class Index : LgPage
         /// Gets or sets the master passphrase typed by the user.
         /// </summary>
         public string MasterPassword { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Gets or sets the master passphrase typed a second time, when a new vault is created.
+        /// </summary>
+        public string Confirmation { get; set; } = string.Empty;
     }
 
     private sealed class EntryDraft
