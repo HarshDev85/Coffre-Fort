@@ -178,6 +178,39 @@ Files: `Tests/JavaScript/pwa-check.mjs`, `Readme.md`.
 
 ---
 
+## Phase 5 — Multi-device synchronisation through the NAS (WebDAV)
+
+The app stays a static site; the NAS also exposes a WebDAV folder holding the encrypted `.enc` file. Each device keeps its local IndexedDB copy (offline use) and synchronises it with the NAS file. The NAS only ever stores the encrypted envelope. Decided 2026-12-22 (user request); export / import stays available.
+
+### 5.1 NAS setup and documentation
+- [ ] Enable WebDAV on a dedicated NAS folder (Synology / QNAP WebDAV server, or Nginx `dav` / Caddy `webdav`), HTTPS only, dedicated account limited to that folder.
+- [ ] Serve the WebDAV folder under the same origin as the app (reverse proxy, e.g. `/sync/`) to avoid CORS; otherwise document the CORS headers needed (`Authorization`, `If-Match`, `ETag` exposed).
+- [ ] Readme section: setup, account, what the NAS can and cannot see.
+
+### 5.2 Remote storage with conditional writes
+- [ ] `WebDavVaultStorage` (Client): `GET` returns the file and its `ETag`; `PUT` with `If-Match` (or `If-None-Match: *` for the first upload); `412 Precondition Failed` = changed on another device. Reuse the compare-and-swap of 1.4 (`ReplaceAsync`): remote conflict → `VaultErrorCode.ModifiedElsewhere`, reload, redo.
+- [ ] Keep IndexedDB as the local copy: unlock and work offline from it; push the local changes and pull the remote ones when the NAS is reachable (on unlock, after each save, on "Synchroniser").
+- [ ] Track the last synchronised `ETag` locally to know whether the local copy, the remote file or both changed since the last sync.
+- [ ] Network errors never block local work: the sync state is shown (synchronised / pending / conflict / NAS unreachable).
+
+### 5.3 Settings and credentials
+- [ ] Sync settings screen: WebDAV URL, account, test button, enable / disable. Settings stored locally per device (not in the encrypted vault, needed before unlocking).
+- [ ] WebDAV password: asked at each session by default; optional "remember on this device" with a clear warning (stored in clear in the browser; it only gives access to the encrypted file).
+- [ ] Never log URLs with credentials or response bodies.
+
+### 5.4 Conflict handling
+- [ ] First version: no merge. On conflict, reload the remote vault and let the user redo the change (same behaviour as two tabs, 1.4).
+- [ ] Optional later: merge entry by entry using `UpdatedAt`; requires deletion tombstones in the payload (otherwise a deleted entry comes back from another device) → depends on 3.1 (versioned payload).
+- [ ] Passphrase changed on another device (import): the local vault can no longer open the remote file → lock and ask for the new passphrase; never overwrite the remote file in that case.
+
+### 5.5 Tests and checks
+- [ ] Unit tests with an in-memory remote storage: two devices, offline changes, conflict, remote passphrase change.
+- [ ] Manual check on the NAS: PC + phone, offline change then sync, simultaneous changes (conflict message), NAS unreachable.
+
+Files: `Core/VaultContracts.cs`, `Core/VaultService.cs`, new `Client/Services/WebDavVaultStorage.cs`, sync settings page / component, `Client/Dico.xml`, `Readme.md`, `Tests/Core`.
+
+---
+
 ## Order of work
 
 0. Phase 0 first: it restores the development loop needed for everything else (one commit per item, `build(...)` / `refactor(...)`).
@@ -185,6 +218,7 @@ Files: `Tests/JavaScript/pwa-check.mjs`, `Readme.md`.
 2. Phase 3.1 before any real data is stored (format change is cheapest now).
 3. Phase 2.1 then 2.2 → 2.6.
 4. Phase 3.2, then Phase 4.
+5. Phase 5 (synchronisation) once 3.1 is done (the payload version is needed for tombstones) and 2.1 is settled (how the key is kept in memory also drives re-encryption for the upload).
 
 ## Decisions log
 
