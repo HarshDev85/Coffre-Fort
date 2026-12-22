@@ -120,9 +120,10 @@ Files: `Vault.Web/wwwroot/manifest.json`, `Vault.Web/wwwroot/*.png`, possibly `V
 - [ ] Verify that Lagoon works under the CSP.
 
 ### 2.6 "Zero log" verification
-- [ ] Check what Lagoon's `ShowException` does (console output, remote log endpoint).
-- [ ] If needed, replace with a translated, generic message for vault errors.
-- [ ] Move the hard-coded French decrypt error from `vaultCrypto.js` to a Dico key.
+- [x] Check what Lagoon's `ShowException` does: it calls `TraceException` → Lagoon `Logger` (error level, with the exception) before showing the message.
+- [x] Replaced by translated messages in `Index` (`ShowVaultError` → `ShowError`); exceptions are neither shown nor traced.
+- [x] Hard-coded French decrypt error of `vaultCrypto.js` replaced by the `VAULT_DECRYPTION_FAILED` code + Dico key.
+- [ ] Check what the Lagoon client `Logger` does with other traced errors (console, `api/-/log`), and the `HttpClient` info logs seen in the console in Debug.
 
 ---
 
@@ -143,7 +144,7 @@ Files: `Vault.Web/wwwroot/manifest.json`, `Vault.Web/wwwroot/*.png`, possibly `V
 - [x] Fix `"#vaultEntryCount".Translate(...)` in `Index.razor` (key passed with `#` → displays `##vaultEntryCount(fr)`; must be `"vaultEntryCount".Translate(...)`).
 - [ ] Page layout classes (`shell`, `topbar`, `workspace`, `sidebar`, `detail`, `field-grid`…) have no style in `resources/styles/main.scss`: rebuild the layout with Lagoon components (`LgFrame`, `LgSplitContainer`…) or add the SCSS.
 - [x] Remove duplicate keys in `Vault.Web/Dico.xml` (`vaultImportAndUnlock`, `vaultPassphraseRequired`, `vaultImportPassphraseRequired`, `vaultRequired`, `vaultCreated`, `vaultUnlocked`, `vaultImportReadError`); dead key `vaultPageNotFound` removed; keys grouped by screen with comments. Done 2026-12-22.
-- [ ] User-facing texts not yet translated: exception messages of `VaultService` / `WebCryptoService` (English) and the French decrypt error of `vaultCrypto.js`, shown raw by `ShowException` → map them to Dico keys in `Vault.Web` (Core stays UI-agnostic, e.g. dedicated exception types). See also 2.6.
+- [x] User-facing error texts translated (2026-12-22): `Vault.Core` throws `VaultException` with a `VaultErrorCode`; the JS modules throw stable codes (`VAULT_*`) mapped by `VaultErrors.FromJs`; `Index` shows `#vaultError*` keys through `ShowError` instead of `ShowException`. Tests added (.NET + Node).
 - [ ] Remove dead code: `Tests/Services/FooServiceTests.cs`, unused `Shared/PageLayout`, empty `resources/main-js/sample.js`, empty Readme placeholders.
 - [ ] XML documentation on all public types/members (`Vault.Core`, Web services); fix duplicated `<summary>` in `Main.cs`; consider `GenerateDocumentationFile=true`.
 - [ ] Align `LangVersion` across projects.
