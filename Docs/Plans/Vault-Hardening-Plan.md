@@ -113,6 +113,7 @@ Files: `Vault.Web/wwwroot/manifest.json`, `Vault.Web/wwwroot/*.png`, possibly `V
 - [ ] After copying a password, clear the clipboard after 30 s (only if it still contains the copied value, when readable).
 
 ### 2.4 Master passphrase autocomplete
+- Note: the master passphrase now uses `LgPasswordBox`, which has no `AutoComplete` parameter (the previous `AutoComplete="true"` is gone); check what the browser offers to save.
 - [ ] Set `AutoComplete="false"` (or `new-password` / `current-password` as appropriate) on the master passphrase field; decide and document.
 
 ### 2.5 Content-Security-Policy
@@ -142,7 +143,7 @@ Files: `Vault.Web/wwwroot/manifest.json`, `Vault.Web/wwwroot/*.png`, possibly `V
 ## Phase 4 — Code quality / DESIRADE standards
 
 - [x] Fix `"#vaultEntryCount".Translate(...)` in `Index.razor` (key passed with `#` → displays `##vaultEntryCount(fr)`; must be `"vaultEntryCount".Translate(...)`).
-- [ ] Page layout classes (`shell`, `topbar`, `workspace`, `sidebar`, `detail`, `field-grid`…) have no style in `resources/styles/main.scss`: rebuild the layout with Lagoon components (`LgFrame`, `LgSplitContainer`…) or add the SCSS.
+- [x] `Index.razor` rebuilt with Lagoon components (2026-12-22): `LgFrame`, `LgToolbar`, `LgSplitContainer` (list / detail), `LgListView` title with `{0}`, `LgEmptyMessage`, `LgPasswordBox` for input, read-only `LgTextBox` fields, `LgHyperlink`; removed `<PageTitle>` (title set by `SetTitleAsync`) and the native `main/header/section/aside/h1/p/label/a` markup. A read-only `LgPasswordBox` renders its value in clear text → hidden password shown as a fixed mask until "Show".
 - [x] Remove duplicate keys in `Vault.Web/Dico.xml` (`vaultImportAndUnlock`, `vaultPassphraseRequired`, `vaultImportPassphraseRequired`, `vaultRequired`, `vaultCreated`, `vaultUnlocked`, `vaultImportReadError`); dead key `vaultPageNotFound` removed; keys grouped by screen with comments. Done 2026-12-22.
 - [x] User-facing error texts translated (2026-12-22): `Vault.Core` throws `VaultException` with a `VaultErrorCode`; the JS modules throw stable codes (`VAULT_*`) mapped by `VaultErrors.FromJs`; `Index` shows `#vaultError*` keys through `ShowError` instead of `ShowException`. Tests added (.NET + Node).
 - [ ] Remove dead code: `Tests/Services/FooServiceTests.cs`, unused `Shared/PageLayout`, empty `resources/main-js/sample.js`, empty Readme placeholders.
