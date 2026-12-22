@@ -4,9 +4,13 @@
     <Version>1.0.0</Version>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
-    <ServiceWorkerEnabled>Release</ServiceWorkerEnabled>
     <LangVersion>12.0</LangVersion>
     <GenerateDocumentationFile>False</GenerateDocumentationFile>
+    <!-- Offline mode: the Lagoon Service Worker is only enabled in Release -->
+    <ServiceWorkerEnabled>Release</ServiceWorkerEnabled>
+    <!-- Base href of the static site (change it when the site is served under a sub-path, e.g. "/coffre/"). -->
+    <StandaloneBaseHref Condition="'$(StandaloneBaseHref)' == ''">/</StandaloneBaseHref>
+    <StandaloneAppName>Mon coffre-fort</StandaloneAppName>
   </PropertyGroup>
 
   <ItemGroup>
@@ -19,48 +23,41 @@
     <PackageReference Include="Lagoon.UI.GridView" Version="4.3.0" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.16" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.16" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" Version="10.0.16" />
   </ItemGroup>
 
+  <!--
+    Development ("dotnet run" / "dotnet watch", Debug only): the Blazor development server serves the
+    static files of the project as they are. Lagoon generates "index.html", "styles.css" and "icons.svg"
+    in "wwwroot/_vroot" and the Lagoon server serves them at the root: without server, copy them to "obj"
+    (placeholders of "index.html" replaced) and serve these copies at the root of the site.
+  -->
+  <Target Name="LagoonStandaloneDevRoot" AfterTargets="LagoonPreBuild" Condition="'$(Configuration)' == 'Debug'">
     <PropertyGroup>
-      <VaultStaticAppName Condition="'$(VaultStaticAppName)' == ''">Mon coffre-fort</VaultStaticAppName>
-      <VaultStaticBaseHref Condition="'$(VaultStaticBaseHref)' == ''">./</VaultStaticBaseHref>
+      <_StandaloneDevRoot>$(IntermediateOutputPath)standalone-dev\</_StandaloneDevRoot>
+      <_StandaloneDevIndex>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\wwwroot\_vroot\index.html'))</_StandaloneDevIndex>
+      <_StandaloneDevIndex>$(_StandaloneDevIndex.Replace('{BASE_HREF}', '$(StandaloneBaseHref)').Replace('{APP_NAME}', '$(StandaloneAppName)'))</_StandaloneDevIndex>
     </PropertyGroup>
+    <ItemGroup>
+      <_StandaloneDevFile Include="wwwroot\_vroot\*" Exclude="wwwroot\_vroot\index*.html" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_StandaloneDevFile)" DestinationFolder="$(_StandaloneDevRoot)" SkipUnchangedFiles="true" />
+    <!-- Escape the content: a ";" would otherwise split it into several lines -->
+    <WriteLinesToFile File="$(_StandaloneDevRoot)index.html" Lines="$([MSBuild]::Escape($(_StandaloneDevIndex)))" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <_StandaloneDevServed Include="$(_StandaloneDevRoot)*" />
+      <Content Include="@(_StandaloneDevServed)" Link="wwwroot\%(Filename)%(Extension)" ContentRoot="$([System.IO.Path]::GetFullPath('$(_StandaloneDevRoot)'))" CopyToPublishDirectory="Never" />
+      <FileWrites Include="@(_StandaloneDevServed)" />
+    </ItemGroup>
+  </Target>
 
-    <Target Name="PrepareVaultStaticPwaAssets" AfterTargets="LagoonPreBuild" BeforeTargets="_ComputeServiceWorkerAssetsManifestInputs">
-      <ReadLinesFromFile File="$(MSBuildProjectDirectory)\wwwroot\_vroot\index.html">
-        <Output TaskParameter="Lines" ItemName="_VaultIndexLines" />
-      </ReadLinesFromFile>
-      <ItemGroup>
-        <_VaultIndexLines Update="@(_VaultIndexLines)">
-          <Transformed>$([System.String]::Copy('%(Identity)').Replace('{APP_NAME}', '$(VaultStaticAppName)').Replace('{BASE_HREF}', '$(VaultStaticBaseHref)'))</Transformed>
-        </_VaultIndexLines>
-      </ItemGroup>
-      <WriteLinesToFile File="$(IntermediateOutputPath)static-index.html" Lines="@(_VaultIndexLines->'%(Transformed)')" Overwrite="true" Encoding="UTF-8" />
-      <Copy SourceFiles="$(MSBuildProjectDirectory)\wwwroot\_vroot\icons.svg" DestinationFiles="$(IntermediateOutputPath)static-icons.svg" SkipUnchangedFiles="true" />
-      <Copy SourceFiles="$(MSBuildProjectDirectory)\wwwroot\_vroot\styles.css" DestinationFiles="$(IntermediateOutputPath)static-styles.css" SkipUnchangedFiles="true" />
-      <Copy SourceFiles="$(MSBuildProjectDirectory)\wwwroot\_vroot\main.min.js" DestinationFiles="$(IntermediateOutputPath)static-main.min.js" SkipUnchangedFiles="true" />
-      <ItemGroup>
-        <Content Include="$(IntermediateOutputPath)static-index.html">
-          <Link>wwwroot\index.html</Link>
-          <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-          <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-        </Content>
-        <Content Include="$(IntermediateOutputPath)static-icons.svg">
-          <Link>wwwroot\icons.svg</Link>
-          <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-          <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-        </Content>
-        <Content Include="$(IntermediateOutputPath)static-styles.css">
-          <Link>wwwroot\styles.css</Link>
-          <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-          <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-        </Content>
-        <Content Include="$(IntermediateOutputPath)static-main.min.js">
-          <Link>wwwroot\main.min.js</Link>
-          <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-          <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-        </Content>
-      </ItemGroup>
-    </Target>
+  <!--
+    Without the Lagoon server, nothing serves the "_vroot" files at the root of the site, replaces the
+    placeholders of "index.html" nor rewrites the file list of the Service Worker: do it once in the
+    published folder (see Tools/PrepareStaticSite.cs).
+  -->
+  <Target Name="LagoonStandaloneSite" AfterTargets="Publish">
+    <Exec Command="dotnet run --file &quot;$(MSBuildThisFileDirectory)..\Tools\PrepareStaticSite.cs&quot; -- &quot;$(PublishDir)wwwroot&quot; &quot;$(StandaloneBaseHref)&quot; &quot;$(StandaloneAppName)&quot;" />
+  </Target>
 
 </Project>
