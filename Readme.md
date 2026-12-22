@@ -21,10 +21,17 @@ Ouvre l’URL HTTPS affichée par le DevServer. `localhost` est un contexte séc
 ## Publication statique PWA
 
 ```powershell
-dotnet publish Client/Vault.Client.csproj -c Release
+dotnet publish Client -c Release -o publish
 ```
 
-Publie le contenu de `Client/bin/Release/net10.0/publish/wwwroot` sur un hôte statique HTTPS. Pour un sous-chemin, configure par exemple `-p:VaultStaticBaseHref=/coffre/`; à la racine, la valeur relative `./` convient. La cible de publication crée un index à la racine à partir du template Lagoon `_vroot` et remplace les marqueurs d’application/base. Le service worker Lagoon met en cache les ressources statiques du shell, pas les données déchiffrées.
+Publie le contenu de `publish/wwwroot` (environ 30 Mo) sur un hôte statique HTTPS. Pour un sous-chemin, ajoute par exemple `-p:StandaloneBaseHref=/coffre/` (avec les deux `/`). La publication crée l’index à la racine à partir du template Lagoon `_vroot` et liste les fichiers mis en cache par le service worker. Le service worker Lagoon met en cache les ressources statiques de l’application, jamais les données déchiffrées. Pour livrer une nouvelle version, incrémente `<Version>` dans `Client/Vault.Client.csproj` et remplace tout le contenu hébergé : les utilisateurs voient le bandeau « Une nouvelle version de l’application est disponible. Recharger ».
+
+Tester le site publié, puis vérifier le service worker, l’installabilité et le hors-ligne dans un Chrome headless isolé :
+
+```powershell
+node Tests/JavaScript/static-server.mjs publish/wwwroot
+node Tests/JavaScript/pwa-check.mjs http://127.0.0.1:4173/
+```
 
 Le premier chargement doit être en ligne pour installer l’application et remplir le cache. IndexedDB est propre à chaque navigateur/appareil : exporter régulièrement un fichier `.enc` vers une sauvegarde indépendante. Effacer les données du navigateur sans sauvegarde détruit le coffre local.
 
