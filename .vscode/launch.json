@@ -10,7 +10,7 @@
       "preLaunchTask": "build",
       "program": "${workspaceFolder}/Vault.Web/bin/Debug/net10.0/Vault.Web.dll",
       "cwd": "${workspaceFolder}/Vault.Web",
-      "url": "https://localhost:5001",
+      "url": "https://localhost:5101",
       "env": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       }
