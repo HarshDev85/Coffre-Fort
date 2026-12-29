@@ -219,6 +219,24 @@ public sealed class VaultMergeTests
         Assert.Equal(stored, await pc.Storage.LoadAsync(Token));
     }
 
+    [Fact]
+    public async Task Changes_that_follow_the_same_version_get_dates_far_apart()
+    {
+        // The clocks are behind: only the random part tells the dates of the devices apart
+        var previous = DateTimeOffset.UtcNow.AddYears(1);
+        var entry = NewEntry("Entry") with { UpdatedAt = previous };
+        var delays = new List<double>();
+        for (var i = 0; i < 40; i++)
+        {
+            var device = await NewDeviceAsync(Seal(entry));
+            await device.Vault.UpdateAsync(entry with { Password = "changed" }, cancellationToken: Token);
+            delays.Add((device.Vault.Find(entry.Id)!.UpdatedAt - previous).TotalMilliseconds);
+        }
+
+        Assert.All(delays, delay => Assert.InRange(delay, 0.0001, 100));
+        Assert.True(delays.Max() - delays.Min() > 20);
+    }
+
     /// <summary>
     /// Random changes and merges on three devices: they must all end with the same content, and a password can only
     /// disappear when a device that knew it replaced or deleted it.
@@ -345,7 +363,8 @@ public sealed class VaultMergeTests
     /// </summary>
     private static Task WaitForNextDateAsync()
     {
-        return Task.Delay(30, Token);
+        // More than the random part of the dates
+        return Task.Delay(150, Token);
     }
 
     private static PasswordEntry NewEntry(string label)

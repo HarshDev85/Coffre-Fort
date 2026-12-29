@@ -76,7 +76,7 @@ An identifier is used only once in a file: by an entry or by a deletion.
 
 ### Merging two devices
 
-The date of a version identifies it. For each entry:
+The date of a version identifies it: the application adds a random part (less than 100 ms, in steps of 100 ns) so that two devices never give the same one. For each entry:
 
 1. A version is dropped only when the other device has its date in `previousDates` (replaced or deleted there) and no longer holds it. Every other version is kept.
 2. The latest version left becomes the entry, the others go to `otherVersions`. Versions with the same content count once.

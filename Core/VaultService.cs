@@ -8,6 +8,8 @@
 /// </remarks>
 public sealed class VaultService
 {
+    // 100 ms
+    private const long MaximumRandomTicks = 100 * TimeSpan.TicksPerMillisecond;
     private readonly IVaultStorage _storage;
     private readonly ICryptoService _crypto;
     private readonly int _iterations;
@@ -465,14 +467,15 @@ public sealed class VaultService
     /// (another device may have a wrong one), so that the last change always has the latest date.
     /// </summary>
     /// <remarks>
-    /// The random part, less than a millisecond, avoids the same date on two devices: a date identifies a version.
+    /// A date identifies a version: with the same one on two devices, a merge could drop a version nobody replaced.
+    /// The random part avoids it, above all when both clocks are behind and both dates follow the same change.
     /// </remarks>
     /// <param name="previousDate">The date of the previous change.</param>
     /// <returns>The date of the new change.</returns>
     private static DateTimeOffset GetDateAfter(DateTimeOffset previousDate)
     {
         var now = DateTimeOffset.UtcNow;
-        return (now > previousDate ? now : previousDate).AddTicks(Random.Shared.NextInt64(1, TimeSpan.TicksPerMillisecond));
+        return (now > previousDate ? now : previousDate).AddTicks(Random.Shared.NextInt64(1, MaximumRandomTicks));
     }
 
     private static VaultPayload ReadContent(string plaintext)
