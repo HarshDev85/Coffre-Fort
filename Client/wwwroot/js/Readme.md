@@ -1,4 +1,15 @@
-﻿Place in this folder javascript already minimified to reference in razor or html pages.
+﻿Place in this folder the JavaScript files that must stay separate: they are published as they are, neither bundled nor minified.
 
-Example :
-<script src="js/elevator.js"></script>
+* ES modules (files using `export`), loaded on demand from C# with `import()`:
+
+	_module ??= await jsRuntime.InvokeAsync<IJSObjectReference>("import", "./js/vaultCrypto.js");
+
+  - vaultCrypto.js: encryption of the vault, used by Services/WebCryptoService.cs
+  - vaultStorage.js: storage of the encrypted vault (IndexedDB), used by Services/IndexedDbVaultStorage.cs
+
+* Third-party libraries already minified, referenced in "index.html":
+
+	<script src="js/elevator.js"></script>
+
+Do not move the ES modules to "resources/main-js": that folder is for classic scripts with global functions,
+bundled into "main.min.js" and loaded at startup. `export` is a syntax error there.
