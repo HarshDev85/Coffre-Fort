@@ -295,7 +295,7 @@ Measured on its built-in WebDAV server: `If-Match` and `If-None-Match` are ignor
 - [x] Merge in memory (`Core/VaultMerge.cs`, `VaultService.MergeAsync`, 2026-12-29), content version 3: an entry keeps the dates of its replaced versions, without their content. They tell an old version from a simultaneous change, which a single `UpdatedAt` cannot do. Rules in `Docs/FORMAT.md`. Tested with 300 random scenarios on three devices (same final content, no password lost) and by checking that deliberate errors in the rules fail the tests.
 - [x] Correction (2026-12-29): the random part of the dates was less than 1 ms, so two devices whose clocks are behind could rarely date two changes identically, and one was then lost. Found by the random scenarios (1 failure in 12,000); now 100 ms (a hundred times more values), 0 in 12,000.
 - [x] Deviation: an entry deleted on a device and changed on another one is kept even when the change was made just before the deletion, since the deletion did not know it.
-- [ ] Do not deploy content version 3 before the synchronisation is complete: only one update for the devices.
+- [x] Do not deploy content version 3 before the synchronisation is complete: only one update for the devices. Delivered with version 1.2.0 (2026-12-29); the 162 files served by the router are identical to the published ones.
 - [x] Merge and local changes do not run at the same time (see 5.2).
 - [x] Show the versions of an entry and let the user choose the one to keep (2026-12-29, `VaultVersionsPanel`, `VaultService.KeepVersionAsync`): only the fields that differ are shown, the entries to compare come first in the list and are counted in the synchronisation window. The choice is a new change: different choices on two devices are both kept, and so is a version received after the display. No separate removal: choosing a version removes the others.
 - [x] Device clocks may differ: the clocks only decide which simultaneous version is shown first, the other one is kept.
@@ -308,7 +308,8 @@ Measured on its built-in WebDAV server: `If-Match` and `If-None-Match` are ignor
 ### 5.5 Tests and checks
 - [x] Unit tests with an in-memory remote folder: two devices, offline changes, same entry changed twice, deletion, damaged file, unreadable passphrase, vault locked meanwhile, change in another tab. `vaultRemote.js` is tested against a small HTTP server.
 - [x] Two isolated Chrome contexts with the published application and a stand-in folder (2026-12-29): wrong password refused, a deletion received by the other device, exchange after lock and unlock without typing the password, folder stopped, same entry changed on both and version chosen on one.
-- [ ] Manual check on the NAS: PC + phone, offline change then sync, simultaneous changes, NAS unreachable.
+- [x] Manual check on the router (2026-12-29, reported by the user): the synchronisation is enabled on the PC and on the phone, and the phone has all the entries.
+- [ ] Manual check on the router, remaining: change made away from home then synchronised, same entry changed on both devices, router unreachable. Already checked with two isolated browsers and a stand-in router.
 
 Files: `Core/VaultContracts.cs`, `Core/VaultService.cs`, new `Client/Services/WebDavVaultStorage.cs`, sync settings page / component, `Client/Dico.xml`, `Readme.md`, `Tests/Core`.
 
