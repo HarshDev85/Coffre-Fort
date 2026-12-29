@@ -170,11 +170,12 @@ Files: `Tests/JavaScript/pwa-check.mjs`, `Readme.md`.
 - Note (solved by 1.1): a new vault was only stored once its first entry was saved; it is now stored at creation.
 - [x] Remove duplicate keys in `Client/Dico.xml` (`vaultImportAndUnlock`, `vaultPassphraseRequired`, `vaultImportPassphraseRequired`, `vaultRequired`, `vaultCreated`, `vaultUnlocked`, `vaultImportReadError`); dead key `vaultPageNotFound` removed; keys grouped by screen with comments. Done 2026-12-22.
 - [x] User-facing error texts translated (2026-12-22): `Vault.Core` throws `VaultException` with a `VaultErrorCode`; the JS modules throw stable codes (`VAULT_*`) mapped by `VaultErrors.FromJs`; `Index` shows `#vaultError*` keys through `ShowError` instead of `ShowException`. Tests added (.NET + Node).
-- [ ] Remove dead code: `Tests/Services/FooServiceTests.cs`, unused `Shared/PageLayout`, empty `resources/main-js/sample.js`, empty Readme placeholders.
-- [ ] XML documentation on all public types/members (`Vault.Core`, client services); fix duplicated `<summary>` in `Main.cs`; consider `GenerateDocumentationFile=true`.
-- [ ] Align `LangVersion` across projects.
-- [ ] Run `lgn-validate` on `Vault.Client` and replace native HTML where a Lagoon component exists.
-- [ ] Extend tests: update/delete/import, rollback on save failure, iteration bounds, duplicate IDs; JS tamper tests on `ciphertext` and `iv`, iteration bounds.
+- [x] Remove dead code (2026-12-29): `Tests/Services/FooServiceTests.cs`, unused `Shared/PageLayout`, `resources/main-js/sample.js`. The Lagoon `Readme.md` notes in the folders of `Client` are kept (user decision): they document the expected content of these folders.
+- [x] XML documentation on all public types/members of `Vault.Core` and `Vault.Client`, JSDoc on the exported functions of the two JS modules (2026-12-29). `GenerateDocumentationFile=true` in both projects: a public member without documentation now raises CS1591. The XML files are not published.
+- [x] Align `LangVersion` across projects (2026-12-29): 12.0 pins removed, the three projects use the default of `net10.0` (C# 14).
+- [x] Code aligned with `.editorconfig` (2026-12-29): private fields in `_camelCase` (`static readonly` included), block bodies for methods (`=>` only for properties), UTF-8 with BOM and final newline, sorted `using`. Left as is: `var`, and test names written as sentences (the `Async` suffix rule is disabled for `Tests/` in `.editorconfig`, user decision).
+- [x] Check `Vault.Client` against the `lgn-validate` rules (2026-12-29): no violation (icons, native HTML, component parameters, inheritance, translations, navigation). Checked with a script covering the rules that apply to a client without server, not with the sub-agents of the skill.
+- [x] Extend tests (2026-12-29): update, delete, import (success and wrong passphrase), rollback of add / update / delete when the storage fails, iteration bounds, duplicate ID; JS: altered `ciphertext`, `iv` and `salt`, iteration bounds. 30 .NET tests, 5 Node tests.
 
 ---
 
