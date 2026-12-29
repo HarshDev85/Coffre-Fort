@@ -279,7 +279,7 @@ Measured on its built-in WebDAV server: `If-Match` and `If-None-Match` are ignor
 - [x] File name: device name suggested from the browser (e.g. `Windows-Edge`; the computer name is not readable), editable once, plus a short random code (`PC-bureau-7f3a.enc`). The name is visible on the NAS.
 - [x] Keep IndexedDB as the local copy: unlock and work offline from it; push the local changes and pull the remote ones when the NAS is reachable (on unlock, after each save, on "Synchroniser").
 - [x] Not needed: whether the file of this device is up to date is found by comparing it with the stored vault at each exchange.
-- [x] Network errors never block local work: the sync state is shown. Entries with several versions are not shown yet (see 5.4).
+- [x] Network errors never block local work: the sync state is shown. Entries with several versions are counted in the synchronisation window (see 5.4).
 
 ### 5.3 Settings and credentials
 - [x] Sync settings window (2026-12-29), opened from the cloud icon of the header while the vault is unlocked: device name (suggested from the browser, e.g. `Windows-Edge`, followed by a random code and never changed afterwards), account and password checked before they are stored, change of account, disable. No address: it is always `/sync/`, the security policy (CSP) forbids any other one.
@@ -297,14 +297,14 @@ Measured on its built-in WebDAV server: `If-Match` and `If-None-Match` are ignor
 - [x] Deviation: an entry deleted on a device and changed on another one is kept even when the change was made just before the deletion, since the deletion did not know it.
 - [ ] Do not deploy content version 3 before the synchronisation is complete: only one update for the devices.
 - [x] Merge and local changes do not run at the same time (see 5.2).
-- [ ] Show the other versions of an entry, and let the user choose one or remove them.
+- [x] Show the versions of an entry and let the user choose the one to keep (2026-12-29, `VaultVersionsPanel`, `VaultService.KeepVersionAsync`): only the fields that differ are shown, the entries to compare come first in the list and are counted in the synchronisation window. The choice is a new change: different choices on two devices are both kept, and so is a version received after the display. No separate removal: choosing a version removes the others.
 - [x] Device clocks may differ: the clocks only decide which simultaneous version is shown first, the other one is kept.
 - [ ] A device no longer used: how its file and the old tombstones are removed.
 - [ ] Passphrase changed on another device (import): the local vault can no longer open the remote file → ask for the new passphrase; never overwrite the files of the other devices.
 
 ### 5.5 Tests and checks
 - [x] Unit tests with an in-memory remote folder: two devices, offline changes, same entry changed twice, deletion, damaged file, unreadable passphrase, vault locked meanwhile, change in another tab. `vaultRemote.js` is tested against a small HTTP server.
-- [x] Two isolated Chrome contexts with the published application and a stand-in folder (2026-12-29): wrong password refused, a deletion received by the other device, exchange after lock and unlock without typing the password, folder stopped.
+- [x] Two isolated Chrome contexts with the published application and a stand-in folder (2026-12-29): wrong password refused, a deletion received by the other device, exchange after lock and unlock without typing the password, folder stopped, same entry changed on both and version chosen on one.
 - [ ] Manual check on the NAS: PC + phone, offline change then sync, simultaneous changes, NAS unreachable.
 
 Files: `Core/VaultContracts.cs`, `Core/VaultService.cs`, new `Client/Services/WebDavVaultStorage.cs`, sync settings page / component, `Client/Dico.xml`, `Readme.md`, `Tests/Core`.
