@@ -139,7 +139,16 @@ Done 2026-12-29.
 Files: `Core/VaultAutoLock.cs`, `Core/VaultService.cs`, `Client/Services/VaultActivityMonitor.cs`, `Client/Services/Registry.cs`, `Client/wwwroot/js/vaultActivity.js`, `Client/wwwroot/appsettings.json`, `Client/Shared/MenuConfiguration.razor(.cs)`, `Client/Pages/Index.razor(.cs)`, `Client/Dico.xml`, `Tests/Core/VaultAutoLockTests.cs`, `Tests/Core/TestDoubles.cs`, `Readme.md`.
 
 ### 2.3 Clipboard clearing
-- [ ] After copying a password, clear the clipboard after 30 s (only if it still contains the copied value, when readable).
+Done 2026-12-29.
+- [x] After copying a password, clear the clipboard after 30 s (only if it still contains the copied value, when readable).
+- [x] Setting: `VaultClipboard:ClearSeconds`; `0` never clears, a missing or invalid value gives the default.
+- [x] The copied value is not kept: the module compares a salted digest. Copying the user name cancels the clearing.
+- [x] Decision: when the clipboard cannot be read, it is cleared anyway, even if something else was copied. Chrome and Edge ask for the permission to read at the first copy.
+- [x] When the browser refuses the access at the end of the delay (page not focused, or no permission and no recent click), it is tried again when the user comes back, clicks or types. Measured in Chrome: without the permission, the timer alone is refused and the next click clears.
+- [x] Tests: 10 Node tests; scenario in headless Chrome with a simulated clipboard, on the development and the published sites. Not checked in Firefox, Safari or on a phone.
+- Limits: nothing is cleared once the page is closed or reloaded; the clipboard history of the system (Windows + V) is out of reach of a web page.
+
+Files: `Client/wwwroot/js/vaultClipboard.js`, `Client/Services/VaultClipboard.cs`, `Client/Services/Registry.cs`, `Client/wwwroot/appsettings.json`, `Client/Pages/Index.razor(.cs)`, `Client/Dico.xml`, `Tests/JavaScript/vaultClipboard.test.mjs`, `Readme.md`.
 
 ### 2.4 Master passphrase autocomplete
 - Note: the master passphrase now uses `LgPasswordBox`, which has no `AutoComplete` parameter (the previous `AutoComplete="true"` is gone); check what the browser offers to save.
