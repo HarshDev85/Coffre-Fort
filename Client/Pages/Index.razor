@@ -85,6 +85,10 @@ else if (VaultService.IsUnlocked)
 				{
 					<LgFrame Title="@(_draft.Id is null ? "#vaultNewEntryTitle" : "#vaultEditEntryTitle")" Kind=Kind.Primary  IconName="@IconNames.Edit" CssClass="vault-detail">
 						<LgEditForm Model="_draft" OnValidSubmit="SaveEntryAsync" CssClass="vault-edit-form">
+							@if (_draft.WasDeleted)
+							{
+								<LgLabel Text="#vaultEntryDeletedMeanwhile" CssClass="vault-warning" />
+							}
 							<div class="row">
 								<div class="col-lg-6">
 									<LgTextBox Label="#vaultLabel" MaxLength="160" @bind-Value="_draft.Label" AutoFocus="@(!_focusPassword)" />
@@ -105,7 +109,7 @@ else if (VaultService.IsUnlocked)
 							</div>
 							<div class="vault-actions vault-actions-end">
 								<LgButton Text="#vaultCancel" IconName="@IconNames.Cancel" Kind="ButtonKind.Secondary" OnClick="CancelEdit" />
-								<LgButton Text="#vaultSave" IconName="@IconNames.Save" IsSubmit="true" Disabled="@_busy" />
+								<LgButton Text="@(_draft.WasDeleted ? "#vaultAddAgain" : "#vaultSave")" IconName="@IconNames.Save" IsSubmit="true" Disabled="@_busy" />
 							</div>
 						</LgEditForm>
 					</LgFrame>

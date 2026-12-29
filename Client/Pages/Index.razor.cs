@@ -238,6 +238,14 @@ public partial class Index : LgPage
             _selectedEntry = VaultService.Find(_selectedEntry.Id);
         }
 
+        if (_editing && _draft.Id is Guid id && VaultService.Find(id) is null)
+        {
+            // Deleted on another device or in another tab: what was typed can still be saved, as a new entry
+            // (the identifier of a deleted entry is not used again)
+            _draft.Id = null;
+            _draft.WasDeleted = true;
+        }
+
         StateHasChanged();
     }
 
@@ -594,6 +602,7 @@ public partial class Index : LgPage
     private sealed class EntryDraft
     {
         public Guid? Id { get; set; }
+        public bool WasDeleted { get; set; }
         public DateTimeOffset? EditedVersion { get; set; }
         [Required(ErrorMessage = "#vaultRequired")]
         public string Label { get; set; } = string.Empty;

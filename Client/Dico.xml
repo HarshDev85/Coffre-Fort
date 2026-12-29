@@ -67,6 +67,8 @@
   <string key="vaultEdit" fr="Modifier" />
   <string key="vaultDelete" fr="Supprimer" />
   <string key="vaultConfirmDelete" fr="Supprimer définitivement cette fiche ?" />
+  <string key="vaultEntryDeletedMeanwhile" fr="Cette fiche vient d’être supprimée ailleurs (autre appareil ou autre onglet). Vous pouvez l’ajouter à nouveau avec ce que vous avez saisi, ou annuler pour la laisser supprimée." />
+  <string key="vaultAddAgain" fr="Ajouter à nouveau" />
   <string key="vaultSave" fr="Enregistrer" />
   <string key="vaultCancel" fr="Annuler" />
 
