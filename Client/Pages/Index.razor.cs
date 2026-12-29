@@ -66,6 +66,12 @@ public partial class Index : LgPage
     public VaultService VaultService { get; set; } = default!;
 
     /// <summary>
+    /// The automatic lock, to explain on the lock screen why the vault is locked.
+    /// </summary>
+    [Inject]
+    public VaultAutoLock AutoLock { get; set; } = default!;
+
+    /// <summary>
     /// The storage of the encrypted vault.
     /// </summary>
     [Inject]

@@ -1,4 +1,6 @@
-﻿namespace Vault.Client.Shared;
+﻿using Vault.Client.Services;
+
+namespace Vault.Client.Shared;
 
 /// <summary>
 /// Navigation menus of the application.
@@ -14,6 +16,18 @@ public partial class MenuConfiguration : LgComponentBase
     [Inject]
     public VaultService VaultService { get; set; } = default!;
 
+    /// <summary>
+    /// The automatic lock, that can be put on hold from the menu.
+    /// </summary>
+    [Inject]
+    public VaultAutoLock AutoLock { get; set; } = default!;
+
+    /// <summary>
+    /// The activity monitor of the automatic lock, started with the menu (always displayed).
+    /// </summary>
+    [Inject]
+    public VaultActivityMonitor ActivityMonitor { get; set; } = default!;
+
     #endregion
 
     #region methods
@@ -25,6 +39,15 @@ public partial class MenuConfiguration : LgComponentBase
     {
         base.OnInitialized();
         VaultService.StateChanged += OnVaultStateChanged;
+    }
+
+    /// <summary>
+    /// Start the activity monitor of the automatic lock.
+    /// </summary>
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        await ActivityMonitor.StartAsync();
     }
 
     /// <summary>
@@ -50,7 +73,16 @@ public partial class MenuConfiguration : LgComponentBase
     }
 
     /// <summary>
-    /// Lock the vault: decrypted entries and master passphrase are released from memory.
+    /// Put the automatic lock on hold, or start it again.
+    /// </summary>
+    /// <param name="args">The action arguments.</param>
+    private void ToggleAutoLock(ActionEventArgs args)
+    {
+        AutoLock.ToggleHold();
+    }
+
+    /// <summary>
+    /// Lock the vault: the decrypted entries and the key are released from memory.
     /// </summary>
     /// <param name="args">The action arguments.</param>
     private void Lock(ActionEventArgs args)

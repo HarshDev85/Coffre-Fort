@@ -15,6 +15,7 @@ La solution `Vault.sln` contient :
 - **Fiches** : nom, adresse web, identifiant, mot de passe, description ; recherche instantanée ; « Ouvrir le site » ouvre l'adresse dans un nouvel onglet, sans accès à la page du coffre (`noopener`).
 - **Sauvegarde** : export d'un fichier chiffré `.enc`.
 - **Import** : choix du fichier `.enc` puis de sa phrase secrète. Le fichier est déchiffré avant toute confirmation ; s'il existe déjà un coffre sur l'appareil, son remplacement est confirmé avec le nombre de fiches importées. Après l'import, la phrase secrète du fichier devient celle du coffre.
+- **Verrouillage automatique** : après 5 minutes d'inactivité ou 60 secondes page masquée (`VaultAutoLock` dans `Client/wwwroot/appsettings.json`, `0` pour désactiver une règle). Un bouton à côté du cadenas suspend les deux délais jusqu'au prochain verrouillage. Une fiche en cours de saisie non enregistrée est perdue au verrouillage.
 - **Plusieurs onglets** : un enregistrement est refusé si un autre onglet a modifié le coffre entre-temps ; l'onglet recharge alors le coffre et garde la saisie en cours.
 
 ## Prérequis
@@ -73,7 +74,7 @@ dotnet test Vault.sln
 node --test Tests/JavaScript/vaultCrypto.test.mjs
 ```
 
-- Les tests .NET couvrent la recherche (dont l'exclusion du mot de passe), la politique de phrase secrète, le verrouillage et la persistance, la vérification d'un import sans effet de bord, et les conflits entre deux onglets.
+- Les tests .NET couvrent la recherche (dont l'exclusion du mot de passe), la politique de phrase secrète, le verrouillage (manuel et automatique) et la persistance, la vérification d'un import sans effet de bord, et les conflits entre deux onglets.
 - Les tests Node couvrent le format crypto, le round-trip, le salt fixe et l'IV neuf à chaque enregistrement, la clé non extractible et sa libération, et le rejet des altérations.
 
 Vérification du site publié (service worker, cache, installabilité, démarrage et création d'un coffre hors ligne), dans un Chrome headless isolé avec un profil temporaire :

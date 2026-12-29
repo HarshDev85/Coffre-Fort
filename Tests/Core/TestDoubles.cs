@@ -1,0 +1,115 @@
+﻿using System.Security.Cryptography;
+using System.Text;
+
+namespace Vault.Tests.Core;
+
+/// <summary>
+/// Storage in memory, shared by the vaults that use the same instance (as the tabs of a browser).
+/// </summary>
+internal sealed class MemoryVaultStorage : IVaultStorage
+{
+    private string? _value;
+
+    public bool FailWrites { get; set; }
+
+    public Task<string?> LoadAsync(CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(_value);
+    }
+
+    public Task SaveAsync(string encryptedFileJson, CancellationToken cancellationToken = default)
+    {
+        _value = encryptedFileJson;
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> ReplaceAsync(string? expectedFileJson, string encryptedFileJson, CancellationToken cancellationToken = default)
+    {
+        if (FailWrites)
+        {
+            throw new VaultException(VaultErrorCode.StorageFailed);
+        }
+
+        if (_value != expectedFileJson)
+        {
+            return Task.FromResult(false);
+        }
+
+        _value = encryptedFileJson;
+        return Task.FromResult(true);
+    }
+
+    public Task ClearAsync(CancellationToken cancellationToken = default)
+    {
+        _value = null;
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>
+/// Readable "encryption" that follows the key handles: an operation with a released key fails.
+/// </summary>
+internal sealed class TestCryptoService : ICryptoService
+{
+    public const string Passphrase = "test master phrase";
+
+    private const string Prefix = "test-envelope:";
+
+    public Dictionary<string, string> Keys { get; } = [];
+
+    public Action? OnEncrypted { get; set; }
+
+    public int PassphraseUses { get; private set; }
+
+    public static string Seal(string plaintextJson)
+    {
+        return Prefix + Convert.ToBase64String(Encoding.UTF8.GetBytes(plaintextJson));
+    }
+
+    public Task<string> CreateKeyAsync(string password, int iterations, CancellationToken cancellationToken = default)
+    {
+        PassphraseUses++;
+        return Task.FromResult(KeepKey(password));
+    }
+
+    public Task<OpenedVaultFile> OpenAsync(string encryptedFileJson, string password, int iterations, CancellationToken cancellationToken = default)
+    {
+        PassphraseUses++;
+        var plaintext = Unseal(encryptedFileJson, password);
+        return Task.FromResult(new OpenedVaultFile(KeepKey(password), plaintext));
+    }
+
+    public Task<string> EncryptAsync(string keyHandle, string plaintextJson, DateTimeOffset updatedAt, CancellationToken cancellationToken = default)
+    {
+        Assert.True(Keys.ContainsKey(keyHandle));
+        OnEncrypted?.Invoke();
+        return Task.FromResult(Seal(plaintextJson));
+    }
+
+    public Task<string> DecryptAsync(string keyHandle, string encryptedFileJson, CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(Unseal(encryptedFileJson, Keys[keyHandle]));
+    }
+
+    public void ForgetKey(string keyHandle)
+    {
+        Keys.Remove(keyHandle);
+    }
+
+    private string KeepKey(string password)
+    {
+        var keyHandle = Guid.NewGuid().ToString();
+        Keys.Add(keyHandle, password);
+        return keyHandle;
+    }
+
+    private static string Unseal(string encryptedFileJson, string password)
+    {
+        if (password != Passphrase || !encryptedFileJson.StartsWith(Prefix, StringComparison.Ordinal))
+        {
+            throw new CryptographicException("Invalid test envelope.");
+        }
+
+        return Encoding.UTF8.GetString(Convert.FromBase64String(encryptedFileJson[Prefix.Length..]));
+    }
+}

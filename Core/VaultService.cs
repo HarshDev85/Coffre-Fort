@@ -261,13 +261,19 @@ public sealed class VaultService
     {
         EnsureUnlocked();
         var plaintext = JsonSerializer.Serialize(_entries, _jsonOptions);
-        var encryptedFile = await _crypto.EncryptAsync(_keyHandle!, plaintext, DateTimeOffset.UtcNow, cancellationToken);
-        if (!await _storage.ReplaceAsync(_storedFile, encryptedFile, cancellationToken))
+        // Kept here: a save already started ends normally when the vault is locked in the meantime
+        var keyHandle = _keyHandle!;
+        var storedFile = _storedFile;
+        var encryptedFile = await _crypto.EncryptAsync(keyHandle, plaintext, DateTimeOffset.UtcNow, cancellationToken);
+        if (!await _storage.ReplaceAsync(storedFile, encryptedFile, cancellationToken))
         {
             throw new VaultException(VaultErrorCode.ModifiedElsewhere);
         }
 
-        _storedFile = encryptedFile;
+        if (_keyHandle == keyHandle)
+        {
+            _storedFile = encryptedFile;
+        }
     }
 
     /// <summary>

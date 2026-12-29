@@ -8,6 +8,11 @@
     <Toolbar>
         @if (VaultService.IsUnlocked)
         {
+            @if (AutoLock.IsEnabled)
+            {
+                <LgMenuItem Text="@(AutoLock.IsOnHold ? "#vaultResumeAutoLock" : "#vaultHoldAutoLock")" OnClick="ToggleAutoLock"
+                            IconName="@(AutoLock.IsOnHold ? IconNames.All.PlayCircleFill : IconNames.All.PauseCircleFill)" />
+            }
             <LgMenuItem Text="#vaultLock" IconName="@IconNames.All.LockFill" OnClick="Lock" />
         }
 @{

@@ -7,6 +7,10 @@
 		<LgFrame Title="@(_hasExistingVault ? "#vaultUnlockHeading" : "#vaultCreateHeading")" IconName="@IconNames.All.ShieldLock">
 			@* The form lets the Enter key submit the master passphrase *@
 			<LgEditForm Model="_unlockForm" OnSubmit="UnlockAsync" IgnoreFormTracking="true" CssClass="vault-stack">
+				@if (AutoLock.LockedAutomatically)
+				{
+					<LgLabel Text="#vaultLockedAutomatically" CssClass="vault-notice" />
+				}
 				<LgLabel Text="@(_hasExistingVault ? "#vaultUnlockDescription" : "vaultCreateDescription".Translate(VaultPassphrasePolicy.MinimumLength))" />
 				@if (_hasExistingVault)
 				{

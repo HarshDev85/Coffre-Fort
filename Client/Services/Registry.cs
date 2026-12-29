@@ -22,6 +22,25 @@ public static class Registry
         services.AddScoped<ICryptoService, WebCryptoService>();
         services.AddSingleton(new VaultEncryptionOptions { Iterations = configuredIterations });
         services.AddScoped<VaultService>();
+        services.AddSingleton(new VaultAutoLockOptions
+        {
+            Inactivity = TimeSpan.FromMinutes(GetDelay(configuration["VaultAutoLock:InactivityMinutes"], VaultAutoLockOptions.DefaultInactivityMinutes)),
+            Hidden = TimeSpan.FromSeconds(GetDelay(configuration["VaultAutoLock:HiddenSeconds"], VaultAutoLockOptions.DefaultHiddenSeconds))
+        });
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<VaultAutoLock>();
+        services.AddScoped<VaultActivityMonitor>();
+    }
+
+    /// <summary>
+    /// Read a delay of the settings; a missing or invalid value must not disable the automatic lock (only zero does).
+    /// </summary>
+    /// <param name="value">The value of the settings.</param>
+    /// <param name="defaultValue">The value used when it is missing or invalid.</param>
+    /// <returns>The delay.</returns>
+    private static int GetDelay(string? value, int defaultValue)
+    {
+        return int.TryParse(value, out var delay) && delay >= 0 ? delay : defaultValue;
     }
 
 }

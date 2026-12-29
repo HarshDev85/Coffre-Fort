@@ -28,6 +28,9 @@
   <string key="vaultUnlock" fr="Déverrouiller" />
   <string key="vaultOpening" fr="Ouverture…" />
   <string key="vaultLock" fr="Verrouiller" />
+  <string key="vaultHoldAutoLock" fr="Suspendre le verrouillage automatique" />
+  <string key="vaultResumeAutoLock" fr="Reprendre le verrouillage automatique" />
+  <string key="vaultLockedAutomatically" fr="Le coffre a été verrouillé automatiquement pour protéger vos données." />
   <string key="vaultImportTitle" fr="Importer une sauvegarde" />
   <string key="vaultImportAndUnlock" fr="Déverrouiller et importer" />
 
