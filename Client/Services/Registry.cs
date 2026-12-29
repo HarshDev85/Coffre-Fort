@@ -27,13 +27,18 @@ public static class Registry
             Inactivity = TimeSpan.FromMinutes(GetDelay(configuration["VaultAutoLock:InactivityMinutes"], VaultAutoLockOptions.DefaultInactivityMinutes)),
             Hidden = TimeSpan.FromSeconds(GetDelay(configuration["VaultAutoLock:HiddenSeconds"], VaultAutoLockOptions.DefaultHiddenSeconds))
         });
+        services.AddSingleton(new VaultClipboardOptions
+        {
+            ClearDelay = TimeSpan.FromSeconds(GetDelay(configuration["VaultClipboard:ClearSeconds"], VaultClipboardOptions.DefaultClearSeconds))
+        });
+        services.AddScoped<VaultClipboard>();
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<VaultAutoLock>();
         services.AddScoped<VaultActivityMonitor>();
     }
 
     /// <summary>
-    /// Read a delay of the settings; a missing or invalid value must not disable the automatic lock (only zero does).
+    /// Read a delay of the settings; a missing or invalid value must not disable the protection (only zero does).
     /// </summary>
     /// <param name="value">The value of the settings.</param>
     /// <param name="defaultValue">The value used when it is missing or invalid.</param>

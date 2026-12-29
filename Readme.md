@@ -16,6 +16,7 @@ La solution `Vault.sln` contient :
 - **Sauvegarde** : export d'un fichier chiffré `.enc`.
 - **Import** : choix du fichier `.enc` puis de sa phrase secrète. Le fichier est déchiffré avant toute confirmation ; s'il existe déjà un coffre sur l'appareil, son remplacement est confirmé avec le nombre de fiches importées. Après l'import, la phrase secrète du fichier devient celle du coffre.
 - **Verrouillage automatique** : après 5 minutes d'inactivité ou 60 secondes page masquée (`VaultAutoLock` dans `Client/wwwroot/appsettings.json`, `0` pour désactiver une règle). Un bouton à côté du cadenas suspend les deux délais jusqu'au prochain verrouillage. Une fiche en cours de saisie non enregistrée est perdue au verrouillage.
+- **Presse-papiers** : un mot de passe copié est effacé après 30 secondes (`VaultClipboard` dans `Client/wwwroot/appsettings.json`, `0` pour désactiver), ou au retour ou au clic suivant sur la page si le navigateur refuse l'accès avant. Si la lecture du presse-papiers est autorisée, un autre contenu copié entre-temps est conservé ; sinon il est effacé aussi. Rien n'est effacé si la page est fermée ou rechargée, et l'historique du presse-papiers de Windows (Windows + V) n'est pas concerné.
 - **Plusieurs onglets** : un enregistrement est refusé si un autre onglet a modifié le coffre entre-temps ; l'onglet recharge alors le coffre et garde la saisie en cours.
 
 ## Prérequis
@@ -71,7 +72,7 @@ Le chiffrement protège les données au repos, mais ne protège ni un appareil c
 
 ```powershell
 dotnet test Vault.sln
-node --test Tests/JavaScript/vaultCrypto.test.mjs
+node --test Tests/JavaScript/vaultCrypto.test.mjs Tests/JavaScript/vaultClipboard.test.mjs
 ```
 
 - Les tests .NET couvrent la recherche (dont l'exclusion du mot de passe), la politique de phrase secrète, le verrouillage (manuel et automatique) et la persistance, la vérification d'un import sans effet de bord, et les conflits entre deux onglets.

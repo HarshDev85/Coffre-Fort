@@ -83,6 +83,12 @@ public partial class Index : LgPage
     [Inject]
     public IndexedDbVaultStorage IndexedDbVaultStorage { get; set; } = default!;
 
+    /// <summary>
+    /// The clearing of the clipboard after the copy of a password.
+    /// </summary>
+    [Inject]
+    public VaultClipboard Clipboard { get; set; } = default!;
+
     #endregion
 
     #region URL, icon and title for this page
@@ -391,6 +397,28 @@ public partial class Index : LgPage
         {
             JS.InvokeVoid("open", uri, "_blank", "noopener,noreferrer");
         }
+    }
+
+    /// <summary>
+    /// The password is about to be copied: remove it from the clipboard after a delay.
+    /// </summary>
+    /// <param name="args">The copied value.</param>
+    private async Task OnPasswordCopyAsync(ClipboardTextEventArg args)
+    {
+        await Clipboard.ScheduleClearAsync(args.Value);
+        if (Clipboard.ClearDelay > TimeSpan.Zero)
+        {
+            ShowSuccess("vaultPasswordCopied".Translate(Clipboard.ClearDelay.TotalSeconds));
+        }
+    }
+
+    /// <summary>
+    /// The user name is about to replace the password in the clipboard: nothing to remove any more.
+    /// </summary>
+    /// <param name="args">The copied value.</param>
+    private Task OnUsernameCopyAsync(ClipboardTextEventArg args)
+    {
+        return Clipboard.CancelClearAsync();
     }
 
     private async Task ExportAsync(ActionEventArgs args)

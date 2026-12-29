@@ -62,6 +62,7 @@
   <string key="vaultCopyUsername" fr="Copier l’identifiant" />
   <string key="vaultOpenUrl" fr="Ouvrir le site" />
   <string key="vaultCopyPassword" fr="Copier le mot de passe" />
+  <string key="vaultPasswordCopied" fr="Mot de passe copié. Il sera effacé du presse-papiers dans {0} secondes, ou ensuite à votre prochain clic sur cette page." />
   <string key="vaultEdit" fr="Modifier" />
   <string key="vaultDelete" fr="Supprimer" />
   <string key="vaultConfirmDelete" fr="Supprimer définitivement cette fiche ?" />

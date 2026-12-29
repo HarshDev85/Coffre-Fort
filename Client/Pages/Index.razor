@@ -136,7 +136,7 @@ else if (VaultService.IsUnlocked)
 										<LgTextBox Label="#vaultUsername" Disabled="true" Value="@_selectedEntry.Username" />
 										@if (!string.IsNullOrEmpty(_selectedEntry.Username))
 										{
-											<LgCopyButton Value="@_selectedEntry.Username" Text="" IconName="@IconNames.All.Clipboard" Kind="ButtonKind.Secondary"
+											<LgCopyButton Value="@_selectedEntry.Username" OnCopy="OnUsernameCopyAsync" Text="" IconName="@IconNames.All.Clipboard" Kind="ButtonKind.Secondary"
 														  Tooltip="@("vaultCopyUsername".Translate())" AriaLabel="@("vaultCopyUsername".Translate())" />
 										}
 									</div>
@@ -148,7 +148,7 @@ else if (VaultService.IsUnlocked)
 										<LgButton IconName="@(_revealPassword ? IconNames.All.EyeSlash : IconNames.All.Eye)" Kind="ButtonKind.Secondary" OnClick="TogglePassword"
 												  Tooltip="@((_revealPassword ? "vaultHidePassword" : "vaultShowPassword").Translate())"
 												  AriaLabel="@((_revealPassword ? "vaultHidePassword" : "vaultShowPassword").Translate())" />
-										<LgCopyButton Value="@_selectedEntry.Password" Text="" IconName="@IconNames.All.Clipboard" Kind="ButtonKind.Secondary"
+										<LgCopyButton Value="@_selectedEntry.Password" OnCopy="OnPasswordCopyAsync" Text="" IconName="@IconNames.All.Clipboard" Kind="ButtonKind.Secondary"
 													  Tooltip="@("vaultCopyPassword".Translate())" AriaLabel="@("vaultCopyPassword".Translate())" />
 									</div>
 								</div>

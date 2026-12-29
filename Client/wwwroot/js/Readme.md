@@ -7,6 +7,7 @@
   - vaultCrypto.js: encryption of the vault, used by Services/WebCryptoService.cs
   - vaultStorage.js: storage of the encrypted vault (IndexedDB), used by Services/IndexedDbVaultStorage.cs
   - vaultActivity.js: user activity and page visibility for the automatic lock, used by Services/VaultActivityMonitor.cs
+  - vaultClipboard.js: clearing of the clipboard after the copy of a password, used by Services/VaultClipboard.cs
 
 * Third-party libraries already minified, referenced in "index.html":
 
