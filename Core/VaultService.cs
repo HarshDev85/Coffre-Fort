@@ -135,7 +135,7 @@ public sealed class VaultService
         }
 
         var now = DateTimeOffset.UtcNow;
-        var storedEntry = entry with { CreatedAt = now, UpdatedAt = now };
+        var storedEntry = entry with { CreatedAt = now, UpdatedAt = now, PreviousDates = [], OtherVersions = [] };
         entries.Add(storedEntry);
         await SaveChangesAsync(() => entries.Remove(storedEntry), cancellationToken);
     }
@@ -161,7 +161,9 @@ public sealed class VaultService
         entries[index] = entry with
         {
             CreatedAt = previousEntry.CreatedAt,
-            UpdatedAt = GetDateAfter(previousEntry.UpdatedAt)
+            UpdatedAt = GetDateAfter(previousEntry.UpdatedAt),
+            PreviousDates = [.. previousEntry.PreviousDates, previousEntry.UpdatedAt],
+            OtherVersions = previousEntry.OtherVersions
         };
         await SaveChangesAsync(() => entries[index] = previousEntry, cancellationToken);
     }
@@ -182,7 +184,7 @@ public sealed class VaultService
         }
 
         var previousEntries = entries.ToList();
-        var deletion = new DeletedEntry(id, GetDateAfter(entry.UpdatedAt));
+        var deletion = new DeletedEntry(id, GetDateAfter(entry.UpdatedAt)) { PreviousDates = entry.GetKnownDates() };
         entries.Remove(entry);
         deleted.Add(deletion);
         await SaveChangesAsync(
@@ -194,6 +196,45 @@ public sealed class VaultService
                 deleted.Remove(deletion);
             },
             cancellationToken);
+    }
+
+    /// <summary>
+    /// Merge the vault of another device into this one, and store the result when it changes something.
+    /// </summary>
+    /// <remarks>
+    /// An entry changed on both devices keeps the latest version, and the other one in <see cref="PasswordEntry.OtherVersions"/>.
+    /// </remarks>
+    /// <param name="encryptedFileJson">The encrypted vault of the other device, with the same passphrase and salt.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns><c>false</c> when this vault already holds everything.</returns>
+    /// <exception cref="VaultException">The file is invalid, or has another key; the vault cannot be stored. Nothing is changed.</exception>
+    public async Task<bool> MergeAsync(string encryptedFileJson, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(encryptedFileJson);
+        EnsureUnlocked();
+
+        var remote = ReadContent(await _crypto.DecryptAsync(_keyHandle!, encryptedFileJson, cancellationToken));
+        // The vault may have been locked while decrypting
+        EnsureUnlocked();
+        var previous = _content!;
+        var merged = VaultMerge.Merge(previous, remote);
+        if (merged.Serialize() == previous.Serialize())
+        {
+            return false;
+        }
+
+        _content = merged;
+        await SaveChangesAsync(
+            () =>
+            {
+                if (_content == merged)
+                {
+                    _content = previous;
+                }
+            },
+            cancellationToken);
+        StateChanged?.Invoke();
+        return true;
     }
 
     /// <summary>
@@ -389,12 +430,15 @@ public sealed class VaultService
     /// Get the date of a change: the current date, or just after the previous change when the clock is behind
     /// (another device may have a wrong one), so that the last change always has the latest date.
     /// </summary>
+    /// <remarks>
+    /// The random part, less than a millisecond, avoids the same date on two devices: a date identifies a version.
+    /// </remarks>
     /// <param name="previousDate">The date of the previous change.</param>
     /// <returns>The date of the new change.</returns>
     private static DateTimeOffset GetDateAfter(DateTimeOffset previousDate)
     {
         var now = DateTimeOffset.UtcNow;
-        return now > previousDate ? now : previousDate.AddTicks(1);
+        return (now > previousDate ? now : previousDate).AddTicks(Random.Shared.NextInt64(1, TimeSpan.TicksPerMillisecond));
     }
 
     private static VaultPayload ReadContent(string plaintext)
@@ -412,7 +456,7 @@ public sealed class VaultService
 
         foreach (var deletion in content.Deleted)
         {
-            if (deletion is null || deletion.Id == Guid.Empty || deletion.DeletedAt.Offset != TimeSpan.Zero || !ids.Add(deletion.Id))
+            if (deletion is null || deletion.Id == Guid.Empty || !IsUtc(deletion.DeletedAt) || !AreValidDates(deletion.PreviousDates) || !ids.Add(deletion.Id))
             {
                 throw new VaultException(VaultErrorCode.InvalidContent);
             }
@@ -432,10 +476,28 @@ public sealed class VaultService
 
     private static bool IsValidEntry(PasswordEntry entry)
     {
-        return !string.IsNullOrWhiteSpace(entry.Label) &&
-        !string.IsNullOrWhiteSpace(entry.Password) &&
-        entry.Id != Guid.Empty &&
-        entry.CreatedAt.Offset == TimeSpan.Zero &&
-        entry.UpdatedAt.Offset == TimeSpan.Zero;
+        return entry.Id != Guid.Empty &&
+            IsUtc(entry.CreatedAt) &&
+            AreValidDates(entry.PreviousDates) &&
+            entry.OtherVersions is not null &&
+            entry.GetVersions().All(IsValidVersion);
+    }
+
+    private static bool IsValidVersion(PasswordEntryVersion version)
+    {
+        return version is not null &&
+            !string.IsNullOrWhiteSpace(version.Label) &&
+            !string.IsNullOrWhiteSpace(version.Password) &&
+            IsUtc(version.UpdatedAt);
+    }
+
+    private static bool AreValidDates(IReadOnlyList<DateTimeOffset> dates)
+    {
+        return dates is not null && dates.All(IsUtc);
+    }
+
+    private static bool IsUtc(DateTimeOffset date)
+    {
+        return date.Offset == TimeSpan.Zero;
     }
 }

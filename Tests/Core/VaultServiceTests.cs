@@ -234,7 +234,7 @@ public sealed class VaultServiceTests
         // The trace is still there after the vault is opened and saved again
         var stored = TestCryptoService.Unseal(await (await OpenVaultAsync(storage)).ExportAsync(cancellationToken));
         var deletion = Assert.Single(ReadStored(stored).GetProperty("deleted").EnumerateArray());
-        Assert.Equal(["id", "deletedAt"], deletion.EnumerateObject().Select(property => property.Name));
+        Assert.Equal(["id", "deletedAt", "previousDates"], deletion.EnumerateObject().Select(property => property.Name));
         Assert.Equal(entry.Id, deletion.GetProperty("id").GetGuid());
         Assert.True(deletion.GetProperty("deletedAt").GetDateTimeOffset() > updatedAt);
     }

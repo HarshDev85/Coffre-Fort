@@ -39,12 +39,13 @@ The application does not normalize the passphrase. An accented letter can be typ
 ## 3. Content
 
 ```json
-{ "version": 2, "entries": [ ], "deleted": [ ] }
+{ "version": 3, "entries": [ ], "deleted": [ ] }
 ```
 
 | Form | Content |
 |---|---|
-| Version 2 | Current form |
+| Version 3 | Current form |
+| Version 2 | No `previousDates` nor `otherVersions` |
 | Version 1 | `{ "version": 1, "entries": [ ] }`: no deleted entries |
 | First files | The bare list of entries (`[ ... ]`), without version |
 
@@ -60,6 +61,8 @@ Every form must still be read. The application writes the current one at its nex
 | `description` | string or `null` | Free text, may have several lines |
 | `createdAt` | string | Creation date, ISO 8601, UTC |
 | `updatedAt` | string | Date of the last change, ISO 8601, UTC |
+| `previousDates` | array of strings | Dates (`updatedAt`) of the versions already replaced, without their content |
+| `otherVersions` | array | Versions changed on another device at the same time, the latest first: `label`, `username`, `password`, `url`, `description`, `updatedAt` |
 
 `deleted` holds the trace of each deleted entry, without its content, so that another device does not bring the entry back:
 
@@ -67,8 +70,20 @@ Every form must still be read. The application writes the current one at its nex
 |---|---|---|
 | `id` | string | UUID of the deleted entry |
 | `deletedAt` | string | Date of the deletion, ISO 8601, UTC, always after the last change of the entry |
+| `previousDates` | array of strings | Dates of every version known when the entry was deleted. Empty in a file of version 2: the deletion then applies to the versions dated before it |
 
 An identifier is used only once in a file: by an entry or by a deletion.
+
+### Merging two devices
+
+The date of a version identifies it. For each entry:
+
+1. A version is dropped only when the other device has its date in `previousDates` (replaced or deleted there) and no longer holds it. Every other version is kept.
+2. The latest version left becomes the entry, the others go to `otherVersions`. Versions with the same content count once.
+3. When no version is left, the entry stays deleted. A change that the deletion did not know brings it back.
+4. The previous dates of both devices are joined.
+
+The clocks only decide which version is shown first: a wrong clock never drops a password.
 
 ## 4. Versions
 
@@ -85,7 +100,7 @@ Rules for any change:
 
 ## 5. Sample files
 
-`Tests/Vectors` holds one file per form of the content. `expected.json` gives their passphrase, their entries and their deletions (version 2 only), all fictitious. All the files have the same key:
+`Tests/Vectors` holds one file per form of the content. `expected.json` gives their passphrase, their entries, their deletions (from version 2) and the whole content of version 3, all fictitious. All the files have the same key:
 
 | Step | Value |
 |---|---|

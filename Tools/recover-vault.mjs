@@ -11,7 +11,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 
-const supportedContentVersion = 2;
+const supportedContentVersion = 3;
 const tagLength = 16;
 
 /** An expected error, whose message is shown to the user. */
@@ -102,12 +102,20 @@ function getEntries(text) {
 function show(entries) {
     const clean = value => String(value).replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000B-\u001F\u007F-\u009F]/g, "\uFFFD").replaceAll("\n", "\n                 ");
     const fields = [["Adresse web", "url"], ["Identifiant", "username"], ["Mot de passe", "password"], ["Description", "description"], ["Modifiée", "updatedAt"]];
+    const showFields = item => {
+        for (const [title, name] of fields) {
+            if (item[name]) {
+                console.log(`  ${title.padEnd(12)} : ${clean(item[name])}`);
+            }
+        }
+    };
     for (const entry of entries) {
         console.log(`\n${clean(entry.label)}`);
-        for (const [title, name] of fields) {
-            if (entry[name]) {
-                console.log(`  ${title.padEnd(12)} : ${clean(entry[name])}`);
-            }
+        showFields(entry);
+        // Changed on another device at the same time
+        for (const version of entry.otherVersions ?? []) {
+            console.log(`  Autre version : ${clean(version.label)}`);
+            showFields(version);
         }
     }
     console.log(`\n${entries.length} fiche(s).`);

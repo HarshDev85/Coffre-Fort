@@ -10,7 +10,7 @@ const { open } = await import("../../Client/wwwroot/js/vaultCrypto.js");
 
 const script = fileURLToPath(new URL("../../Tools/recover-vault.mjs", import.meta.url));
 const vector = name => fileURLToPath(new URL(`../Vectors/${name}`, import.meta.url));
-const { passphrase, entries, deleted } = JSON.parse(readFileSync(vector("expected.json"), "utf8"));
+const { passphrase, entries, deleted, version3 } = JSON.parse(readFileSync(vector("expected.json"), "utf8"));
 const files = ["vault-content-v2.enc", "vault-content-v1.enc", "vault-content-legacy.enc"];
 const folder = mkdtempSync(join(tmpdir(), "recover-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
@@ -50,6 +50,17 @@ test("the second version also holds the traces of the deleted entries", async ()
     const content = JSON.parse((await open(readFileSync(vector("vault-content-v2.enc"), "utf8"), passphrase, 600000)).plaintextJson);
     assert.deepEqual(content, { version: 2, entries, deleted });
     assert.equal((await recover([vector("vault-content-v2.enc")])).errors, "");
+});
+
+test("the third version also holds the other versions of an entry, shown by the script", async () => {
+    const file = vector("vault-content-v3.enc");
+    assert.deepEqual(JSON.parse((await open(readFileSync(file, "utf8"), passphrase, 600000)).plaintextJson), version3);
+
+    const { output, errors } = await recover([file]);
+    assert.equal(errors, "");
+    for (const text of [entries[0].password, "Autre version", version3.entries[0].otherVersions[0].password, "2 fiche(s)"]) {
+        assert.ok(output.includes(text), text);
+    }
 });
 
 test("the script shows the entries, whatever the form of the accents of the passphrase", async () => {
