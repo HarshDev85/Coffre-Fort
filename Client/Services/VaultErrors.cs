@@ -71,6 +71,7 @@ public static class VaultErrors
                 VaultErrorCode.UnsupportedFormat => "#vaultErrorUnsupportedFormat",
                 VaultErrorCode.DecryptionFailed => "#vaultErrorDecryptionFailed",
                 VaultErrorCode.InvalidContent => "#vaultErrorInvalidContent",
+                VaultErrorCode.NewerContent => "#vaultErrorNewerContent",
                 VaultErrorCode.InvalidEntry => "#vaultErrorInvalidEntry",
                 VaultErrorCode.DuplicateEntry => "#vaultErrorDuplicateEntry",
                 VaultErrorCode.EntryNotFound => "#vaultErrorEntryNotFound",

@@ -104,6 +104,7 @@
   <string key="vaultErrorUnsupportedFormat" fr="Ce fichier utilise un format de coffre non pris en charge." />
   <string key="vaultErrorDecryptionFailed" fr="Impossible de déverrouiller ce coffre. Vérifiez la phrase secrète et l’intégrité du fichier." />
   <string key="vaultErrorInvalidContent" fr="Le contenu déchiffré du coffre est invalide." />
+  <string key="vaultErrorNewerContent" fr="Ce coffre a été enregistré par une version plus récente de l’application. Mettez l’application à jour pour l’ouvrir." />
   <string key="vaultErrorInvalidEntry" fr="Cette fiche est invalide : le nom et le mot de passe sont obligatoires." />
   <string key="vaultErrorDuplicateEntry" fr="Une fiche avec cet identifiant existe déjà." />
   <string key="vaultErrorEntryNotFound" fr="Cette fiche n’existe plus dans le coffre." />

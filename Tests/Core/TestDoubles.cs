@@ -103,7 +103,7 @@ internal sealed class TestCryptoService : ICryptoService
         return keyHandle;
     }
 
-    private static string Unseal(string encryptedFileJson, string password)
+    public static string Unseal(string encryptedFileJson, string password = Passphrase)
     {
         if (password != Passphrase || !encryptedFileJson.StartsWith(Prefix, StringComparison.Ordinal))
         {

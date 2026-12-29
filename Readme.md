@@ -88,6 +88,7 @@ Avec `nosniff`, le serveur doit envoyer les bons types, en particulier `text/jav
 - La phrase secrète ne sert qu'à l'ouverture : elle donne une clé non extractible, gardée par le module `vaultCrypto.js` jusqu'au verrouillage. L'application ne conserve pas la phrase.
 - Web Crypto utilise PBKDF2-SHA-256, 600 000 itérations par défaut (configurables dans `Client/wwwroot/appsettings.json`), un salt de 16 octets propre à chaque coffre et AES-256-GCM avec un IV neuf de 12 octets à chaque chiffrement.
 - Le fichier `.enc` n'expose que les métadonnées KDF / cipher / date ; les fiches sont dans le ciphertext authentifié.
+- Le contenu chiffré porte un numéro de version (`Core/VaultPayload.cs`). Les premiers fichiers, sans numéro, restent lisibles et sont convertis au premier enregistrement. Un contenu écrit par une version plus récente de l'application est refusé sans être modifié : mettre à jour l'application sur tous les appareils.
 - La recherche ignore casse et accents et ne porte que sur le nom, l'identifiant, l'adresse web et la description, jamais sur le mot de passe.
 - La phrase secrète n'est ni enregistrée ni envoyée à un service : si elle est oubliée, le coffre ne peut pas être ouvert. Choisir une phrase longue et unique.
 - Aucun serveur applicatif, aucun SDK analytique, aucun journal de données personnelles.

@@ -1,6 +1,4 @@
-﻿using System.Text.Json;
-
-namespace Vault.Core;
+﻿namespace Vault.Core;
 
 /// <summary>
 /// The vault: unlocking, entries and backups. Decrypted entries are only kept in memory, until <see cref="Lock"/>.
@@ -10,7 +8,6 @@ namespace Vault.Core;
 /// </remarks>
 public sealed class VaultService
 {
-    private static readonly JsonSerializerOptions _jsonOptions = new(JsonSerializerDefaults.Web);
     private readonly IVaultStorage _storage;
     private readonly ICryptoService _crypto;
     private readonly int _iterations;
@@ -260,7 +257,7 @@ public sealed class VaultService
     private async Task SaveAsync(CancellationToken cancellationToken)
     {
         EnsureUnlocked();
-        var plaintext = JsonSerializer.Serialize(_entries, _jsonOptions);
+        var plaintext = VaultPayload.Serialize(_entries!);
         // Kept here: a save already started ends normally when the vault is locked in the meantime
         var keyHandle = _keyHandle!;
         var storedFile = _storedFile;
@@ -382,21 +379,7 @@ public sealed class VaultService
 
     private static List<PasswordEntry> DeserializeEntries(string plaintext)
     {
-        List<PasswordEntry>? entries;
-        try
-        {
-            entries = JsonSerializer.Deserialize<List<PasswordEntry>>(plaintext, _jsonOptions);
-        }
-        catch (JsonException ex)
-        {
-            throw new VaultException(VaultErrorCode.InvalidContent, ex);
-        }
-
-        if (entries is null)
-        {
-            throw new VaultException(VaultErrorCode.InvalidContent);
-        }
-
+        var entries = VaultPayload.Deserialize(plaintext);
         var ids = new HashSet<Guid>();
         foreach (var entry in entries)
         {

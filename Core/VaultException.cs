@@ -26,6 +26,9 @@ public enum VaultErrorCode
     /// <summary>The decrypted content is not a valid list of entries.</summary>
     InvalidContent,
 
+    /// <summary>The decrypted content was written by a newer version of the application.</summary>
+    NewerContent,
+
     /// <summary>An entry is invalid (missing label or password, invalid metadata).</summary>
     InvalidEntry,
 
