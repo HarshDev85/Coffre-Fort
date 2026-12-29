@@ -83,6 +83,8 @@ The date of a version identifies it: the application adds a random part (less th
 3. When no version is left, the entry stays deleted. A change that the deletion did not know brings it back.
 4. The previous dates of both devices are joined.
 
+Choosing a version is a change like any other: the entry gets a new `updatedAt`, and the dates of the versions shown to the user go to `previousDates`. Different choices made on two devices are therefore both kept.
+
 The clocks only decide which version is shown first: a wrong clock never drops a password.
 
 ## 4. Versions

@@ -186,6 +186,51 @@ public sealed class VaultService
     }
 
     /// <summary>
+    /// Keep one version of an entry changed on several devices, and store the vault.
+    /// </summary>
+    /// <remarks>
+    /// The choice is a new change: when two devices choose differently, both choices are kept until the next one.
+    /// </remarks>
+    /// <param name="shownEntry">The entry as shown to the user: a version received since then is kept too.</param>
+    /// <param name="version">The version to keep, one of the versions of <paramref name="shownEntry"/>.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <exception cref="VaultException">The entry is missing, or the vault cannot be stored: the entry is then left unchanged.</exception>
+    public async Task KeepVersionAsync(PasswordEntry shownEntry, PasswordEntryVersion version, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(shownEntry);
+        ArgumentNullException.ThrowIfNull(version);
+        var shownVersions = shownEntry.GetVersions().ToList();
+        if (!shownVersions.Contains(version))
+        {
+            throw new ArgumentException("The version is not one of the entry.", nameof(version));
+        }
+
+        using var turn = await EnterAsync(cancellationToken);
+        EnsureUnlocked();
+        var entries = _content!.Entries;
+        var index = entries.FindIndex(existing => existing.Id == shownEntry.Id);
+        if (index < 0)
+        {
+            throw new VaultException(VaultErrorCode.EntryNotFound);
+        }
+
+        var previousEntry = entries[index];
+        var replacedDates = previousEntry.GetVersions().Intersect(shownVersions).Select(replaced => replaced.UpdatedAt);
+        entries[index] = previousEntry with
+        {
+            Label = version.Label,
+            Username = version.Username,
+            Password = version.Password,
+            Url = version.Url,
+            Description = version.Description,
+            UpdatedAt = GetDateAfter(previousEntry.UpdatedAt),
+            PreviousDates = [.. previousEntry.PreviousDates.Union(replacedDates).Order()],
+            OtherVersions = [.. previousEntry.GetVersions().Except(shownVersions)]
+        };
+        await SaveChangesAsync(() => entries[index] = previousEntry, cancellationToken);
+    }
+
+    /// <summary>
     /// Delete an entry and store the vault, which keeps the date of the deletion; nothing changes when the entry does not exist.
     /// </summary>
     /// <param name="id">The identifier of the entry.</param>

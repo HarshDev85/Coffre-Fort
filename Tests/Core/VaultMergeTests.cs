@@ -61,6 +61,65 @@ public sealed class VaultMergeTests
         Assert.Equal(["chosen", "from the PC"], phone.Vault.Find(entry.Id)!.GetPasswords());
     }
 
+    [Theory]
+    [InlineData("from the PC")]
+    [InlineData("from the phone")]
+    public async Task The_version_chosen_on_a_device_replaces_the_other_one_everywhere(string choice)
+    {
+        var (pc, phone, id) = await NewDevicesWithTwoVersionsAsync();
+
+        await KeepAsync(pc, id, choice);
+        await SynchronizeAsync(pc, phone);
+
+        foreach (var device in new[] { pc, phone })
+        {
+            Assert.Equal([choice], device.Vault.Find(id)!.GetPasswords());
+        }
+    }
+
+    [Fact]
+    public async Task Different_choices_made_on_both_devices_are_both_kept()
+    {
+        var (pc, phone, id) = await NewDevicesWithTwoVersionsAsync();
+
+        await KeepAsync(pc, id, "from the PC");
+        await KeepAsync(phone, id, "from the phone");
+        await SynchronizeAsync(pc, phone);
+
+        foreach (var device in new[] { pc, phone })
+        {
+            Assert.Equal(["from the PC", "from the phone"], device.Vault.Find(id)!.GetPasswords().Order());
+        }
+    }
+
+    [Fact]
+    public async Task A_version_received_after_the_display_is_not_replaced_by_the_choice()
+    {
+        var (pc, phone, id) = await NewDevicesWithTwoVersionsAsync();
+        var shown = pc.Vault.Find(id)!;
+        await phone.Vault.UpdateAsync(phone.Vault.Find(id)! with { Password = "received" }, cancellationToken: Token);
+        await MergeAsync(pc, phone);
+
+        await pc.Vault.KeepVersionAsync(shown, shown.GetVersions().First(version => version.Password == "from the PC"), Token);
+
+        Assert.Equal(["from the PC", "received"], pc.Vault.Find(id)!.GetPasswords());
+    }
+
+    [Fact]
+    public async Task A_choice_that_cannot_be_applied_changes_nothing()
+    {
+        var (pc, _, id) = await NewDevicesWithTwoVersionsAsync();
+        var shown = pc.Vault.Find(id)!;
+        var unknown = shown.GetVersions().First() with { Password = "unknown" };
+
+        await Assert.ThrowsAsync<ArgumentException>(() => pc.Vault.KeepVersionAsync(shown, unknown, Token));
+        Assert.Equal(shown, pc.Vault.Find(id));
+
+        await pc.Vault.DeleteAsync(id, Token);
+        var error = await Assert.ThrowsAsync<VaultException>(() => pc.Vault.KeepVersionAsync(shown, shown.GetVersions().First(), Token));
+        Assert.Equal(VaultErrorCode.EntryNotFound, error.Code);
+    }
+
     [Fact]
     public async Task The_same_change_made_on_both_devices_is_not_a_conflict()
     {
@@ -244,6 +303,7 @@ public sealed class VaultMergeTests
     [Fact]
     public async Task Three_devices_always_end_with_the_same_content_and_lose_nothing()
     {
+        var choices = 0;
         for (var seed = 0; seed < 300; seed++)
         {
             var random = new Random(seed);
@@ -257,7 +317,7 @@ public sealed class VaultMergeTests
                 var entries = device.Vault.Search(null);
                 var entry = entries.Count == 0 ? null : entries[random.Next(entries.Count)];
                 var password = $"{seed}-{step}";
-                switch (random.Next(5))
+                switch (random.Next(6))
                 {
                     case 0 when entries.Count < 3:
                         await device.Vault.AddAsync(NewEntry("Entry") with { Password = password }, Token);
@@ -271,6 +331,13 @@ public sealed class VaultMergeTests
                     case 3 when entry is not null && random.Next(3) == 0:
                         await device.Vault.DeleteAsync(entry.Id, Token);
                         givenUp.UnionWith(entry.GetPasswords());
+                        break;
+                    case 4 when entries.FirstOrDefault(item => item.OtherVersions.Count > 0) is { } several:
+                        var versions = several.GetVersions().ToList();
+                        var kept = versions[random.Next(versions.Count)];
+                        await device.Vault.KeepVersionAsync(several, kept, Token);
+                        givenUp.UnionWith(several.GetPasswords().Where(other => other != kept.Password));
+                        choices++;
                         break;
                     default:
                         await MergeAsync(device, devices[random.Next(3)]);
@@ -296,6 +363,8 @@ public sealed class VaultMergeTests
             var visible = devices[0].Vault.Search(null).SelectMany(entry => entry.GetPasswords()).ToHashSet();
             Assert.Empty(typed.Except(givenUp).Except(visible));
         }
+
+        Assert.True(choices > 20);
     }
 
     private static async Task<(Device Pc, Device Phone)> NewDevicesAsync()
@@ -311,6 +380,25 @@ public sealed class VaultMergeTests
         var entry = NewEntry("Entry");
         var file = Seal(entry with { UpdatedAt = updatedAt ?? entry.UpdatedAt });
         return (await NewDeviceAsync(file), await NewDeviceAsync(file), entry);
+    }
+
+    /// <summary>
+    /// Two synchronised devices with an entry that each one changed: the version of the phone is shown first.
+    /// </summary>
+    private static async Task<(Device Pc, Device Phone, Guid Id)> NewDevicesWithTwoVersionsAsync()
+    {
+        var (pc, phone, entry) = await NewDevicesWithEntryAsync();
+        await pc.Vault.UpdateAsync(entry with { Password = "from the PC" }, cancellationToken: Token);
+        await WaitForNextDateAsync();
+        await phone.Vault.UpdateAsync(entry with { Password = "from the phone" }, cancellationToken: Token);
+        await SynchronizeAsync(pc, phone);
+        return (pc, phone, entry.Id);
+    }
+
+    private static Task KeepAsync(Device device, Guid id, string password)
+    {
+        var entry = device.Vault.Find(id)!;
+        return device.Vault.KeepVersionAsync(entry, entry.GetVersions().Single(version => version.Password == password), Token);
     }
 
     private static async Task<Device> NewDeviceAsync(string? file = null)

@@ -142,6 +142,7 @@
 
     // List cards: label on top, username below (single line, ellipsis)
     .list-view-body .vault-entry-label,
+    .list-view-body .vault-entry-versions,
     .list-view-body .vault-entry-user {
         overflow: hidden;
         text-overflow: ellipsis;
@@ -155,6 +156,35 @@
     .list-view-body .vault-entry-user {
         font-size: .85rem;
         opacity: .75;
+    }
+}
+
+// An entry with several versions, in the list
+.vault-entry-versions {
+    font-size: .85rem;
+    font-weight: 600;
+    color: #bd362f;
+}
+
+// Versions of an entry, compared above its fields
+.vault-versions {
+    margin-bottom: 1rem;
+
+    // One version below the other on small screens
+    > .row {
+        row-gap: .75rem;
+    }
+}
+
+.vault-version {
+    height: 100%;
+    padding: .75rem;
+    border: 1px solid #ced4da;
+    border-radius: 5px;
+
+    // The buttons stay on the same line when a version has a longer text
+    > .vault-actions {
+        margin: auto 0 0;
     }
 }
 

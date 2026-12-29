@@ -36,6 +36,10 @@
 				{
 					<LgLabel @key="problem.FileName" Text="@VaultSyncStatus.GetProblemText(problem)" CssClass="vault-warning" />
 				}
+				@if (EntriesToCompare > 0)
+				{
+					<LgLabel Text="@("vaultSyncEntriesToCompare".Translate(EntriesToCompare))" />
+				}
 				<LgTextBox Label="#vaultSyncFile" Disabled="true" Value="@Manager.Settings?.FileName" />
 				<LgTextBox Label="#vaultSyncUser" Disabled="true" Value="@Manager.Settings?.User" />
 				<div class="vault-actions vault-actions-end">

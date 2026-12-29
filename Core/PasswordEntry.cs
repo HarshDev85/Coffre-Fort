@@ -48,7 +48,7 @@ public sealed record PasswordEntry
     /// Get the current version, followed by the ones of the other devices.
     /// </summary>
     /// <returns>The versions.</returns>
-    internal IEnumerable<PasswordEntryVersion> GetVersions()
+    public IEnumerable<PasswordEntryVersion> GetVersions()
     {
         return OtherVersions.Prepend(new PasswordEntryVersion(Label, Username, Password, Url, Description, UpdatedAt));
     }

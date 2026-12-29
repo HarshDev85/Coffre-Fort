@@ -27,6 +27,12 @@ public partial class VaultSyncDialog : LgComponentBase
     public VaultSyncManager Manager { get; set; } = default!;
 
     /// <summary>
+    /// Gets or sets the vault service.
+    /// </summary>
+    [Inject]
+    public VaultService VaultService { get; set; } = default!;
+
+    /// <summary>
     /// Gets or sets the remote folder, used to suggest the name of this device.
     /// </summary>
     [Inject]
@@ -37,6 +43,8 @@ public partial class VaultSyncDialog : LgComponentBase
     /// </summary>
     [Parameter]
     public EventCallback OnClose { get; set; }
+
+    private int EntriesToCompare => VaultService.Search(null).Count(entry => entry.OtherVersions.Count > 0);
 
     private bool IsFormShown => Manager.Settings is null || Manager.State == VaultSyncState.PasswordRequired || _changingAccount;
 

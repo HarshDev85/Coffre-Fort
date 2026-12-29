@@ -66,6 +66,10 @@ else if (VaultService.IsUnlocked)
 						{
 							<div class="vault-entry-user">@entry.Username</div>
 						}
+						@if (entry.OtherVersions.Count > 0)
+						{
+							<div class="vault-entry-versions">@("vaultEntryVersions".Translate(entry.OtherVersions.Count + 1))</div>
+						}
 					</BodyContent>
 				</LgListView>
 			</HeadContent>
@@ -118,6 +122,11 @@ else if (VaultService.IsUnlocked)
 							</LgToolbarGroup>
 						</Toolbar>
 						<ChildContent>
+							@if (_selectedEntry.OtherVersions.Count > 0)
+							{
+								<VaultVersionsPanel @key="_selectedEntry.Id" Entry="_selectedEntry" PasswordMask="@PASSWORD_MASK"
+													OnPasswordCopy="OnPasswordCopyAsync" OnKept="OnVersionKept" OnError="ShowVaultError" />
+							}
 							@* Fields are disabled (not read-only) to keep their frame; their actions sit on the same line *@
 							<div class="row">
 								<div class="col-lg-6">

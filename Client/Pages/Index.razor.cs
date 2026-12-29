@@ -46,7 +46,10 @@ public partial class Index : LgPage
     /// Gets the CSS classes of the unlocked view (list / detail split and backup frame).
     /// </summary>
     private string UnlockedCssClass => IsDetailShown ? "vault-unlocked vault-show-detail" : "vault-unlocked";
-    private ICollection<PasswordEntry> VisibleEntries => VaultService.Search(_query).ToList();
+    /// <summary>
+    /// Gets the entries that match the search; the ones with several versions to compare come first.
+    /// </summary>
+    private ICollection<PasswordEntry> VisibleEntries => VaultService.Search(_query).OrderBy(entry => entry.OtherVersions.Count == 0).ToList();
 
     /// <summary>
     /// Gets the web address of the selected entry when it is a valid HTTP(S) URL; otherwise <c>null</c>.
@@ -385,6 +388,16 @@ public partial class Index : LgPage
         {
             _busy = false;
         }
+    }
+
+    /// <summary>
+    /// A version of the selected entry was chosen: show the entry as it is stored now.
+    /// </summary>
+    private void OnVersionKept()
+    {
+        _selectedEntry = _selectedEntry is null ? null : VaultService.Find(_selectedEntry.Id);
+        _revealPassword = false;
+        ShowSuccess("#vaultVersionKept");
     }
 
     /// <summary>
