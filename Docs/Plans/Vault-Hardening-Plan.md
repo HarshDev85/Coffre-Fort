@@ -282,8 +282,10 @@ Measured on its built-in WebDAV server: `If-Match` and `If-None-Match` are ignor
 - [ ] Never log URLs with credentials or response bodies.
 
 ### 5.4 Conflict handling
-- [ ] Merge entry by entry using `UpdatedAt`, with deletion tombstones in the payload (new content version, see 3.1 and `Docs/FORMAT.md`). Same entry changed on two devices: the most recent wins, the other version stays viewable.
-- [ ] Device clocks may differ: define how a wrong clock is handled.
+- [x] Deletion tombstones in the payload (2026-12-29): content version 2, `deleted` holds the identifier and the date only. Versions without them are still read; an application that only knows version 1 refuses the new files, so every device must be updated. The identifier of a deleted entry is not used again.
+- [x] A change or a deletion is always dated after the previous change of the entry, even when the clock of this device is behind.
+- [ ] Merge entry by entry using `UpdatedAt` and the tombstones. Same entry changed on two devices: the most recent wins, the other version stays viewable.
+- [ ] Device clocks may differ: define how the merge handles a wrong clock (see the dating rule above).
 - [ ] A device no longer used: how its file and the old tombstones are removed.
 - [ ] Passphrase changed on another device (import): the local vault can no longer open the remote file → ask for the new passphrase; never overwrite the files of the other devices.
 
