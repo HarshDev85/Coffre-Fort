@@ -194,8 +194,17 @@ Files: `Client/Main.cs`, `Readme.md`.
 ## Phase 3 — Long-term durability (10+ years)
 
 ### 3.1 Versioned plaintext payload
-- [ ] Wrap the encrypted payload: `{ "version": 1, "entries": [...] }` (accept the legacy bare array on read, write the new form).
-- [ ] Tests for both forms.
+
+Done 2026-12-29.
+- [x] Wrap the encrypted payload: `{ "version": 1, "entries": [...] }` (accept the legacy bare array on read, write the new form).
+- [x] Tests for both forms.
+- [x] A legacy vault or backup is converted at its first save (an export saves first); the envelope is unchanged.
+- [x] A content of a higher version is refused with its own error (`NewerContent`, "update the application") and left untouched.
+- Rule: increase `VaultPayload.CurrentVersion` as soon as something is added to the content, otherwise an older application would silently lose it at its next save.
+- Limit: an application older than this change reports the new form as invalid content; it does not modify it.
+- [x] Checked in headless Chrome with a real encrypted legacy vault, on the development and the published sites.
+
+Files: `Core/VaultPayload.cs`, `Core/VaultService.cs`, `Core/VaultException.cs`, `Client/Services/VaultErrors.cs`, `Client/Dico.xml`, `Tests/Core/VaultPayloadTests.cs`, `Tests/Core/TestDoubles.cs`, `Readme.md`.
 
 ### 3.2 Document the `.enc` format
 - [ ] `Docs/FORMAT.md`: envelope fields, KDF/cipher parameters, exact AAD construction (`schemaVersion|kdf|iterations|salt|cipher|iv|updatedAt`), payload schema, versioning rules.
