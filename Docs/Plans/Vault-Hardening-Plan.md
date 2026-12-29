@@ -207,8 +207,16 @@ Done 2026-12-29.
 Files: `Core/VaultPayload.cs`, `Core/VaultService.cs`, `Core/VaultException.cs`, `Client/Services/VaultErrors.cs`, `Client/Dico.xml`, `Tests/Core/VaultPayloadTests.cs`, `Tests/Core/TestDoubles.cs`, `Readme.md`.
 
 ### 3.2 Document the `.enc` format
-- [ ] `Docs/FORMAT.md`: envelope fields, KDF/cipher parameters, exact AAD construction (`schemaVersion|kdf|iterations|salt|cipher|iv|updatedAt`), payload schema, versioning rules.
-- [ ] Standalone recovery script (Node or Python, no dependency beyond the standard library) able to decrypt a `.enc` without the app, plus a test vector.
+
+Done 2026-12-29.
+- [x] `Docs/FORMAT.md`: envelope fields, KDF/cipher parameters, exact AAD construction (`schemaVersion|kdf|iterations|salt|cipher|iv|updatedAt`), payload schema, versioning rules.
+- [x] Standalone recovery script (Node or Python, no dependency beyond the standard library) able to decrypt a `.enc` without the app, plus a test vector.
+- [x] Decision: Node, because the Python standard library has no AES. The script shares no code with the application.
+- [x] The passphrase is asked without being shown, never given as an argument. The entries are only written to a file (unencrypted, never replacing one) with `--output`.
+- [x] Two sample files (current content and first form), opened by the application module and by the script in the tests. They must never be changed.
+- [x] Tests: 7 Node tests; a real export of the application recovered, and the hidden typing checked in a Windows console. Not checked on macOS or Linux, nor with an older Node than 26.
+
+Files: `Docs/FORMAT.md`, `Tools/recover-vault.mjs`, `Tests/Vectors/`, `Tests/JavaScript/recoverVault.test.mjs`, `Readme.md`.
 
 ---
 
