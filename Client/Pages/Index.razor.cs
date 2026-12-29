@@ -1,7 +1,7 @@
-﻿using System.ComponentModel.DataAnnotations;
-using Microsoft.AspNetCore.Components.Forms;
+﻿using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
+using System.ComponentModel.DataAnnotations;
 using Vault.Client.Services;
 
 namespace Vault.Client.Pages;
@@ -517,9 +517,15 @@ public partial class Index : LgPage
     /// </summary>
     /// <param name="date">The UTC date.</param>
     /// <returns>The formatted local date.</returns>
-    private static string FormatDate(DateTimeOffset date) => date.ToLocalTime().ToString("d MMM yyyy HH:mm");
+    private static string FormatDate(DateTimeOffset date)
+    {
+        return date.ToLocalTime().ToString("d MMM yyyy HH:mm");
+    }
 
-    private static string? EmptyToNull(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    private static string? EmptyToNull(string value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
 
     /// <summary>
     /// Model of the unlock form.

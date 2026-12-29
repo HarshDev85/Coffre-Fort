@@ -1,15 +1,20 @@
+﻿using Microsoft.JSInterop;
 using System.Globalization;
 using System.Text.Json;
-using Microsoft.JSInterop;
 using Vault.Client.Services;
 
 namespace Vault.Client;
 
+/// <summary>
+/// Encrypts the vault with the Web Crypto API of the browser (<c>wwwroot/js/vaultCrypto.js</c>): PBKDF2-SHA-256 and AES-256-GCM.
+/// </summary>
+/// <param name="jsRuntime">The JavaScript runtime.</param>
 public sealed class WebCryptoService(IJSRuntime jsRuntime) : ICryptoService, IAsyncDisposable
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions _jsonOptions = new(JsonSerializerDefaults.Web);
     private IJSObjectReference? _module;
 
+    /// <inheritdoc/>
     public async Task<string> EncryptAsync(
         string plaintextJson,
         string password,
@@ -38,6 +43,7 @@ public sealed class WebCryptoService(IJSRuntime jsRuntime) : ICryptoService, IAs
         }
     }
 
+    /// <inheritdoc/>
     public async Task<string> DecryptAsync(
         string encryptedFileJson,
         string password,
@@ -49,7 +55,7 @@ public sealed class WebCryptoService(IJSRuntime jsRuntime) : ICryptoService, IAs
         VaultFileEnvelope? envelope;
         try
         {
-            envelope = JsonSerializer.Deserialize<VaultFileEnvelope>(encryptedFileJson, JsonOptions);
+            envelope = JsonSerializer.Deserialize<VaultFileEnvelope>(encryptedFileJson, _jsonOptions);
         }
         catch (JsonException ex)
         {
@@ -82,6 +88,9 @@ public sealed class WebCryptoService(IJSRuntime jsRuntime) : ICryptoService, IAs
         }
     }
 
+    /// <summary>
+    /// Release the JavaScript module.
+    /// </summary>
     public async ValueTask DisposeAsync()
     {
         if (_module is not null)

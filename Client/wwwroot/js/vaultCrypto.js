@@ -96,6 +96,14 @@ function additionalData(envelope) {
     ].join("|"));
 }
 
+/**
+ * Encrypt a text with a key derived from the passphrase, with a new salt and a new IV.
+ * @param {string} plaintextJson The text to encrypt.
+ * @param {string} password The passphrase.
+ * @param {string} updatedAt The date written in the file (ISO 8601, UTC).
+ * @param {number} iterations The number of PBKDF2 iterations.
+ * @returns {Promise<string>} The encrypted file, as JSON.
+ */
 export async function encrypt(plaintextJson, password, updatedAt, iterations) {
     if (typeof plaintextJson !== "string" || typeof password !== "string" || password.length === 0 ||
         !Number.isInteger(iterations) || iterations < minimumIterations || iterations > maximumIterations) {
@@ -124,6 +132,12 @@ export async function encrypt(plaintextJson, password, updatedAt, iterations) {
     return JSON.stringify(envelope);
 }
 
+/**
+ * Decrypt a file; its metadata is authenticated with its content.
+ * @param {string} encryptedFileJson The encrypted file, as JSON.
+ * @param {string} password The passphrase of the file.
+ * @returns {Promise<string>} The decrypted text.
+ */
 export async function decrypt(encryptedFileJson, password) {
     if (typeof encryptedFileJson !== "string" || encryptedFileJson.length > maximumEnvelopeLength ||
         typeof password !== "string" || password.length === 0) {

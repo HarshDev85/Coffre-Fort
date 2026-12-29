@@ -1,12 +1,17 @@
-using Microsoft.JSInterop;
+﻿using Microsoft.JSInterop;
 using Vault.Client.Services;
 
 namespace Vault.Client;
 
+/// <summary>
+/// Stores the encrypted vault in the IndexedDB database of the browser (<c>wwwroot/js/vaultStorage.js</c>).
+/// </summary>
+/// <param name="jsRuntime">The JavaScript runtime.</param>
 public sealed class IndexedDbVaultStorage(IJSRuntime jsRuntime) : IVaultStorage, IAsyncDisposable
 {
     private IJSObjectReference? _module;
 
+    /// <inheritdoc/>
     public async Task<string?> LoadAsync(CancellationToken cancellationToken = default)
     {
         try
@@ -20,6 +25,7 @@ public sealed class IndexedDbVaultStorage(IJSRuntime jsRuntime) : IVaultStorage,
         }
     }
 
+    /// <inheritdoc/>
     public async Task SaveAsync(string encryptedFileJson, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(encryptedFileJson);
@@ -49,6 +55,7 @@ public sealed class IndexedDbVaultStorage(IJSRuntime jsRuntime) : IVaultStorage,
         }
     }
 
+    /// <inheritdoc/>
     public async Task ClearAsync(CancellationToken cancellationToken = default)
     {
         try
@@ -62,12 +69,21 @@ public sealed class IndexedDbVaultStorage(IJSRuntime jsRuntime) : IVaultStorage,
         }
     }
 
+    /// <summary>
+    /// Download an encrypted vault as a file.
+    /// </summary>
+    /// <param name="encryptedFileJson">The encrypted vault.</param>
+    /// <param name="fileName">The name of the file.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     public async Task DownloadAsync(string encryptedFileJson, string fileName, CancellationToken cancellationToken = default)
     {
         var module = await GetModuleAsync();
         await module.InvokeVoidAsync("download", cancellationToken, encryptedFileJson, fileName);
     }
 
+    /// <summary>
+    /// Release the JavaScript module.
+    /// </summary>
     public async ValueTask DisposeAsync()
     {
         if (_module is not null)

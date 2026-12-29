@@ -59,6 +59,9 @@ public class Main : LgCustomApplication
     }
 
     /// <inheritdoc/>
-    public override string GetDefaultLanguage() => "fr";
+    public override string GetDefaultLanguage()
+    {
+        return "fr";
+    }
 
 }

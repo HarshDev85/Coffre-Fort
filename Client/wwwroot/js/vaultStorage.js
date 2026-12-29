@@ -62,10 +62,18 @@ async function runTransaction(mode, action) {
     }
 }
 
+/**
+ * Read the stored vault.
+ * @returns {Promise<string|undefined>} The encrypted vault, if any.
+ */
 export function load() {
     return runTransaction("readonly", store => store.get(recordKey));
 }
 
+/**
+ * Store a vault, whatever is already stored.
+ * @param {string} encryptedFileJson The encrypted vault.
+ */
 export function save(encryptedFileJson) {
     return runTransaction("readwrite", store => store.put(encryptedFileJson, recordKey));
 }
@@ -104,10 +112,18 @@ export async function replace(expectedFileJson, encryptedFileJson) {
     }
 }
 
+/**
+ * Delete the stored vault.
+ */
 export function clear() {
     return runTransaction("readwrite", store => store.delete(recordKey));
 }
 
+/**
+ * Download an encrypted vault as a file.
+ * @param {string} encryptedFileJson The encrypted vault.
+ * @param {string} fileName The name of the file.
+ */
 export function download(encryptedFileJson, fileName) {
     const blob = new Blob([encryptedFileJson], { type: "application/json" });
     const url = URL.createObjectURL(blob);

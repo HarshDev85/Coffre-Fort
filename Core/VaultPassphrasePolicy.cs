@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 
 namespace Vault.Core;
 
@@ -66,15 +66,20 @@ public static class VaultPassphrasePolicy
     /// </summary>
     /// <param name="passphrase">The passphrase.</param>
     /// <returns>The number of characters.</returns>
-    public static int Length(string? passphrase) =>
-        string.IsNullOrEmpty(passphrase) ? 0 : new StringInfo(passphrase).LengthInTextElements;
+    public static int Length(string? passphrase)
+    {
+        return string.IsNullOrEmpty(passphrase) ? 0 : new StringInfo(passphrase).LengthInTextElements;
+    }
 
     /// <summary>
     /// Indicate whether a passphrase is long enough to create a vault.
     /// </summary>
     /// <param name="passphrase">The passphrase.</param>
     /// <returns><c>true</c> when the passphrase has at least <see cref="MinimumLength"/> characters.</returns>
-    public static bool IsLongEnough(string? passphrase) => Length(passphrase) >= MinimumLength;
+    public static bool IsLongEnough(string? passphrase)
+    {
+        return Length(passphrase) >= MinimumLength;
+    }
 
     /// <summary>
     /// Estimate the strength of a passphrase.

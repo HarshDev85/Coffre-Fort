@@ -4,8 +4,8 @@
     <Version>1.0.0</Version>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
-    <LangVersion>12.0</LangVersion>
-    <GenerateDocumentationFile>False</GenerateDocumentationFile>
+    <!-- Reports the public members without documentation (CS1591) -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- Offline mode: the Lagoon Service Worker is only enabled in Release -->
     <ServiceWorkerEnabled>Release</ServiceWorkerEnabled>
     <!-- Base href of the static site (change it when the site is served under a sub-path, e.g. "/coffre/"). -->

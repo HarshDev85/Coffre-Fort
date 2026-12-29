@@ -1,4 +1,4 @@
-using Microsoft.JSInterop;
+﻿using Microsoft.JSInterop;
 
 namespace Vault.Client.Services;
 
@@ -11,7 +11,7 @@ public static class VaultErrors
     /// <summary>
     /// JavaScript error codes (see <c>wwwroot/js/vaultCrypto.js</c> and <c>wwwroot/js/vaultStorage.js</c>) and their .NET equivalent.
     /// </summary>
-    private static readonly (string JsCode, VaultErrorCode Code)[] JsCodes =
+    private static readonly (string JsCode, VaultErrorCode Code)[] _jsCodes =
     [
         ("VAULT_INVALID_FILE", VaultErrorCode.InvalidFile),
         ("VAULT_UNSUPPORTED_FORMAT", VaultErrorCode.UnsupportedFormat),
@@ -29,7 +29,7 @@ public static class VaultErrors
     /// <returns>The vault exception to throw.</returns>
     public static VaultException FromJs(JSException exception, VaultErrorCode fallback)
     {
-        foreach (var (jsCode, code) in JsCodes)
+        foreach (var (jsCode, code) in _jsCodes)
         {
             if (exception.Message.StartsWith(jsCode, StringComparison.Ordinal))
             {
@@ -58,26 +58,29 @@ public static class VaultErrors
     /// </summary>
     /// <param name="exception">The exception.</param>
     /// <returns>The dictionary key of a message that never contains sensitive data.</returns>
-    public static string GetMessageKey(Exception exception) => exception switch
+    public static string GetMessageKey(Exception exception)
     {
-        VaultException vaultException => vaultException.Code switch
+        return exception switch
         {
-            VaultErrorCode.Locked => "#vaultErrorLocked",
-            VaultErrorCode.PassphraseTooShort => "#vaultErrorPassphraseTooShort",
-            VaultErrorCode.InvalidFile => "#vaultErrorInvalidFile",
-            VaultErrorCode.UnsupportedFormat => "#vaultErrorUnsupportedFormat",
-            VaultErrorCode.DecryptionFailed => "#vaultErrorDecryptionFailed",
-            VaultErrorCode.InvalidContent => "#vaultErrorInvalidContent",
-            VaultErrorCode.InvalidEntry => "#vaultErrorInvalidEntry",
-            VaultErrorCode.DuplicateEntry => "#vaultErrorDuplicateEntry",
-            VaultErrorCode.EntryNotFound => "#vaultErrorEntryNotFound",
-            VaultErrorCode.CryptoUnavailable => "#vaultErrorCryptoUnavailable",
-            VaultErrorCode.ModifiedElsewhere => "#vaultErrorModifiedElsewhere",
-            VaultErrorCode.StorageUnavailable => "#vaultErrorStorageUnavailable",
-            VaultErrorCode.StorageFailed => "#vaultErrorStorageFailed",
+            VaultException vaultException => vaultException.Code switch
+            {
+                VaultErrorCode.Locked => "#vaultErrorLocked",
+                VaultErrorCode.PassphraseTooShort => "#vaultErrorPassphraseTooShort",
+                VaultErrorCode.InvalidFile => "#vaultErrorInvalidFile",
+                VaultErrorCode.UnsupportedFormat => "#vaultErrorUnsupportedFormat",
+                VaultErrorCode.DecryptionFailed => "#vaultErrorDecryptionFailed",
+                VaultErrorCode.InvalidContent => "#vaultErrorInvalidContent",
+                VaultErrorCode.InvalidEntry => "#vaultErrorInvalidEntry",
+                VaultErrorCode.DuplicateEntry => "#vaultErrorDuplicateEntry",
+                VaultErrorCode.EntryNotFound => "#vaultErrorEntryNotFound",
+                VaultErrorCode.CryptoUnavailable => "#vaultErrorCryptoUnavailable",
+                VaultErrorCode.ModifiedElsewhere => "#vaultErrorModifiedElsewhere",
+                VaultErrorCode.StorageUnavailable => "#vaultErrorStorageUnavailable",
+                VaultErrorCode.StorageFailed => "#vaultErrorStorageFailed",
+                _ => "#vaultErrorUnexpected"
+            },
             _ => "#vaultErrorUnexpected"
-        },
-        _ => "#vaultErrorUnexpected"
-    };
+        };
+    }
 
 }

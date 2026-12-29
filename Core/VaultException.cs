@@ -1,4 +1,4 @@
-namespace Vault.Core;
+﻿namespace Vault.Core;
 
 /// <summary>
 /// Stable identifiers of the vault errors that can be shown to the user.

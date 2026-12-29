@@ -1,10 +1,13 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 
 namespace Vault.Core;
 
+/// <summary>
+/// The vault: unlocking, entries and backups. Decrypted entries and passphrase are only kept in memory, until <see cref="Lock"/>.
+/// </summary>
 public sealed class VaultService
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions _jsonOptions = new(JsonSerializerDefaults.Web);
     private readonly IVaultStorage _storage;
     private readonly ICryptoService _crypto;
     private readonly int _iterations;
@@ -13,6 +16,13 @@ public sealed class VaultService
     // The stored vault as this instance last read or wrote it: a save is refused when the storage holds another one
     private string? _storedFile;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="VaultService"/> class.
+    /// </summary>
+    /// <param name="storage">The storage of the encrypted vault.</param>
+    /// <param name="crypto">The encryption service.</param>
+    /// <param name="options">The encryption settings.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The number of iterations is out of bounds.</exception>
     public VaultService(IVaultStorage storage, ICryptoService crypto, VaultEncryptionOptions options)
     {
         ArgumentNullException.ThrowIfNull(storage);
@@ -34,20 +44,41 @@ public sealed class VaultService
     /// </summary>
     public event Action? StateChanged;
 
+    /// <summary>
+    /// Gets whether the entries are decrypted in memory.
+    /// </summary>
     public bool IsUnlocked => _entries is not null && _masterPassword is not null;
 
+    /// <summary>
+    /// Search the entries, ignoring case and accents; passwords are never searched.
+    /// </summary>
+    /// <param name="query">The searched text; every entry is returned when it is empty.</param>
+    /// <returns>The matching entries.</returns>
+    /// <exception cref="VaultException">The vault is locked.</exception>
     public IReadOnlyList<PasswordEntry> Search(string? query)
     {
         EnsureUnlocked();
         return PasswordEntrySearch.Filter(_entries!, query);
     }
 
+    /// <summary>
+    /// Get an entry.
+    /// </summary>
+    /// <param name="id">The identifier of the entry.</param>
+    /// <returns>The entry; <c>null</c> when it does not exist.</returns>
+    /// <exception cref="VaultException">The vault is locked.</exception>
     public PasswordEntry? Find(Guid id)
     {
         EnsureUnlocked();
         return _entries!.FirstOrDefault(entry => entry.Id == id);
     }
 
+    /// <summary>
+    /// Unlock the stored vault, or create and store an empty one when there is none.
+    /// </summary>
+    /// <param name="password">The master passphrase.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <exception cref="VaultException">The passphrase is wrong, or too short for a new vault; the stored file is invalid.</exception>
     public async Task UnlockAsync(string password, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(password);
@@ -87,6 +118,12 @@ public sealed class VaultService
         StateChanged?.Invoke();
     }
 
+    /// <summary>
+    /// Add an entry and store the vault; the dates of the entry are set here.
+    /// </summary>
+    /// <param name="entry">The new entry.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <exception cref="VaultException">The entry is invalid or already exists, or the vault cannot be stored: the entry is then not added.</exception>
     public async Task AddAsync(PasswordEntry entry, CancellationToken cancellationToken = default)
     {
         EnsureUnlocked();
@@ -103,6 +140,12 @@ public sealed class VaultService
         await SaveChangesAsync(() => entries.Remove(storedEntry), cancellationToken);
     }
 
+    /// <summary>
+    /// Update an entry and store the vault; the creation date is kept and the update date is set here.
+    /// </summary>
+    /// <param name="entry">The changed entry.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <exception cref="VaultException">The entry is invalid or missing, or the vault cannot be stored: the entry is then left unchanged.</exception>
     public async Task UpdateAsync(PasswordEntry entry, CancellationToken cancellationToken = default)
     {
         EnsureUnlocked();
@@ -123,6 +166,12 @@ public sealed class VaultService
         await SaveChangesAsync(() => entries[index] = previousEntry, cancellationToken);
     }
 
+    /// <summary>
+    /// Delete an entry and store the vault; nothing happens to the entries when it does not exist.
+    /// </summary>
+    /// <param name="id">The identifier of the entry.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <exception cref="VaultException">The vault cannot be stored: the entry is then kept.</exception>
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
         EnsureUnlocked();
@@ -132,6 +181,11 @@ public sealed class VaultService
         await SaveChangesAsync(() => _entries = previousEntries, cancellationToken);
     }
 
+    /// <summary>
+    /// Get an encrypted backup of the vault, protected by its passphrase.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The content of the <c>.enc</c> file.</returns>
     public async Task<string> ExportAsync(CancellationToken cancellationToken = default)
     {
         EnsureUnlocked();
@@ -173,6 +227,9 @@ public sealed class VaultService
         StateChanged?.Invoke();
     }
 
+    /// <summary>
+    /// Lock the vault: the decrypted entries and the passphrase are released from memory.
+    /// </summary>
     public void Lock()
     {
         _entries = null;
@@ -184,7 +241,7 @@ public sealed class VaultService
     private async Task SaveAsync(CancellationToken cancellationToken)
     {
         EnsureUnlocked();
-        var plaintext = JsonSerializer.Serialize(_entries, JsonOptions);
+        var plaintext = JsonSerializer.Serialize(_entries, _jsonOptions);
         var encryptedFile = await _crypto.EncryptAsync(
             plaintext,
             _masterPassword!,
@@ -272,7 +329,7 @@ public sealed class VaultService
         List<PasswordEntry>? entries;
         try
         {
-            entries = JsonSerializer.Deserialize<List<PasswordEntry>>(plaintext, JsonOptions);
+            entries = JsonSerializer.Deserialize<List<PasswordEntry>>(plaintext, _jsonOptions);
         }
         catch (JsonException ex)
         {
@@ -305,10 +362,12 @@ public sealed class VaultService
         }
     }
 
-    private static bool IsValidEntry(PasswordEntry entry) =>
-        !string.IsNullOrWhiteSpace(entry.Label) &&
+    private static bool IsValidEntry(PasswordEntry entry)
+    {
+        return !string.IsNullOrWhiteSpace(entry.Label) &&
         !string.IsNullOrWhiteSpace(entry.Password) &&
         entry.Id != Guid.Empty &&
         entry.CreatedAt.Offset == TimeSpan.Zero &&
         entry.UpdatedAt.Offset == TimeSpan.Zero;
+    }
 }

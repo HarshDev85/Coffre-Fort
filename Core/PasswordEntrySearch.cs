@@ -1,10 +1,19 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 
 namespace Vault.Core;
 
+/// <summary>
+/// Search in the entries of the vault, ignoring case and accents.
+/// </summary>
 public static class PasswordEntrySearch
 {
+    /// <summary>
+    /// Get the entries whose label, user name, web address or description contains the searched text; passwords are never searched.
+    /// </summary>
+    /// <param name="entries">The entries to filter.</param>
+    /// <param name="query">The searched text; every entry is returned when it is empty.</param>
+    /// <returns>The matching entries, in their original order.</returns>
     public static IReadOnlyList<PasswordEntry> Filter(IEnumerable<PasswordEntry> entries, string? query)
     {
         ArgumentNullException.ThrowIfNull(entries);
@@ -23,8 +32,10 @@ public static class PasswordEntrySearch
             .ToArray();
     }
 
-    private static bool Contains(string? value, string normalizedQuery) =>
-        Normalize(value).Contains(normalizedQuery, StringComparison.Ordinal);
+    private static bool Contains(string? value, string normalizedQuery)
+    {
+        return Normalize(value).Contains(normalizedQuery, StringComparison.Ordinal);
+    }
 
     private static string Normalize(string? value)
     {
