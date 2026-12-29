@@ -80,6 +80,38 @@ Cloudflare Pages, dans un fichier `_headers` à la racine du site publié :
 
 Avec `nosniff`, le serveur doit envoyer les bons types, en particulier `text/javascript` pour `.js` et `text/css` pour `.css`.
 
+### Sur un routeur GL.iNet
+
+Installation vérifiée sur un GL-AXT1800 (firmware 4.8.5) avec une carte SD. L'application n'est accessible que depuis le réseau local ; rien n'est ouvert sur Internet. Les scripts de `Tools/Router` s'exécutent **sur le routeur** et remettent la configuration précédente si le site ou l'administration ne répond plus.
+
+Préparation, à faire une fois :
+
+1. Sauvegarder la configuration du routeur (LuCI → « System » → « Backup / Flash Firmware » → « Generate archive »). Ce fichier contient des secrets : le garder hors du dépôt.
+2. Sur [duckdns.org](https://www.duckdns.org), créer un nom dont l'adresse est l'adresse **locale** du routeur (`192.168.8.1`).
+3. Dans « Network Storage », activer WebDAV en HTTPS, sans accès depuis le WAN ni accès anonyme. Partager le dossier des fichiers chiffrés avec un compte dédié. Seul le compte personnel doit pouvoir écrire dans le dossier de l'application : la modifier permettrait de voler la phrase secrète.
+4. Copier `Tools/Router/settings.example.sh` en `Tools/Router/settings.sh` (ignoré par Git) et l'adapter. L'adresse `SITE` ne doit plus changer ensuite : les navigateurs y attachent le coffre.
+
+Certificat, avec le token DuckDNS demandé sans être affiché (ajouter `--test` pour un premier essai sans vrai certificat) :
+
+```powershell
+scp -O Tools/Router/settings.sh Tools/Router/certificate.sh Tools/Router/site.sh root@192.168.8.1:/tmp/
+ssh -t root@192.168.8.1 sh /tmp/certificate.sh
+```
+
+Application, à copier sur la carte SD après la publication, puis site :
+
+```powershell
+robocopy publish\wwwroot \\192.168.8.1\Data-SD\SITE\coffre /MIR /XF *.br /R:2 /W:2 /NFL /NDL
+ssh -t root@192.168.8.1 sh /tmp/site.sh
+```
+
+- `/MIR` fait du dossier d'arrivée une copie exacte : tout autre fichier qui s'y trouve est supprimé.
+- Pour livrer une nouvelle version, publier vers un dossier vide avec `<Version>` incrémentée, puis relancer seulement `robocopy`.
+- Le certificat est vérifié chaque nuit et renouvelé si besoin ; le résultat est dans `/etc/coffre/renouvellement.log`.
+- Après une mise à jour du routeur, vérifier que le site répond ; sinon, relancer les deux scripts.
+- `Tools/Router/check-sync.mjs` vérifie le dossier des fichiers chiffrés (`/sync/`) avec le compte WebDAV, et que ce compte ne peut pas modifier l'application.
+- Pour tout retirer : supprimer `/etc/nginx/conf.d/zz-coffre.conf`, lancer `nginx -s reload`, enlever la ligne `acme.sh` avec `crontab -e`, puis supprimer `/etc/coffre`.
+
 ## Récupérer une sauvegarde sans l'application
 
 `Tools/recover-vault.mjs` ouvre un fichier `.enc` avec sa phrase secrète, sans l'application ni connexion. Il ne demande que [Node.js](https://nodejs.org) :
