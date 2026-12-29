@@ -284,8 +284,12 @@ Measured on its built-in WebDAV server: `If-Match` and `If-None-Match` are ignor
 ### 5.4 Conflict handling
 - [x] Deletion tombstones in the payload (2026-12-29): content version 2, `deleted` holds the identifier and the date only. Versions without them are still read; an application that only knows version 1 refuses the new files, so every device must be updated. The identifier of a deleted entry is not used again.
 - [x] A change or a deletion is always dated after the previous change of the entry, even when the clock of this device is behind.
-- [ ] Merge entry by entry using `UpdatedAt` and the tombstones. Same entry changed on two devices: the most recent wins, the other version stays viewable.
-- [ ] Device clocks may differ: define how the merge handles a wrong clock (see the dating rule above).
+- [x] Merge in memory (`Core/VaultMerge.cs`, `VaultService.MergeAsync`, 2026-12-29), content version 3: an entry keeps the dates of its replaced versions, without their content. They tell an old version from a simultaneous change, which a single `UpdatedAt` cannot do. Rules in `Docs/FORMAT.md`. Tested with 300 random scenarios on three devices (same final content, no password lost) and by checking that deliberate errors in the rules fail the tests.
+- [x] Deviation: an entry deleted on a device and changed on another one is kept even when the change was made just before the deletion, since the deletion did not know it.
+- [ ] Do not deploy content version 3 before the synchronisation is complete: only one update for the devices.
+- [ ] Merge and local changes must not run at the same time (a merge started in the background during a save).
+- [ ] Show the other versions of an entry, and let the user choose one or remove them.
+- [x] Device clocks may differ: the clocks only decide which simultaneous version is shown first, the other one is kept.
 - [ ] A device no longer used: how its file and the old tombstones are removed.
 - [ ] Passphrase changed on another device (import): the local vault can no longer open the remote file → ask for the new passphrase; never overwrite the files of the other devices.
 
