@@ -300,7 +300,8 @@ Measured on its built-in WebDAV server: `If-Match` and `If-None-Match` are ignor
 - [x] Show the versions of an entry and let the user choose the one to keep (2026-12-29, `VaultVersionsPanel`, `VaultService.KeepVersionAsync`): only the fields that differ are shown, the entries to compare come first in the list and are counted in the synchronisation window. The choice is a new change: different choices on two devices are both kept, and so is a version received after the display. No separate removal: choosing a version removes the others.
 - [x] Device clocks may differ: the clocks only decide which simultaneous version is shown first, the other one is kept.
 - [ ] A device no longer used: how its file and the old tombstones are removed.
-- [ ] Passphrase changed on another device (import): the local vault can no longer open the remote file → ask for the new passphrase; never overwrite the files of the other devices.
+- [x] Passphrase changed on another device (2026-12-29, `VaultSyncManager.AdoptPassphraseAsync`): its file is reported, and its passphrase can be typed in the synchronisation window. The entries of both are merged and stored at once with the new key; a wrong passphrase or a failure changes nothing. The WebDAV password is encrypted again without being asked. The files of the other devices are never overwritten. Also joins two vaults created separately.
+- [ ] Not planned here: the application has no "change my passphrase" action, only the import of a file that has another one.
 
 ### 5.5 Tests and checks
 - [x] Unit tests with an in-memory remote folder: two devices, offline changes, same entry changed twice, deletion, damaged file, unreadable passphrase, vault locked meanwhile, change in another tab. `vaultRemote.js` is tested against a small HTTP server.
