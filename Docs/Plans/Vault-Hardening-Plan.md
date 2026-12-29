@@ -275,7 +275,7 @@ Measured on its built-in WebDAV server: `If-Match` and `If-None-Match` are ignor
 - [x] The service worker answers 418 when the network fails: handled as "router unreachable". Checked in the published application, with the router stopped; the encrypted files never enter the offline cache.
 - [x] `VaultService` makes its changes one at a time, so that a merge and a save never overlap.
 - [x] A version received while the same entry is being edited is kept in its other versions.
-- [ ] An entry deleted by a merge while it is being edited: the save fails and the form stays open. Decide whether to offer to add it again.
+- [x] An entry deleted elsewhere while it is being edited (2026-12-29): the form says so as soon as the deletion is received, keeps what was typed and offers to add it again, as a new entry (the identifier of a deleted entry is not used again). Checked between two isolated browsers, with the addition and with the cancellation.
 - [x] File name: device name suggested from the browser (e.g. `Windows-Edge`; the computer name is not readable), editable once, plus a short random code (`PC-bureau-7f3a.enc`). The name is visible on the NAS.
 - [x] Keep IndexedDB as the local copy: unlock and work offline from it; push the local changes and pull the remote ones when the NAS is reachable (on unlock, after each save, on "Synchroniser").
 - [x] Not needed: whether the file of this device is up to date is found by comparing it with the stored vault at each exchange.
