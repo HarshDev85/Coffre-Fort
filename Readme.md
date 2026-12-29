@@ -83,6 +83,7 @@ Avec `nosniff`, le serveur doit envoyer les bons types, en particulier `text/jav
 ## Données et sécurité
 
 - La page n'exécute que les scripts du site et ne communique qu'avec lui (« Content-Security-Policy » de `Client/wwwroot/index.html`). Pour appeler un autre site, il faudrait l'ajouter à `connect-src`. Au démarrage, la console signale un `eval` bloqué dans `AuthenticationService.js` : c'est attendu et sans effet.
+- Le journal d'erreurs de Lagoon est désactivé (`Client/Main.cs`) : sans serveur, il gardait les erreurs en clair dans le navigateur. Une erreur inattendue n'apparaît que dans la console du navigateur ; elle n'est ni envoyée ni enregistrée.
 - IndexedDB reçoit uniquement l'enveloppe chiffrée ; les fiches déchiffrées restent en mémoire tant que le coffre est ouvert, et disparaissent au verrouillage ou au rechargement.
 - La phrase secrète ne sert qu'à l'ouverture : elle donne une clé non extractible, gardée par le module `vaultCrypto.js` jusqu'au verrouillage. L'application ne conserve pas la phrase.
 - Web Crypto utilise PBKDF2-SHA-256, 600 000 itérations par défaut (configurables dans `Client/wwwroot/appsettings.json`), un salt de 16 octets propre à chaque coffre et AES-256-GCM avec un IV neuf de 12 octets à chaque chiffrement.

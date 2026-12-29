@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
+using Microsoft.Extensions.Logging;
 using Vault.Client.Standalone;
 
 namespace Vault.Client;
@@ -12,6 +13,11 @@ namespace Vault.Client;
 /// </remarks>
 public class Main : LgCustomApplication
 {
+
+    /// <summary>
+    /// The local storage key of the Lagoon error log (<c>LgClientLoggerManager</c>).
+    /// </summary>
+    private const string STORED_ERRORS_KEY = "ErrorsContainer";
 
     /// <summary>
     /// Configure the default behaviors of the application.
@@ -46,6 +52,37 @@ public class Main : LgCustomApplication
         services.AddScoped<IAccessTokenProvider>(sp => sp.GetRequiredService<LocalAuthenticationStateProvider>());
         // The base method registers the authorization services and the policies of the application
         base.RegisterOpenIdConnectProvider(services, authConfigure);
+    }
+
+    /// <summary>
+    /// Disable the Lagoon error log: it sends every error to the server and, without server, keeps it unencrypted in the
+    /// local storage. An unexpected error could contain data of the vault: it is only written to the browser console.
+    /// </summary>
+    /// <returns>No provider.</returns>
+    protected override ILoggerProvider? GetDefaultLoggerProvider()
+    {
+        return null;
+    }
+
+    /// <summary>
+    /// Limit what is written to the browser console.
+    /// </summary>
+    /// <param name="loggingBuilder">The logging builder.</param>
+    protected override void OnConfigureLogging(ILoggingBuilder loggingBuilder)
+    {
+        base.OnConfigureLogging(loggingBuilder);
+        // No trace of the address of each request
+        loggingBuilder.AddFilter("System.Net.Http.HttpClient", LogLevel.Warning);
+    }
+
+    /// <summary>
+    /// Remove the errors stored in this browser by the previous versions of the application.
+    /// </summary>
+    /// <param name="host">The application host.</param>
+    protected override void OnConfigureHost(WebAssemblyHost host)
+    {
+        base.OnConfigureHost(host);
+        LocalStorage.RemoveItem(GetLocalStorageKey(STORED_ERRORS_KEY));
     }
 
     /// <summary>
