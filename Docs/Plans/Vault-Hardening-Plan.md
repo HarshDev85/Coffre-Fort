@@ -177,7 +177,17 @@ Files: `Client/wwwroot/index.html`, `Client/Vault.Client.csproj`, `Readme.md`.
 - [x] Check what Lagoon's `ShowException` does: it calls `TraceException` → Lagoon `Logger` (error level, with the exception) before showing the message.
 - [x] Replaced by translated messages in `Index` (`ShowVaultError` → `ShowError`); exceptions are neither shown nor traced.
 - [x] Hard-coded French decrypt error of `vaultCrypto.js` replaced by the `VAULT_DECRYPTION_FAILED` code + Dico key.
-- [ ] Check what the Lagoon client `Logger` does with other traced errors (console, `api/-/log`), and the `HttpClient` info logs seen in the console in Debug.
+- [x] Check what the Lagoon client `Logger` does with other traced errors (console, `api/-/log`), and the `HttpClient` info logs seen in the console in Debug.
+
+Done 2026-12-29.
+- [x] Found: every unexpected error (message and stack) was posted to `api/-/log/log-add`, then kept unencrypted in the local storage (`Vault/ErrorsContainer`, up to 200) because there is no server. It was sent again every 30 minutes, with a redirection to the log page after more than 10 failures. No error holding vault data is known, but nothing prevented it.
+- [x] `Main.GetDefaultLoggerProvider` returns no provider: nothing is sent nor stored. The errors stored by the previous versions are removed at startup.
+- [x] `HttpClient` traces limited to warnings (also written in Release before); only the two lines of the local configuration request at startup remain.
+- [x] Decision: unexpected errors are still written to the browser console, needed for diagnosis; it is neither sent nor stored by the application.
+- Side effect: the Lagoon log page (`-/log`) has nothing to read any more and shows an error; it already needed the server.
+- [x] Checked in headless Chrome with a provoked error, before and after, on the development and the published sites.
+
+Files: `Client/Main.cs`, `Readme.md`.
 
 ---
 
