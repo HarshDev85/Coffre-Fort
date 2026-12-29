@@ -126,8 +126,17 @@ Done 2026-12-29.
 Files: `Client/wwwroot/js/vaultCrypto.js`, `Client/Services/WebCryptoService.cs`, `Client/Services/VaultErrors.cs`, `Core/VaultContracts.cs`, `Core/VaultService.cs`, `Tests/Core/VaultServiceTests.cs`, `Tests/JavaScript/vaultCrypto.test.mjs`, `Tests/JavaScript/pwa-check.mjs`, `Readme.md`.
 
 ### 2.2 Auto-lock
-- [ ] Lock after N minutes of inactivity (configurable in `appsettings.json`, default 5 min). + a button "hold/unhold", near the lock button (in the menu toolbar) enable or disable the timer.
-- [ ] Lock when the page is hidden for more than X seconds (`visibilitychange`), important on mobile.
+Done 2026-12-29.
+- [x] Lock after N minutes of inactivity (configurable in `appsettings.json`, default 5 min). + a button "hold/unhold", near the lock button (in the menu toolbar) enable or disable the timer.
+- [x] Lock when the page is hidden for more than X seconds (`visibilitychange`), important on mobile. Default 60 s.
+- [x] Settings: `VaultAutoLock:InactivityMinutes` and `VaultAutoLock:HiddenSeconds`; `0` disables a rule, a missing or invalid value gives the default.
+- [x] Decision: the hold suspends both rules, and ends when the vault is locked (it is never remembered).
+- [x] `Core/VaultAutoLock` compares the delays with the clock (browsers slow down or suspend timers): after a sleep, the first event locks the expired vault before anything else.
+- [x] The lock screen says that the vault was locked automatically. A save already started ends normally when the vault is locked meanwhile.
+- [x] Tests: 8 .NET tests on the rules and 1 on the save in progress (43 in total); scenario with a fake clock in headless Chrome, on the development and the published sites. Not checked on a real phone.
+- Limit: an entry being edited and not saved is lost when the vault is locked.
+
+Files: `Core/VaultAutoLock.cs`, `Core/VaultService.cs`, `Client/Services/VaultActivityMonitor.cs`, `Client/Services/Registry.cs`, `Client/wwwroot/js/vaultActivity.js`, `Client/wwwroot/appsettings.json`, `Client/Shared/MenuConfiguration.razor(.cs)`, `Client/Pages/Index.razor(.cs)`, `Client/Dico.xml`, `Tests/Core/VaultAutoLockTests.cs`, `Tests/Core/TestDoubles.cs`, `Readme.md`.
 
 ### 2.3 Clipboard clearing
 - [ ] After copying a password, clear the clipboard after 30 s (only if it still contains the copied value, when readable).
