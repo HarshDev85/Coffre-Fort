@@ -12,6 +12,8 @@ internal sealed class MemoryVaultStorage : IVaultStorage
 
     public bool FailWrites { get; set; }
 
+    public Action? OnReplaced { get; set; }
+
     public Task<string?> LoadAsync(CancellationToken cancellationToken = default)
     {
         return Task.FromResult(_value);
@@ -36,6 +38,7 @@ internal sealed class MemoryVaultStorage : IVaultStorage
         }
 
         _value = encryptedFileJson;
+        OnReplaced?.Invoke();
         return Task.FromResult(true);
     }
 

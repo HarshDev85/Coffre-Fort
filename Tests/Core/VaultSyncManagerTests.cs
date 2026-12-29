@@ -188,6 +188,76 @@ public sealed class VaultSyncManagerTests
     }
 
     [Fact]
+    public async Task The_passphrase_is_changed_without_stopping_the_synchronisation()
+    {
+        await EnableAsync();
+        await _vault.AddAsync(NewEntry("Kept"), Token);
+        await _manager.SynchronizeAsync();
+        var states = new List<VaultSyncState>();
+        _manager.Changed += () => states.Add(_manager.State);
+
+        await _manager.ChangePassphraseAsync(TestCryptoService.Passphrase, NewPassphrase, Token);
+        await _manager.SynchronizeAsync();
+
+        Assert.Equal(VaultSyncState.Synchronized, _manager.State);
+        Assert.DoesNotContain(VaultSyncState.PasswordRequired, states);
+        Assert.Equal(Password, TestCryptoService.Unseal(_settings.Value!.ProtectedPassword, NewPassphrase));
+        // The other devices receive a file that has the new passphrase
+        Assert.Contains("Kept", TestCryptoService.Unseal(_remote.Files[_manager.Settings!.FileName], NewPassphrase), StringComparison.Ordinal);
+        Assert.Single(_crypto.Keys);
+    }
+
+    [Fact]
+    public async Task The_passphrase_is_changed_when_the_synchronisation_is_disabled_or_the_router_unreachable()
+    {
+        await UnlockAsync();
+        await _manager.ChangePassphraseAsync(TestCryptoService.Passphrase, NewPassphrase, Token);
+        Assert.Null(_settings.Value);
+        Assert.Equal(0, _remote.Requests);
+
+        await _manager.EnableAsync("PC", "coffre", Password, Token);
+        await _manager.SynchronizeAsync();
+        _remote.IsReachable = false;
+        await _manager.ChangePassphraseAsync(NewPassphrase, TestCryptoService.Passphrase, Token);
+        _remote.IsReachable = true;
+        await _manager.SynchronizeAsync();
+
+        Assert.Equal(VaultSyncState.Synchronized, _manager.State);
+        Assert.Equal(_vault.GetStoredFile(), Assert.Single(_remote.Files).Value);
+    }
+
+    [Fact]
+    public async Task A_passphrase_that_cannot_be_changed_keeps_the_synchronisation()
+    {
+        await EnableAsync();
+        var settings = _settings.Value;
+
+        await Assert.ThrowsAnyAsync<Exception>(() => _manager.ChangePassphraseAsync("wrong", NewPassphrase, Token));
+        await _manager.SynchronizeAsync();
+
+        Assert.Equal(settings, _settings.Value);
+        Assert.Equal(VaultSyncState.Synchronized, _manager.State);
+    }
+
+    [Fact]
+    public async Task A_changed_passphrase_is_never_reported_as_a_failure()
+    {
+        await EnableAsync();
+        _settings.FailWrites = true;
+
+        await _manager.ChangePassphraseAsync(TestCryptoService.Passphrase, NewPassphrase, Token);
+        await _manager.SynchronizeAsync();
+        Assert.Equal(VaultSyncState.PasswordRequired, _manager.State);
+
+        // The password that cannot be read does not prevent from changing the passphrase again
+        _settings.FailWrites = false;
+        await _manager.ChangePassphraseAsync(NewPassphrase, "a third test phrase", Token);
+        await _manager.EnableAsync("PC", "coffre", Password, Token);
+        await _manager.SynchronizeAsync();
+        Assert.Equal(VaultSyncState.Synchronized, _manager.State);
+    }
+
+    [Fact]
     public async Task A_device_no_longer_used_is_removed_after_a_last_merge()
     {
         await EnableAsync();
@@ -314,6 +384,8 @@ public sealed class VaultSyncManagerTests
     {
         public VaultSyncSettings? Value { get; set; }
 
+        public bool FailWrites { get; set; }
+
         public Task<VaultSyncSettings?> LoadSettingsAsync(CancellationToken cancellationToken = default)
         {
             return Task.FromResult(Value);
@@ -321,6 +393,11 @@ public sealed class VaultSyncManagerTests
 
         public Task SaveSettingsAsync(VaultSyncSettings? settings, CancellationToken cancellationToken = default)
         {
+            if (FailWrites)
+            {
+                throw new VaultException(VaultErrorCode.StorageFailed);
+            }
+
             Value = settings;
             return Task.CompletedTask;
         }

@@ -9,6 +9,7 @@ public partial class MenuConfiguration : LgComponentBase
 {
 
     private bool _syncShown;
+    private bool _passphraseShown;
 
     #region dependencies injections
 
@@ -77,11 +78,12 @@ public partial class MenuConfiguration : LgComponentBase
     }
 
     /// <summary>
-    /// Show or hide the "Lock" action; a locked vault also closes the synchronisation dialog.
+    /// Show or hide the "Lock" action; a locked vault also closes the dialogs.
     /// </summary>
     private void OnVaultStateChanged()
     {
         _syncShown &= VaultService.IsUnlocked;
+        _passphraseShown &= VaultService.IsUnlocked;
         StateHasChanged();
     }
 
@@ -102,6 +104,16 @@ public partial class MenuConfiguration : LgComponentBase
     private void CloseSync()
     {
         _syncShown = false;
+    }
+
+    private void OpenPassphrase(ActionEventArgs args)
+    {
+        _passphraseShown = true;
+    }
+
+    private void ClosePassphrase()
+    {
+        _passphraseShown = false;
     }
 
     /// <summary>

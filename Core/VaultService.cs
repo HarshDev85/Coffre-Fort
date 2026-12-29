@@ -316,37 +316,32 @@ public sealed class VaultService
         using var turn = await EnterAsync(cancellationToken);
         EnsureUnlocked();
         var (keyHandle, remote) = await OpenFileAsync(encryptedFileJson, password, cancellationToken);
-        var isKeyUsed = false;
-        try
-        {
-            // The vault may have been locked while opening the file or encrypting
-            EnsureUnlocked();
-            var merged = VaultMerge.Merge(_content!, remote);
-            var encryptedFile = await _crypto.EncryptAsync(keyHandle, merged.Serialize(), DateTimeOffset.UtcNow, cancellationToken);
-            EnsureUnlocked();
-            if (!await _storage.ReplaceAsync(_storedFile, encryptedFile, cancellationToken))
-            {
-                await ReloadAsync(cancellationToken);
-                throw new VaultException(VaultErrorCode.ModifiedElsewhere);
-            }
+        await StoreWithKeyAsync(keyHandle, content => VaultMerge.Merge(content, remote), cancellationToken);
+    }
 
-            // Stored, but locked in the meantime: the new passphrase opens it
-            EnsureUnlocked();
-            SetKey(keyHandle);
-            isKeyUsed = true;
-            _content = merged;
-            _storedFile = encryptedFile;
-        }
-        finally
+    /// <summary>
+    /// Change the passphrase of the vault. The files already exported and the other devices keep the previous one.
+    /// </summary>
+    /// <param name="currentPassword">The current passphrase, checked again: an open vault left unattended must not be enough.</param>
+    /// <param name="newPassword">The new passphrase.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <exception cref="VaultException">
+    /// The current passphrase is wrong, the new one is too short, or the vault is locked or cannot be stored: the passphrase is not changed.
+    /// </exception>
+    public async Task ChangePassphraseAsync(string currentPassword, string newPassword, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(newPassword);
+        if (!VaultPassphrasePolicy.IsLongEnough(newPassword))
         {
-            if (!isKeyUsed)
-            {
-                _crypto.ForgetKey(keyHandle);
-            }
+            throw new VaultException(VaultErrorCode.PassphraseTooShort);
         }
 
-        StateChanged?.Invoke();
-        Saved?.Invoke();
+        using var turn = await EnterAsync(cancellationToken);
+        EnsureUnlocked();
+        var (checkedHandle, _) = await OpenFileAsync(_storedFile!, currentPassword, cancellationToken);
+        _crypto.ForgetKey(checkedHandle);
+        var keyHandle = await _crypto.CreateKeyAsync(newPassword, _iterations, cancellationToken);
+        await StoreWithKeyAsync(keyHandle, content => content, cancellationToken);
     }
 
     /// <summary>
@@ -506,6 +501,51 @@ public sealed class VaultService
             rollback();
             throw;
         }
+    }
+
+    /// <summary>
+    /// Store the vault with another key, which becomes the one of the vault; the key is released when it is not used.
+    /// </summary>
+    /// <param name="keyHandle">The handle of the new key.</param>
+    /// <param name="getContent">Get the content to store from the current one.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    private async Task StoreWithKeyAsync(string keyHandle, Func<VaultPayload, VaultPayload> getContent, CancellationToken cancellationToken)
+    {
+        var isKeyUsed = false;
+        try
+        {
+            // The vault may have been locked while the key was derived, or while encrypting
+            EnsureUnlocked();
+            var content = getContent(_content!);
+            var encryptedFile = await _crypto.EncryptAsync(keyHandle, content.Serialize(), DateTimeOffset.UtcNow, cancellationToken);
+            EnsureUnlocked();
+            if (!await _storage.ReplaceAsync(_storedFile, encryptedFile, cancellationToken))
+            {
+                await ReloadAsync(cancellationToken);
+                throw new VaultException(VaultErrorCode.ModifiedElsewhere);
+            }
+
+            if (!IsUnlocked)
+            {
+                // Locked while storing: not a failure, only the new passphrase opens the vault from now on
+                return;
+            }
+
+            SetKey(keyHandle);
+            isKeyUsed = true;
+            _content = content;
+            _storedFile = encryptedFile;
+        }
+        finally
+        {
+            if (!isKeyUsed)
+            {
+                _crypto.ForgetKey(keyHandle);
+            }
+        }
+
+        StateChanged?.Invoke();
+        Saved?.Invoke();
     }
 
     /// <summary>

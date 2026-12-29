@@ -116,24 +116,29 @@ public sealed class VaultSyncManager
     /// <param name="passphrase">The passphrase of the other device.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="VaultException">The passphrase is wrong, the folder is unreachable or the vault cannot be stored: nothing is changed.</exception>
-    public async Task AdoptPassphraseAsync(string fileName, string passphrase, CancellationToken cancellationToken = default)
+    public Task AdoptPassphraseAsync(string fileName, string passphrase, CancellationToken cancellationToken = default)
     {
-        _isKeyChanging = true;
-        try
-        {
-            await _exchange;
-            var (settings, credentials) = await OpenSettingsAsync(cancellationToken);
-            var file = await _remote.ReadAsync(fileName, credentials, cancellationToken)
-                ?? throw new VaultException(VaultErrorCode.RemoteFailed);
-            await _vault.MergeAndAdoptPassphraseAsync(file, passphrase, cancellationToken);
-            Settings = settings with { ProtectedPassword = await _vault.ProtectAsync(credentials.Password, cancellationToken) };
-            await _storage.SaveSettingsAsync(Settings, cancellationToken);
-        }
-        finally
-        {
-            _isKeyChanging = false;
-            Request();
-        }
+        return ChangeKeyAsync(
+            async credentials =>
+            {
+                var file = await _remote.ReadAsync(fileName, credentials ?? throw new VaultException(VaultErrorCode.DecryptionFailed), cancellationToken)
+                    ?? throw new VaultException(VaultErrorCode.RemoteFailed);
+                await _vault.MergeAndAdoptPassphraseAsync(file, passphrase, cancellationToken);
+            },
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Change the passphrase of the vault of this device, whether it is synchronised or not. The other devices must then
+    /// take the new one (see <see cref="AdoptPassphraseAsync"/>).
+    /// </summary>
+    /// <param name="currentPassphrase">The current passphrase.</param>
+    /// <param name="newPassphrase">The new passphrase.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <exception cref="VaultException">The current passphrase is wrong, the new one is too short or the vault cannot be stored: nothing is changed.</exception>
+    public Task ChangePassphraseAsync(string currentPassphrase, string newPassphrase, CancellationToken cancellationToken = default)
+    {
+        return ChangeKeyAsync(_ => _vault.ChangePassphraseAsync(currentPassphrase, newPassphrase, cancellationToken), cancellationToken);
     }
 
     /// <summary>
@@ -177,6 +182,62 @@ public sealed class VaultSyncManager
     {
         Request();
         return _exchange;
+    }
+
+    /// <summary>
+    /// Replace the key of the vault between two exchanges, then encrypt the password of the account with the new one.
+    /// </summary>
+    /// <param name="change">The change; it receives the account, or <c>null</c> when there is none that can be read.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    private async Task ChangeKeyAsync(Func<VaultRemoteCredentials?, Task> change, CancellationToken cancellationToken)
+    {
+        _isKeyChanging = true;
+        try
+        {
+            await _exchange;
+            var settings = await _storage.LoadSettingsAsync(cancellationToken);
+            VaultRemoteCredentials? credentials = null;
+            if (settings is not null)
+            {
+                try
+                {
+                    credentials = new VaultRemoteCredentials(settings.User, await _vault.UnprotectAsync(settings.ProtectedPassword, cancellationToken));
+                }
+                catch (VaultException ex) when (ex.Code == VaultErrorCode.DecryptionFailed)
+                {
+                    // The password already had to be typed again: it still does after the change
+                }
+            }
+
+            await change(credentials);
+            if (settings is not null && credentials is not null)
+            {
+                await KeepPasswordAsync(settings, credentials.Password);
+            }
+        }
+        finally
+        {
+            _isKeyChanging = false;
+            Request();
+        }
+    }
+
+    /// <summary>
+    /// Encrypt the password of the account with the new key. The passphrase is already changed: a failure is not reported
+    /// as one of the change, the password only has to be typed again (see <see cref="VaultSyncState.PasswordRequired"/>).
+    /// </summary>
+    private async Task KeepPasswordAsync(VaultSyncSettings settings, string password)
+    {
+        try
+        {
+            settings = settings with { ProtectedPassword = await _vault.ProtectAsync(password) };
+            await _storage.SaveSettingsAsync(settings);
+            Settings = settings;
+        }
+        catch (VaultException)
+        {
+            // The next exchange asks for the password
+        }
     }
 
     /// <summary>

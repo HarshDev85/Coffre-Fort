@@ -506,47 +506,6 @@ public partial class Index : LgPage
     }
 
     /// <summary>
-    /// Strength of the passphrase typed for a new vault.
-    /// </summary>
-    private PassphraseStrength Strength => VaultPassphrasePolicy.Evaluate(_unlockForm.MasterPassword);
-
-    /// <summary>
-    /// Filled part of the strength gauge (1 to 4).
-    /// </summary>
-    private int StrengthValue => (int)Strength + 1;
-
-    /// <summary>
-    /// Colour of the strength gauge.
-    /// </summary>
-    private Kind StrengthKind => Strength switch
-    {
-        PassphraseStrength.TooShort => Kind.Error,
-        PassphraseStrength.Fair => Kind.Warning,
-        _ => Kind.Success
-    };
-
-    /// <summary>
-    /// CSS class of the strength text, coloured like the gauge.
-    /// </summary>
-    private string StrengthCssClass => Strength switch
-    {
-        PassphraseStrength.TooShort => "vault-strength-text text-danger",
-        PassphraseStrength.Fair => "vault-strength-text text-warning",
-        _ => "vault-strength-text text-success"
-    };
-
-    /// <summary>
-    /// Translated text of the strength gauge.
-    /// </summary>
-    private string StrengthLabel => Strength switch
-    {
-        PassphraseStrength.TooShort => "vaultStrengthTooShort".Translate(VaultPassphrasePolicy.MinimumLength),
-        PassphraseStrength.Fair => "vaultStrengthFair".Translate(),
-        PassphraseStrength.Good => "vaultStrengthGood".Translate(),
-        _ => "vaultStrengthStrong".Translate()
-    };
-
-    /// <summary>
     /// Show a translated error message; the exception itself is neither shown nor traced (no sensitive data in logs).
     /// </summary>
     /// <param name="exception">The exception.</param>

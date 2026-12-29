@@ -15,6 +15,7 @@
                             IconName="@(AutoLock.IsOnHold ? IconNames.All.PlayCircleFill : IconNames.All.PauseCircleFill)" />
             }
             <LgMenuItem Text="@SyncText" IconName="@VaultSyncStatus.GetIconName(SyncManager)" OnClick="OpenSync" />
+            <LgMenuItem Text="#vaultChangePassphrase" IconName="@IconNames.All.KeyFill" OnClick="OpenPassphrase" />
             <LgMenuItem Text="#vaultLock" IconName="@IconNames.All.LockFill" OnClick="Lock" />
         }
 @{
@@ -30,4 +31,8 @@
 @if (_syncShown && VaultService.IsUnlocked)
 {
     <VaultSyncDialog OnClose="CloseSync" />
+}
+@if (_passphraseShown && VaultService.IsUnlocked)
+{
+    <VaultPassphraseDialog OnClose="ClosePassphrase" />
 }

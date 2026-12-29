@@ -93,6 +93,18 @@
   <string key="vaultConfirmReplace" fr="Confirmer le remplacement" />
 
   <!-- Synchronisation -->
+  <string key="vaultChangePassphrase" fr="Changer la phrase secrète" />
+  <string key="vaultChangePassphraseDescription" fr="Choisissez une nouvelle phrase longue et unique ({0} caractères minimum). Si vous l’oubliez, le coffre ne pourra pas être ouvert." />
+  <string key="vaultCurrentPassphrase" fr="Phrase secrète actuelle" />
+  <string key="vaultNewPassphrase" fr="Nouvelle phrase secrète" />
+  <string key="vaultConfirmNewPassphrase" fr="Confirmez la nouvelle phrase" />
+  <string key="vaultChangePassphraseSync" fr="Sur vos autres appareils, ouvrez ensuite le coffre avec l’ancienne phrase, puis saisissez la nouvelle dans la fenêtre Synchronisation." />
+  <string key="vaultChangePassphraseBackups" fr="Vos sauvegardes .enc déjà exportées gardent l’ancienne phrase : exportez-en une nouvelle." />
+  <string key="vaultChangePassphraseConfirm" fr="Changer la phrase" />
+  <string key="vaultChangingPassphrase" fr="Changement…" />
+  <string key="vaultPassphraseChanged" fr="Phrase secrète changée. Utilisez désormais la nouvelle." />
+  <string key="vaultCurrentPassphraseWrong" fr="La phrase secrète actuelle est incorrecte." />
+  <string key="vaultPassphraseUnchanged" fr="La nouvelle phrase est identique à l’actuelle." />
   <string key="vaultSyncTitle" fr="Synchronisation" />
   <string key="vaultSyncMenu" fr="Synchronisation – {0}" />
   <string key="vaultSyncDescription" fr="Retrouvez les mêmes fiches sur vos appareils grâce au routeur de la maison. Seuls des fichiers chiffrés y sont déposés. Importez d’abord la même sauvegarde sur chaque appareil." />
@@ -123,7 +135,7 @@
   <string key="vaultSyncRemoved" fr="Appareil retiré." />
   <string key="vaultSyncProblemPassphrase" fr="Ce fichier a une autre phrase secrète. Il n’a pas été fusionné." />
   <string key="vaultSyncTypePassphrase" fr="Saisir sa phrase secrète" />
-  <string key="vaultSyncOtherPassphraseDescription" fr="Saisissez la phrase secrète de cet autre appareil. Les fiches des deux appareils seront réunies, et cette phrase remplacera celle du coffre ici." />
+  <string key="vaultSyncOtherPassphraseDescription" fr="Saisissez la phrase secrète de cet autre appareil. Les fiches des deux appareils seront réunies, et cette phrase remplacera celle du coffre ici. Si vous venez de changer la phrase sur cet appareil, saisissez plutôt la nouvelle sur l’autre." />
   <string key="vaultSyncOtherPassphrase" fr="Phrase secrète de l’autre appareil" />
   <string key="vaultSyncOtherPassphraseHint" fr="À faire uniquement avec le fichier d’un de vos appareils. Vos anciennes sauvegardes gardent leur phrase actuelle." />
   <string key="vaultSyncAdopt" fr="Réunir les coffres" />

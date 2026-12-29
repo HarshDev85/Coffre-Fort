@@ -1,0 +1,23 @@
+﻿@inherits LgComponentBase
+
+<LgModal Visible="true" Title="#vaultChangePassphrase" IconName="@IconNames.All.Key" Centered="true" OnClose="OnClose">
+	<ChildContent>
+		<LgEditForm Model="_form" OnValidSubmit="ChangeAsync" IgnoreFormTracking="true" CssClass="vault-stack">
+			<LgLabel Text="@("vaultChangePassphraseDescription".Translate(VaultPassphrasePolicy.MinimumLength))" />
+			<LgPasswordBox Label="#vaultCurrentPassphrase" @bind-Value="_form.Current" AutoFocus="true" />
+			<LgPasswordBox Label="#vaultNewPassphrase" @bind-Value="_form.Passphrase" />
+			<VaultPassphraseStrength Passphrase="@_form.Passphrase" />
+			<LgPasswordBox Label="#vaultConfirmNewPassphrase" @bind-Value="_form.Confirmation" />
+			@if (SyncManager.Settings is not null)
+			{
+				<LgLabel Text="#vaultChangePassphraseSync" CssClass="vault-notice" />
+			}
+			<LgLabel Text="#vaultChangePassphraseBackups" CssClass="vault-hint" />
+			<LgLabel Text="#vaultBrowserSaveHint" CssClass="vault-hint" />
+			<div class="vault-actions vault-actions-end">
+				<LgButton Text="#vaultCancel" IconName="@IconNames.Cancel" Kind="ButtonKind.Secondary" Disabled="@_busy" OnClick="CancelAsync" />
+				<LgButton Text="@(_busy ? "#vaultChangingPassphrase" : "#vaultChangePassphraseConfirm")" Disabled="@_busy" IsSubmit="true" />
+			</div>
+		</LgEditForm>
+	</ChildContent>
+</LgModal>

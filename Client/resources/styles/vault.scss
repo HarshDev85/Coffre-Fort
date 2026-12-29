@@ -169,6 +169,31 @@ body:has(.vault-sync-dialog) .modal.show:not(.vault-sync-dialog, :has(.vault-syn
     background-color: rgba(#000, .5);
 }
 
+// Phone: the actions of the header stay on the line of the title, which is shortened when the screen is too narrow
+@media (max-width: 767.98px) {
+    header .navbar {
+        > .d-flex:first-child {
+            flex: 1 1 0;
+            min-width: 0;
+        }
+
+        .navbar-brand {
+            min-width: 0;
+            margin-right: 0;
+            padding-left: .5rem;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .header-toolbar .nav-link {
+            justify-content: center;
+            width: 34px;
+            padding-right: 0;
+            padding-left: 0;
+        }
+    }
+}
+
 // Another device, in the synchronisation window
 .vault-device {
     display: flex;
