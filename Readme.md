@@ -13,7 +13,7 @@ La solution `Vault.sln` contient :
 - **Création du coffre** : phrase secrète saisie deux fois, d'au moins 6 caractères (`VaultPassphrasePolicy.MinimumLength`), avec un indicateur de robustesse.
 - **Déverrouillage** : le coffre déchiffré reste en mémoire ; un rechargement de la page ou le bouton cadenas du menu le verrouille.
 - **Fiches** : nom, adresse web, identifiant, mot de passe, description ; recherche instantanée ; « Ouvrir le site » ouvre l'adresse dans un nouvel onglet, sans accès à la page du coffre (`noopener`).
-- **Sauvegarde** : export d'un fichier chiffré `.enc`.
+- **Sauvegarde** : export d'un fichier chiffré `.enc`. L'export et l'import sont dans la fenêtre « Sauvegarde et synchronisation » (le nuage de l'en-tête), onglet « Manuel (.enc) » ; l'import est aussi proposé sur l'écran d'ouverture.
 - **Import** : choix du fichier `.enc` puis de sa phrase secrète. Le fichier est déchiffré avant toute confirmation ; s'il existe déjà un coffre sur l'appareil, son remplacement est confirmé avec le nombre de fiches importées. Après l'import, la phrase secrète du fichier devient celle du coffre.
 - **Synchronisation** (facultative) : les mêmes fiches sur plusieurs appareils, par un dossier WebDAV du réseau de la maison qui ne reçoit que des fichiers chiffrés. Voir [Synchronisation entre appareils](#synchronisation-entre-appareils).
 - **Changement de phrase secrète** : la clé de l'en-tête demande la phrase actuelle puis deux fois la nouvelle. Le coffre est chiffré à nouveau avec une nouvelle clé. Les fichiers `.enc` déjà exportés gardent l'ancienne phrase : en exporter un nouveau, et supprimer les anciens si l'ancienne phrase est connue de quelqu'un.
@@ -122,7 +122,7 @@ Chaque appareil garde son coffre complet et fonctionne sans réseau. À la maiso
 
 1. Mettre **tous** les appareils à jour : une ancienne version refuse les fichiers écrits par une plus récente.
 2. Exporter une sauvegarde `.enc`, puis l'importer sur les autres appareils : ils ont ainsi la même phrase secrète. Des coffres créés séparément peuvent aussi être réunis (voir plus bas).
-3. Sur chaque appareil, coffre ouvert, cliquer sur le nuage de l'en-tête, vérifier le nom de l'appareil, puis saisir le compte WebDAV et son mot de passe.
+3. Sur chaque appareil, coffre ouvert, cliquer sur le nuage de l'en-tête, choisir l'onglet « WebDAV », vérifier le nom de l'appareil, puis saisir le compte WebDAV et son mot de passe.
 
 L'échange se fait ensuite à l'ouverture du coffre, après chaque enregistrement et avec « Synchroniser ». Les changements d'un autre appareil n'arrivent donc pas tout seuls dans un coffre déjà ouvert. Loin de la maison, rien ne change : l'échange suivant rattrape tout.
 

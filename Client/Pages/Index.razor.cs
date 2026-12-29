@@ -43,7 +43,7 @@ public partial class Index : LgPage
     private bool IsDetailShown => _detailRequested && (_editing || _selectedEntry is not null);
 
     /// <summary>
-    /// Gets the CSS classes of the unlocked view (list / detail split and backup frame).
+    /// Gets the CSS classes of the unlocked view (list / detail split).
     /// </summary>
     private string UnlockedCssClass => IsDetailShown ? "vault-unlocked vault-show-detail" : "vault-unlocked";
     /// <summary>
@@ -63,7 +63,7 @@ public partial class Index : LgPage
     #region dependencies injections
 
     /// <summary>
-    /// The vault business service (lock state, entries, search, import and export).
+    /// The vault business service (lock state, entries, search).
     /// </summary>
     [Inject]
     public VaultService VaultService { get; set; } = default!;
@@ -79,12 +79,6 @@ public partial class Index : LgPage
     /// </summary>
     [Inject]
     public IVaultStorage VaultStorage { get; set; } = default!;
-
-    /// <summary>
-    /// The browser storage, used to download the encrypted backup file.
-    /// </summary>
-    [Inject]
-    public IndexedDbVaultStorage IndexedDbVaultStorage { get; set; } = default!;
 
     /// <summary>
     /// The clearing of the clipboard after the copy of a password.
@@ -441,25 +435,6 @@ public partial class Index : LgPage
     private Task OnUsernameCopyAsync(ClipboardTextEventArg args)
     {
         return Clipboard.CancelClearAsync();
-    }
-
-    private async Task ExportAsync(ActionEventArgs args)
-    {
-        _busy = true;
-        try
-        {
-            var encryptedFile = await VaultService.ExportAsync(args.CancellationToken);
-            await IndexedDbVaultStorage.DownloadAsync(encryptedFile, $"coffre-{DateTime.UtcNow:yyyyMMdd}.enc", args.CancellationToken);
-            ShowSuccess("#vaultExported");
-        }
-        catch (Exception ex)
-        {
-            ShowVaultError(ex);
-        }
-        finally
-        {
-            _busy = false;
-        }
     }
 
     /// <summary>

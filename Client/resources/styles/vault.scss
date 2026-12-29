@@ -82,8 +82,7 @@
     }
 }
 
-// Unlocked view: fills the page area without scrolling it; the list / detail split takes
-// the remaining height above the backup frame, which scrolls inside itself when too tall
+// Unlocked view: fills the page area without scrolling it; the list / detail split takes its height
 .vault-unlocked {
     display: flex;
     flex-direction: column;
@@ -94,15 +93,6 @@
 .vault-split {
     flex: 1 1 0;
     min-height: 200px;
-}
-
-// Backup frame: full width under the list and the detail
-.vault-backup {
-    flex: 0 0 auto;
-    max-height: 50%;
-    overflow-y: auto;
-    // The page already has its side padding: align with the list and the detail above
-    margin: .5rem 0 0;
 }
 
 // Search box and "New entry" button grouped in one frame (vault-field), above the list
@@ -192,6 +182,11 @@ body:has(.vault-sync-dialog) .modal.show:not(.vault-sync-dialog, :has(.vault-syn
             padding-left: 0;
         }
     }
+}
+
+// Lagoon only shows the active tab on a phone: the other one could not be opened
+.vault-sync-tabs .lg-tab-header ul.nav > li.nav-item {
+    display: inline-block !important;
 }
 
 // Another device, in the synchronisation window
@@ -361,7 +356,7 @@ body:has(.vault-sync-dialog) .modal.show:not(.vault-sync-dialog, :has(.vault-syn
         padding: 0;
     }
 
-    // The list (or the detail) fills the screen height, the backup frame stays at the bottom
+    // The list (or the detail) fills the screen height
     .vault-split {
         flex-direction: column;
         // Lagoon gives the split container negative side margins
@@ -382,28 +377,13 @@ body:has(.vault-sync-dialog) .modal.show:not(.vault-sync-dialog, :has(.vault-syn
         }
     }
 
-    .vault-backup {
-        margin: .5rem 0 0;
-
-        // Header on one line: the export button shows its icon only (its text stays readable by screen readers)
-        .frameToolbar .btn > span {
-            position: absolute;
-            width: 1px;
-            height: 1px;
-            overflow: hidden;
-            clip: rect(0 0 0 0);
-            white-space: nowrap;
-        }
-    }
-
-    // List view: the detail panel is hidden, the backup frame stays below the list
+    // List view: the detail panel is hidden
     .vault-unlocked:not(.vault-show-detail) .vault-split-main {
         display: none;
     }
 
-    // Detail view: the list and the backup frame are hidden
-    .vault-show-detail .vault-split-head,
-    .vault-show-detail .vault-backup {
+    // Detail view: the list is hidden
+    .vault-show-detail .vault-split-head {
         display: none;
     }
 

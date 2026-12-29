@@ -183,15 +183,5 @@ else if (VaultService.IsUnlocked)
 				}
 			</MainContent>
 		</LgSplitContainer>
-
-		<LgFrame Title="#vaultBackupTitle" IconName="@IconNames.All.Hdd" Collapsable="true" DefaultCollapsed="true"
-				 CssClass="vault-backup" ChildCssClass="vault-stack">
-			<Toolbar>
-				<LgToolbarButton Text="#vaultExport" IconName="@IconNames.All.Download" Disabled="@_busy" OnClick="ExportAsync" />
-			</Toolbar>
-			<ChildContent>
-				<VaultImportPanel ReplacesVault="true" OnImported="OnImported" />
-			</ChildContent>
-		</LgFrame>
 	</div>
 }

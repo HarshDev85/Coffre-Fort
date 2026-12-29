@@ -5,13 +5,17 @@ using Vault.Client.Services;
 namespace Vault.Client.Components;
 
 /// <summary>
-/// Settings and state of the synchronisation of this device; only shown while the vault is unlocked.
+/// The two ways to move the vault between devices, side by side: an encrypted file, or the synchronisation by WebDAV.
+/// Only shown while the vault is unlocked.
 /// </summary>
 public partial class VaultSyncDialog : LgComponentBase
 {
 
     #region fields
 
+    private const string MANUAL_TAB = "manual";
+    private const string WEBDAV_TAB = "webdav";
+    private string _defaultTab = MANUAL_TAB;
     private readonly SyncForm _form = new();
     private bool _busy;
     private bool _changingAccount;
@@ -54,6 +58,15 @@ public partial class VaultSyncDialog : LgComponentBase
     #endregion
 
     #region methods
+
+    /// <summary>
+    /// Open the synchronisation first when it is enabled.
+    /// </summary>
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        _defaultTab = Manager.Settings is null ? MANUAL_TAB : WEBDAV_TAB;
+    }
 
     /// <summary>
     /// Subscribe to the state of the synchronisation and suggest a name for this device.

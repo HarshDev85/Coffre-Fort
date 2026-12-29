@@ -83,7 +83,10 @@
   <string key="vaultVersionKept" fr="Version choisie enregistrée." />
 
   <!-- Export and import -->
-  <string key="vaultBackupTitle" fr="Sauvegarde et restauration" />
+  <string key="vaultTabManual" fr="Manuel (.enc)" />
+  <string key="vaultExportTitle" fr="Exporter une sauvegarde" />
+  <string key="vaultExportDescription" fr="Enregistre tout le coffre dans un fichier chiffré, à garder hors du routeur. Il s’ouvre avec la phrase secrète actuelle." />
+  <string key="vaultImportSyncHint" fr="La synchronisation est activée : après l’import, elle ramènera les changements plus récents de vos autres appareils." />
   <string key="vaultExport" fr="Exporter .enc" />
   <string key="vaultChooseFile" fr="Sélectionner un fichier .enc" />
   <string key="vaultImportPassword" fr="Phrase secrète du fichier à importer" />
@@ -98,15 +101,16 @@
   <string key="vaultCurrentPassphrase" fr="Phrase secrète actuelle" />
   <string key="vaultNewPassphrase" fr="Nouvelle phrase secrète" />
   <string key="vaultConfirmNewPassphrase" fr="Confirmez la nouvelle phrase" />
-  <string key="vaultChangePassphraseSync" fr="Sur vos autres appareils, ouvrez ensuite le coffre avec l’ancienne phrase, puis saisissez la nouvelle dans la fenêtre Synchronisation." />
+  <string key="vaultChangePassphraseSync" fr="Sur vos autres appareils, ouvrez ensuite le coffre avec l’ancienne phrase, puis saisissez la nouvelle dans la fenêtre « Sauvegarde et synchronisation », onglet WebDAV." />
   <string key="vaultChangePassphraseBackups" fr="Vos sauvegardes .enc déjà exportées gardent l’ancienne phrase : exportez-en une nouvelle." />
   <string key="vaultChangePassphraseConfirm" fr="Changer la phrase" />
   <string key="vaultChangingPassphrase" fr="Changement…" />
   <string key="vaultPassphraseChanged" fr="Phrase secrète changée. Utilisez désormais la nouvelle." />
   <string key="vaultCurrentPassphraseWrong" fr="La phrase secrète actuelle est incorrecte." />
   <string key="vaultPassphraseUnchanged" fr="La nouvelle phrase est identique à l’actuelle." />
-  <string key="vaultSyncTitle" fr="Synchronisation" />
-  <string key="vaultSyncMenu" fr="Synchronisation – {0}" />
+  <string key="vaultSyncTitle" fr="Sauvegarde et synchronisation" />
+  <string key="vaultTabWebDav" fr="WebDAV" />
+  <string key="vaultSyncMenu" fr="Sauvegarde et synchronisation – {0}" />
   <string key="vaultSyncDescription" fr="Retrouvez les mêmes fiches sur vos appareils grâce au routeur de la maison. Seuls des fichiers chiffrés y sont déposés. Importez d’abord la même sauvegarde sur chaque appareil." />
   <string key="vaultSyncDeviceName" fr="Nom de cet appareil" />
   <string key="vaultSyncDeviceNameHint" fr="Il sera visible sur le routeur, suivi d’un code court, et ne pourra plus être changé." />
