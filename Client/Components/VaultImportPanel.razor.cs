@@ -20,6 +20,7 @@ public partial class VaultImportPanel : LgComponentBase
     // The file was opened with the passphrase: the replacement waits for the confirmation
     private bool _confirming;
     private int _entryCount;
+    private int _fileInputKey;
     private string? _fileJson;
     private string _password = string.Empty;
 
@@ -54,6 +55,12 @@ public partial class VaultImportPanel : LgComponentBase
     private async Task ReadFileAsync(IFileListEntry[] files)
     {
         Reset();
+        if (files.Length == 0)
+        {
+            // The file was removed from the input
+            return;
+        }
+
         if (files.Length != 1 || files[0].Size > MaximumImportBytes)
         {
             ShowWarning("#vaultImportReadError");
@@ -114,7 +121,7 @@ public partial class VaultImportPanel : LgComponentBase
         try
         {
             await VaultService.ImportAsync(_fileJson!, _password, args.CancellationToken);
-            Reset();
+            Clear();
             ShowSuccess(replaced ? "#vaultReplaced" : "#vaultImported");
             await OnImported.InvokeAsync();
         }
@@ -130,7 +137,7 @@ public partial class VaultImportPanel : LgComponentBase
 
     private void Cancel(ActionEventArgs args)
     {
-        Reset();
+        Clear();
     }
 
     private bool HasPassphrase()
@@ -142,6 +149,15 @@ public partial class VaultImportPanel : LgComponentBase
 
         ShowWarning("#vaultImportPassphraseRequired");
         return false;
+    }
+
+    /// <summary>
+    /// Go back to the initial state, without selected file.
+    /// </summary>
+    private void Clear()
+    {
+        Reset();
+        _fileInputKey++;
     }
 
     private void Reset()

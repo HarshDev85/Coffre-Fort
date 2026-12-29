@@ -1,6 +1,7 @@
 ﻿@inherits LgComponentBase
 
-<LgInputFile Label="#vaultChooseFile" ActionMessage="#vaultChooseFile" AllowedFileExtensions="@_allowedExtensions"
+@* A new key empties the file input, which keeps showing its file otherwise *@
+<LgInputFile @key="_fileInputKey" Label="#vaultChooseFile" ActionMessage="#vaultChooseFile" AllowedFileExtensions="@_allowedExtensions"
 			 AllowMultipleFiles="false" MaxUploadSize="@MaximumImportBytes" UploadMode="UploadMode.Manual"
 			 OnChange="ReadFileAsync" UploadIconName="@IconNames.All.FileEarmarkLock" />
 @if (_fileJson is not null)

@@ -24,6 +24,10 @@ $theme-colors: ( primary: $primary, secondary: $secondary, success: $success, in
 // ── Header ─────────────────────────────────────────────────────
 $header-bg: linear-gradient(to right, $primary3, $primary1);
 
+// ── File input ─────────────────────────────────────────────────
+// Lagoon.UI.Custom writes the name of the selected file in dark text on $primary2: unreadable on navy
+$input-file-file-row-bg-color: $light3;
+
 // ── Loading screen ─────────────────────────────────────────────
 // Lagoon.UI.Custom paints the loading screen with a fixed blue gradient
 $auth-step-container-bg: linear-gradient(45deg, $primary3, $primary1);
