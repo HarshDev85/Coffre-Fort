@@ -152,7 +152,14 @@ Files: `Client/wwwroot/js/vaultClipboard.js`, `Client/Services/VaultClipboard.cs
 
 ### 2.4 Master passphrase autocomplete
 - Note: the master passphrase now uses `LgPasswordBox`, which has no `AutoComplete` parameter (the previous `AutoComplete="true"` is gone); check what the browser offers to save.
-- [ ] Set `AutoComplete="false"` (or `new-password` / `current-password` as appropriate) on the master passphrase field; decide and document.
+
+Done 2026-12-29.
+- [x] Set `AutoComplete="false"` (or `new-password` / `current-password` as appropriate) on the master passphrase field; decide and document.
+- [x] Measured with `chrome://password-manager-internals`: `LgPasswordBox` already writes `autocomplete="off"`, but Chrome still recognizes the passphrase and the password of the entries, as with `new-password` and `one-time-code`. The question itself was not seen: a policy of the test computer (`PasswordManagerEnabled`) disables the saving for every site.
+- [x] Decision: keep the real password fields and advise the user, on the creation and unlock screens, to refuse the saving ("never" also covers the entries, it applies to the site).
+- Rejected: a text field masked by CSS (`-webkit-text-security`). Chrome no longer sees a password, but phone keyboards may learn the passphrase and screen readers may read it aloud.
+
+Files: `Client/Pages/Index.razor`, `Client/Dico.xml`, `Readme.md`.
 
 ### 2.5 Content-Security-Policy
 - [ ] Add a strict CSP (`default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; …`) via `<meta>` and document headers for static hosts (Cloudflare `_headers`, Nginx).
