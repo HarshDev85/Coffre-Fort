@@ -1,8 +1,8 @@
-namespace Vault.Tests.Core;
+﻿namespace Vault.Tests.Core;
 
 public sealed class VaultPassphrasePolicyTests
 {
-    private static readonly int Minimum = VaultPassphrasePolicy.MinimumLength;
+    private static readonly int _minimum = VaultPassphrasePolicy.MinimumLength;
 
     [Theory]
     [InlineData(null)]
@@ -15,8 +15,8 @@ public sealed class VaultPassphrasePolicyTests
     [Fact]
     public void A_passphrase_under_the_minimum_length_is_too_short()
     {
-        Assert.Equal(PassphraseStrength.TooShort, VaultPassphrasePolicy.Evaluate(new string('a', Minimum - 1)));
-        Assert.Equal(PassphraseStrength.Fair, VaultPassphrasePolicy.Evaluate(new string('a', Minimum)));
+        Assert.Equal(PassphraseStrength.TooShort, VaultPassphrasePolicy.Evaluate(new string('a', _minimum - 1)));
+        Assert.Equal(PassphraseStrength.Fair, VaultPassphrasePolicy.Evaluate(new string('a', _minimum)));
     }
 
     [Fact]
@@ -44,20 +44,29 @@ public sealed class VaultPassphrasePolicyTests
         Assert.True(VaultPassphrasePolicy.MixedStrongLength < VaultPassphrasePolicy.StrongLength);
     }
 
-    private static string OneKind(int length) => new('a', length);
+    private static string OneKind(int length)
+    {
+        return new('a', length);
+    }
 
-    private static string TwoKinds(int length) => "A" + new string('a', length - 1);
+    private static string TwoKinds(int length)
+    {
+        return "A" + new string('a', length - 1);
+    }
 
-    private static string ThreeKinds(int length) => "A1" + new string('a', length - 2);
+    private static string ThreeKinds(int length)
+    {
+        return "A1" + new string('a', length - 2);
+    }
 
     [Fact]
     public void Length_counts_characters_as_the_user_sees_them()
     {
         // Letters plus one emoji (two UTF-16 code units) that counts as a single character
-        var passphrase = new string('a', Minimum - 1) + "\U0001F511";
+        var passphrase = new string('a', _minimum - 1) + "\U0001F511";
 
-        Assert.Equal(Minimum, VaultPassphrasePolicy.Length(passphrase));
+        Assert.Equal(_minimum, VaultPassphrasePolicy.Length(passphrase));
         Assert.True(VaultPassphrasePolicy.IsLongEnough(passphrase));
-        Assert.False(VaultPassphrasePolicy.IsLongEnough(new string('a', Minimum - 1)));
+        Assert.False(VaultPassphrasePolicy.IsLongEnough(new string('a', _minimum - 1)));
     }
 }

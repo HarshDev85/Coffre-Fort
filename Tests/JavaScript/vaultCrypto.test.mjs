@@ -29,6 +29,27 @@ test("wrong password and authenticated metadata changes are rejected", async () 
     await assert.rejects(() => decrypt(JSON.stringify(encrypted), "test master phrase"), { message: errorCodes.decryptionFailed });
 });
 
+test("an altered ciphertext, IV or salt is rejected", async () => {
+    const encrypted = JSON.parse(await encrypt("[]", "test master phrase", new Date().toISOString(), 600000));
+
+    for (const field of ["ciphertext", "iv", "salt"]) {
+        const bytes = Buffer.from(encrypted[field], "base64");
+        bytes[0] ^= 1;
+        const altered = JSON.stringify({ ...encrypted, [field]: bytes.toString("base64") });
+        await assert.rejects(() => decrypt(altered, "test master phrase"), { message: errorCodes.decryptionFailed }, field);
+    }
+});
+
+test("the number of iterations is bounded", async () => {
+    const timestamp = new Date().toISOString();
+    const encrypted = JSON.parse(await encrypt("[]", "test master phrase", timestamp, 600000));
+
+    for (const iterations of [599999, 5000001, 600000.5, "600000"]) {
+        await assert.rejects(() => encrypt("[]", "test master phrase", timestamp, iterations), { message: errorCodes.invalidParameters });
+        await assert.rejects(() => decrypt(JSON.stringify({ ...encrypted, iterations }), "test master phrase"), { message: errorCodes.unsupportedFormat });
+    }
+});
+
 test("invalid and unsupported files are reported with stable codes", async () => {
     const encrypted = JSON.parse(await encrypt("[]", "test master phrase", new Date().toISOString(), 600000));
 

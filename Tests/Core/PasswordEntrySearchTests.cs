@@ -1,4 +1,4 @@
-namespace Vault.Tests.Core;
+﻿namespace Vault.Tests.Core;
 
 public sealed class PasswordEntrySearchTests
 {

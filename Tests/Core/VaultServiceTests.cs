@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text;
 
 namespace Vault.Tests.Core;
@@ -43,7 +43,7 @@ public sealed class VaultServiceTests
     {
         var storage = new MemoryVaultStorage();
         var crypto = new TestCryptoService();
-        await storage.SaveAsync(await crypto.EncryptAsync("{ not json", "test master phrase", DateTimeOffset.UtcNow), Xunit.TestContext.Current.CancellationToken);
+        await storage.SaveAsync(await crypto.EncryptAsync("{ not json", "test master phrase", DateTimeOffset.UtcNow, cancellationToken: Xunit.TestContext.Current.CancellationToken), Xunit.TestContext.Current.CancellationToken);
         var vault = new VaultService(storage, crypto, new VaultEncryptionOptions());
 
         var exception = await Assert.ThrowsAsync<VaultException>(() => vault.UnlockAsync("test master phrase", Xunit.TestContext.Current.CancellationToken));
@@ -64,7 +64,7 @@ public sealed class VaultServiceTests
               { "id": "{{id}}", "label": "B", "password": "p", "createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z" }
             ]
             """;
-        await storage.SaveAsync(await crypto.EncryptAsync(json, "test master phrase", DateTimeOffset.UtcNow), Xunit.TestContext.Current.CancellationToken);
+        await storage.SaveAsync(await crypto.EncryptAsync(json, "test master phrase", DateTimeOffset.UtcNow, cancellationToken: Xunit.TestContext.Current.CancellationToken), Xunit.TestContext.Current.CancellationToken);
         var vault = new VaultService(storage, crypto, new VaultEncryptionOptions());
 
         var exception = await Assert.ThrowsAsync<VaultException>(() => vault.UnlockAsync("test master phrase", Xunit.TestContext.Current.CancellationToken));
@@ -131,7 +131,7 @@ public sealed class VaultServiceTests
         var json = """
             [{ "id": "8f2b3a52-1c1e-4d43-9f3e-3f1d1b3c9a10", "label": "A", "password": "p", "createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z" }]
             """;
-        var backup = await crypto.EncryptAsync(json, "test master phrase", DateTimeOffset.UtcNow);
+        var backup = await crypto.EncryptAsync(json, "test master phrase", DateTimeOffset.UtcNow, cancellationToken: Xunit.TestContext.Current.CancellationToken);
 
         await Assert.ThrowsAsync<CryptographicException>(() => vault.VerifyImportAsync(backup, "wrong passphrase", Xunit.TestContext.Current.CancellationToken));
         Assert.Equal(1, await vault.VerifyImportAsync(backup, "test master phrase", Xunit.TestContext.Current.CancellationToken));
@@ -184,6 +184,147 @@ public sealed class VaultServiceTests
         Assert.Equal("other-envelope", await storage.LoadAsync(cancellationToken));
     }
 
+    [Fact]
+    public async Task An_updated_entry_is_stored_and_keeps_its_creation_date()
+    {
+        var cancellationToken = Xunit.TestContext.Current.CancellationToken;
+        var storage = new MemoryVaultStorage();
+        var vault = await OpenVaultAsync(storage);
+        var entry = NewEntry("Before");
+        await vault.AddAsync(entry, cancellationToken);
+        var createdAt = vault.Find(entry.Id)!.CreatedAt;
+
+        await vault.UpdateAsync(entry with { Label = "After", CreatedAt = createdAt.AddYears(-1) }, cancellationToken);
+
+        var stored = Assert.Single((await OpenVaultAsync(storage)).Search(null));
+        Assert.Equal("After", stored.Label);
+        Assert.Equal(createdAt, stored.CreatedAt);
+        Assert.True(stored.UpdatedAt >= createdAt);
+    }
+
+    [Fact]
+    public async Task A_deleted_entry_is_removed_from_the_stored_vault()
+    {
+        var cancellationToken = Xunit.TestContext.Current.CancellationToken;
+        var storage = new MemoryVaultStorage();
+        var vault = await OpenVaultAsync(storage);
+        var deleted = NewEntry("Deleted");
+        await vault.AddAsync(deleted, cancellationToken);
+        await vault.AddAsync(NewEntry("Kept"), cancellationToken);
+
+        await vault.DeleteAsync(deleted.Id, cancellationToken);
+
+        Assert.Null(vault.Find(deleted.Id));
+        Assert.Equal("Kept", Assert.Single((await OpenVaultAsync(storage)).Search(null)).Label);
+    }
+
+    [Fact]
+    public async Task An_import_replaces_the_stored_vault_and_unlocks_it()
+    {
+        var cancellationToken = Xunit.TestContext.Current.CancellationToken;
+        var source = await OpenVaultAsync(new MemoryVaultStorage());
+        await source.AddAsync(NewEntry("Imported"), cancellationToken);
+        var backup = await source.ExportAsync(cancellationToken);
+        var storage = new MemoryVaultStorage();
+        var vault = await OpenVaultAsync(storage);
+        await vault.AddAsync(NewEntry("Replaced"), cancellationToken);
+        vault.Lock();
+
+        await vault.ImportAsync(backup, Passphrase, cancellationToken);
+
+        Assert.True(vault.IsUnlocked);
+        Assert.Equal("Imported", Assert.Single(vault.Search(null)).Label);
+        Assert.Equal(backup, await storage.LoadAsync(cancellationToken));
+        // The imported file is the known one: the next save is not taken for a change made elsewhere
+        await vault.AddAsync(NewEntry("Added"), cancellationToken);
+        Assert.Equal(2, vault.Search(null).Count);
+    }
+
+    [Fact]
+    public async Task An_import_with_a_wrong_passphrase_keeps_the_vault()
+    {
+        var cancellationToken = Xunit.TestContext.Current.CancellationToken;
+        var storage = new MemoryVaultStorage();
+        var vault = await OpenVaultAsync(storage);
+        await vault.AddAsync(NewEntry("Kept"), cancellationToken);
+        var stored = await storage.LoadAsync(cancellationToken);
+
+        await Assert.ThrowsAsync<CryptographicException>(() => vault.ImportAsync(stored!, "wrong passphrase", cancellationToken));
+
+        Assert.Equal("Kept", Assert.Single(vault.Search(null)).Label);
+        Assert.Equal(stored, await storage.LoadAsync(cancellationToken));
+    }
+
+    [Theory]
+    [InlineData("add")]
+    [InlineData("update")]
+    [InlineData("delete")]
+    public async Task A_change_that_cannot_be_stored_is_undone(string change)
+    {
+        var cancellationToken = Xunit.TestContext.Current.CancellationToken;
+        var storage = new MemoryVaultStorage();
+        var vault = await OpenVaultAsync(storage);
+        var entry = NewEntry("Original");
+        await vault.AddAsync(entry, cancellationToken);
+        var before = vault.Search(null);
+        var stored = await storage.LoadAsync(cancellationToken);
+        storage.FailWrites = true;
+
+        var error = await Assert.ThrowsAsync<VaultException>(() => change switch
+        {
+            "add" => vault.AddAsync(NewEntry("Added"), cancellationToken),
+            "update" => vault.UpdateAsync(entry with { Label = "Changed" }, cancellationToken),
+            _ => vault.DeleteAsync(entry.Id, cancellationToken)
+        });
+
+        Assert.Equal(VaultErrorCode.StorageFailed, error.Code);
+        Assert.Equal(before, vault.Search(null));
+        Assert.Equal(stored, await storage.LoadAsync(cancellationToken));
+    }
+
+    [Fact]
+    public async Task An_entry_with_an_existing_identifier_is_refused()
+    {
+        var cancellationToken = Xunit.TestContext.Current.CancellationToken;
+        var vault = await OpenVaultAsync(new MemoryVaultStorage());
+        var entry = NewEntry("First");
+        await vault.AddAsync(entry, cancellationToken);
+
+        var error = await Assert.ThrowsAsync<VaultException>(() => vault.AddAsync(entry with { Label = "Second" }, cancellationToken));
+
+        Assert.Equal(VaultErrorCode.DuplicateEntry, error.Code);
+        Assert.Equal("First", Assert.Single(vault.Search(null)).Label);
+    }
+
+    [Theory]
+    [InlineData(VaultEncryptionDefaults.MinimumIterations - 1, false)]
+    [InlineData(VaultEncryptionDefaults.MinimumIterations, true)]
+    [InlineData(VaultEncryptionDefaults.MaximumIterations, true)]
+    [InlineData(VaultEncryptionDefaults.MaximumIterations + 1, false)]
+    public void The_number_of_iterations_is_bounded(int iterations, bool accepted)
+    {
+        var error = Record.Exception(() =>
+            new VaultService(new MemoryVaultStorage(), new TestCryptoService(), new VaultEncryptionOptions { Iterations = iterations }));
+
+        if (accepted)
+        {
+            Assert.Null(error);
+        }
+        else
+        {
+            Assert.IsType<ArgumentOutOfRangeException>(error);
+        }
+    }
+
+    private const string Passphrase = "test master phrase";
+
+    private static async Task<VaultService> OpenVaultAsync(MemoryVaultStorage storage)
+    {
+        var vault = new VaultService(storage, new TestCryptoService(), new VaultEncryptionOptions());
+        await vault.UnlockAsync(Passphrase, Xunit.TestContext.Current.CancellationToken);
+        return vault;
+    }
+
     private static PasswordEntry NewEntry(string label)
     {
         var now = DateTimeOffset.UtcNow;
@@ -201,7 +342,12 @@ public sealed class VaultServiceTests
     {
         private string? _value;
 
-        public Task<string?> LoadAsync(CancellationToken cancellationToken = default) => Task.FromResult(_value);
+        public bool FailWrites { get; set; }
+
+        public Task<string?> LoadAsync(CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(_value);
+        }
 
         public Task SaveAsync(string encryptedFileJson, CancellationToken cancellationToken = default)
         {
@@ -211,6 +357,11 @@ public sealed class VaultServiceTests
 
         public Task<bool> ReplaceAsync(string? expectedFileJson, string encryptedFileJson, CancellationToken cancellationToken = default)
         {
+            if (FailWrites)
+            {
+                throw new VaultException(VaultErrorCode.StorageFailed);
+            }
+
             if (_value != expectedFileJson)
             {
                 return Task.FromResult(false);
