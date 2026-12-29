@@ -63,9 +63,9 @@ internal sealed class TestCryptoService : ICryptoService
 
     public int PassphraseUses { get; private set; }
 
-    public static string Seal(string plaintextJson)
+    public static string Seal(string plaintextJson, string password = Passphrase)
     {
-        return Prefix + Convert.ToBase64String(Encoding.UTF8.GetBytes(plaintextJson));
+        return $"{Prefix}{password}:" + Convert.ToBase64String(Encoding.UTF8.GetBytes(plaintextJson));
     }
 
     public Task<string> CreateKeyAsync(string password, int iterations, CancellationToken cancellationToken = default)
@@ -83,10 +83,10 @@ internal sealed class TestCryptoService : ICryptoService
 
     public async Task<string> EncryptAsync(string keyHandle, string plaintextJson, DateTimeOffset updatedAt, CancellationToken cancellationToken = default)
     {
-        Assert.True(Keys.ContainsKey(keyHandle));
+        var password = Keys[keyHandle];
         OnEncrypted?.Invoke();
         await Task.Delay(EncryptionDelay, cancellationToken);
-        return Seal(plaintextJson);
+        return Seal(plaintextJson, password);
     }
 
     public Task<string> DecryptAsync(string keyHandle, string encryptedFileJson, CancellationToken cancellationToken = default)
@@ -115,12 +115,13 @@ internal sealed class TestCryptoService : ICryptoService
 
     public static string Unseal(string encryptedFileJson, string password = Passphrase)
     {
-        if (password != Passphrase || !encryptedFileJson.StartsWith(Prefix, StringComparison.Ordinal))
+        var prefix = $"{Prefix}{password}:";
+        if (!encryptedFileJson.StartsWith(prefix, StringComparison.Ordinal))
         {
             throw new CryptographicException("Invalid test envelope.");
         }
 
-        return Encoding.UTF8.GetString(Convert.FromBase64String(encryptedFileJson[Prefix.Length..]));
+        return Encoding.UTF8.GetString(Convert.FromBase64String(encryptedFileJson[prefix.Length..]));
     }
 }
 

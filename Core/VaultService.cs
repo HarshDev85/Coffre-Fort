@@ -302,6 +302,54 @@ public sealed class VaultService
     }
 
     /// <summary>
+    /// Merge the vault of another device that has another passphrase, and take this passphrase: the two devices can then
+    /// read each other again.
+    /// </summary>
+    /// <param name="encryptedFileJson">The encrypted vault of the other device.</param>
+    /// <param name="password">The passphrase of the other device.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <exception cref="VaultException">
+    /// The file is invalid or has another passphrase, or the vault cannot be stored: this vault keeps its entries and its passphrase.
+    /// </exception>
+    public async Task MergeAndAdoptPassphraseAsync(string encryptedFileJson, string password, CancellationToken cancellationToken = default)
+    {
+        using var turn = await EnterAsync(cancellationToken);
+        EnsureUnlocked();
+        var (keyHandle, remote) = await OpenFileAsync(encryptedFileJson, password, cancellationToken);
+        var isKeyUsed = false;
+        try
+        {
+            // The vault may have been locked while opening the file or encrypting
+            EnsureUnlocked();
+            var merged = VaultMerge.Merge(_content!, remote);
+            var encryptedFile = await _crypto.EncryptAsync(keyHandle, merged.Serialize(), DateTimeOffset.UtcNow, cancellationToken);
+            EnsureUnlocked();
+            if (!await _storage.ReplaceAsync(_storedFile, encryptedFile, cancellationToken))
+            {
+                await ReloadAsync(cancellationToken);
+                throw new VaultException(VaultErrorCode.ModifiedElsewhere);
+            }
+
+            // Stored, but locked in the meantime: the new passphrase opens it
+            EnsureUnlocked();
+            SetKey(keyHandle);
+            isKeyUsed = true;
+            _content = merged;
+            _storedFile = encryptedFile;
+        }
+        finally
+        {
+            if (!isKeyUsed)
+            {
+                _crypto.ForgetKey(keyHandle);
+            }
+        }
+
+        StateChanged?.Invoke();
+        Saved?.Invoke();
+    }
+
+    /// <summary>
     /// Get an encrypted backup of the vault, protected by its passphrase.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>

@@ -28,6 +28,19 @@
 				</div>
 			</LgEditForm>
 		}
+		else if (_fileToOpen is not null)
+		{
+			<LgEditForm Model="_passphraseForm" OnValidSubmit="AdoptPassphraseAsync" IgnoreFormTracking="true" CssClass="vault-stack">
+				<LgLabel Text="@_fileToOpen" CssClass="vault-notice" />
+				<LgLabel Text="#vaultSyncOtherPassphraseDescription" />
+				<LgPasswordBox Label="#vaultSyncOtherPassphrase" @bind-Value="_passphraseForm.Passphrase" AutoFocus="true" />
+				<LgLabel Text="#vaultSyncOtherPassphraseHint" CssClass="vault-hint" />
+				<div class="vault-actions vault-actions-end">
+					<LgButton Text="#vaultCancel" IconName="@IconNames.Cancel" Kind="ButtonKind.Secondary" OnClick="CancelPassphrase" />
+					<LgButton Text="@(_busy ? "#vaultOpening" : "#vaultSyncAdopt")" Disabled="@_busy" IsSubmit="true" />
+				</div>
+			</LgEditForm>
+		}
 		else
 		{
 			<div class="vault-stack">
@@ -35,6 +48,12 @@
 				@foreach (var problem in Manager.Problems)
 				{
 					<LgLabel @key="problem.FileName" Text="@VaultSyncStatus.GetProblemText(problem)" CssClass="vault-warning" />
+					@if (problem.Code == VaultErrorCode.DecryptionFailed)
+					{
+						<div class="vault-actions vault-actions-end">
+							<LgButton Text="#vaultSyncTypePassphrase" Kind="ButtonKind.Secondary" OnClick="@(() => _fileToOpen = problem.FileName)" />
+						</div>
+					}
 				}
 				@if (EntriesToCompare > 0)
 				{

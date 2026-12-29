@@ -15,6 +15,9 @@ public partial class VaultSyncDialog : LgComponentBase
     private readonly SyncForm _form = new();
     private bool _busy;
     private bool _changingAccount;
+    // The file of a device that has another passphrase, while this passphrase is asked for
+    private string? _fileToOpen;
+    private readonly PassphraseForm _passphraseForm = new();
 
     #endregion
 
@@ -107,6 +110,45 @@ public partial class VaultSyncDialog : LgComponentBase
         }
     }
 
+    /// <summary>
+    /// Merge the vault of a device that has another passphrase, which becomes the one of this device.
+    /// </summary>
+    /// <param name="editContext">The form context.</param>
+    private async Task AdoptPassphraseAsync(EditContext editContext)
+    {
+        if (_busy || _fileToOpen is null)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            await Manager.AdoptPassphraseAsync(_fileToOpen, _passphraseForm.Passphrase);
+            ClosePassphraseForm();
+            ShowSuccess("#vaultSyncAdopted");
+        }
+        catch (Exception ex)
+        {
+            ShowError(VaultErrors.GetMessage(ex));
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void CancelPassphrase(ActionEventArgs args)
+    {
+        ClosePassphraseForm();
+    }
+
+    private void ClosePassphraseForm()
+    {
+        _passphraseForm.Passphrase = string.Empty;
+        _fileToOpen = null;
+    }
+
     private async Task DisableAsync(ActionEventArgs args)
     {
         try
@@ -139,6 +181,12 @@ public partial class VaultSyncDialog : LgComponentBase
     #endregion
 
     #region nested types
+
+    private sealed class PassphraseForm
+    {
+        [Required(ErrorMessage = "#vaultRequired")]
+        public string Passphrase { get; set; } = string.Empty;
+    }
 
     private sealed class SyncForm
     {

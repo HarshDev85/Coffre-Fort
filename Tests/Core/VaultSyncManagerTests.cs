@@ -3,6 +3,9 @@
 public sealed class VaultSyncManagerTests
 {
     private const string Password = "throwaway-account";
+    private const string NewPassphrase = "another test phrase";
+    private const string PhoneFile = "Android-1a2b.enc";
+    private readonly TestCryptoService _crypto = new();
     private readonly MemoryVaultRemote _remote = new() { Password = Password };
     private readonly MemorySettingsStorage _settings = new();
     private readonly MemoryVaultStorage _storage = new();
@@ -11,7 +14,7 @@ public sealed class VaultSyncManagerTests
 
     public VaultSyncManagerTests()
     {
-        _vault = new VaultService(_storage, new TestCryptoService(), new VaultEncryptionOptions());
+        _vault = new VaultService(_storage, _crypto, new VaultEncryptionOptions());
         _manager = new VaultSyncManager(_vault, new VaultSynchronizer(_vault, _remote), _remote, _settings, TimeProvider.System);
     }
 
@@ -129,6 +132,62 @@ public sealed class VaultSyncManagerTests
     }
 
     [Fact]
+    public async Task The_passphrase_changed_on_another_device_is_taken_with_its_entries()
+    {
+        await EnableAsync();
+        await _vault.AddAsync(NewEntry("From the PC"), Token);
+        var phone = await AddPhoneAsync("From the phone");
+        await _manager.SynchronizeAsync();
+        Assert.Equal(new VaultSyncProblem(PhoneFile, VaultErrorCode.DecryptionFailed), Assert.Single(_manager.Problems));
+        var states = new List<VaultSyncState>();
+        _manager.Changed += () => states.Add(_manager.State);
+
+        await _manager.AdoptPassphraseAsync(PhoneFile, NewPassphrase, Token);
+        await _manager.SynchronizeAsync();
+
+        Assert.Equal(["From the PC", "From the phone"], Labels(_vault));
+        Assert.Equal(VaultSyncState.Synchronized, _manager.State);
+        Assert.Empty(_manager.Problems);
+        Assert.DoesNotContain(VaultSyncState.PasswordRequired, states);
+        // The other device can read the file of this one again, and its own file was not touched
+        Assert.Equal(phone.GetStoredFile(), _remote.Files[PhoneFile]);
+        await phone.MergeAsync(_remote.Files[_manager.Settings!.FileName], Token);
+        Assert.Equal(["From the PC", "From the phone"], Labels(phone));
+
+        _vault.Lock();
+        await Assert.ThrowsAnyAsync<Exception>(UnlockAsync);
+        await _vault.UnlockAsync(NewPassphrase, Token);
+        await _manager.SynchronizeAsync();
+        Assert.Equal(VaultSyncState.Synchronized, _manager.State);
+    }
+
+    [Theory]
+    [InlineData(true, false, "wrong")]
+    [InlineData(false, false, NewPassphrase)]
+    [InlineData(true, true, NewPassphrase)]
+    public async Task A_passphrase_that_cannot_be_taken_changes_nothing(bool isReachable, bool failWrites, string passphrase)
+    {
+        await EnableAsync();
+        await _vault.AddAsync(NewEntry("From the PC"), Token);
+        await AddPhoneAsync("From the phone");
+        await _manager.SynchronizeAsync();
+        var (storedFile, settings) = (_vault.GetStoredFile(), _settings.Value);
+        _remote.IsReachable = isReachable;
+        _storage.FailWrites = failWrites;
+
+        await Assert.ThrowsAnyAsync<Exception>(() => _manager.AdoptPassphraseAsync(PhoneFile, passphrase, Token));
+
+        Assert.Equal(storedFile, await _storage.LoadAsync(Token));
+        Assert.Equal(storedFile, _vault.GetStoredFile());
+        Assert.Equal(settings, _settings.Value);
+        Assert.Equal(["From the PC"], Labels(_vault));
+        Assert.Single(_crypto.Keys);
+        _remote.IsReachable = true;
+        await _manager.SynchronizeAsync();
+        Assert.Equal(VaultSyncState.Synchronized, _manager.State);
+    }
+
+    [Fact]
     public async Task Once_disabled_nothing_more_is_sent()
     {
         await EnableAsync();
@@ -158,6 +217,23 @@ public sealed class VaultSyncManagerTests
         Assert.True(VaultSynchronizer.IsValidFileName(fileName));
     }
 
+    /// <summary>
+    /// Add the file of a device whose vault has another passphrase.
+    /// </summary>
+    private async Task<VaultService> AddPhoneAsync(string label)
+    {
+        var phone = new VaultService(new MemoryVaultStorage(), new TestCryptoService(), new VaultEncryptionOptions());
+        await phone.UnlockAsync(NewPassphrase, Token);
+        await phone.AddAsync(NewEntry(label), Token);
+        _remote.Files[PhoneFile] = phone.GetStoredFile();
+        return phone;
+    }
+
+    private static IEnumerable<string> Labels(VaultService vault)
+    {
+        return vault.Search(null).Select(entry => entry.Label).Order(StringComparer.Ordinal);
+    }
+
     private async Task EnableAsync()
     {
         await UnlockAsync();
@@ -180,10 +256,10 @@ public sealed class VaultSyncManagerTests
         Assert.True(condition());
     }
 
-    private static PasswordEntry NewEntry()
+    private static PasswordEntry NewEntry(string label = "Entry")
     {
         var now = DateTimeOffset.UtcNow;
-        return new PasswordEntry { Id = Guid.NewGuid(), Label = "Entry", Password = "secret-value", CreatedAt = now, UpdatedAt = now };
+        return new PasswordEntry { Id = Guid.NewGuid(), Label = label, Password = "secret-value", CreatedAt = now, UpdatedAt = now };
     }
 
     private sealed class MemorySettingsStorage : IVaultSyncSettingsStorage

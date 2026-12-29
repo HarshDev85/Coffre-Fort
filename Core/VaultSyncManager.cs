@@ -38,6 +38,8 @@ public sealed class VaultSyncManager
     private bool _wasUnlocked;
     // An exchange was asked for since the start of the one in progress
     private bool _requested;
+    // The key of the vault is being replaced: the exchanges wait for the password encrypted with the new one
+    private bool _isKeyChanging;
     private Task _exchange = Task.CompletedTask;
 
     /// <summary>
@@ -108,6 +110,34 @@ public sealed class VaultSyncManager
     }
 
     /// <summary>
+    /// Merge the vault of a device that has another passphrase, and take this passphrase on this device.
+    /// </summary>
+    /// <param name="fileName">The file of the other device (see <see cref="Problems"/>).</param>
+    /// <param name="passphrase">The passphrase of the other device.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <exception cref="VaultException">The passphrase is wrong, the folder is unreachable or the vault cannot be stored: nothing is changed.</exception>
+    public async Task AdoptPassphraseAsync(string fileName, string passphrase, CancellationToken cancellationToken = default)
+    {
+        _isKeyChanging = true;
+        try
+        {
+            await _exchange;
+            var settings = await _storage.LoadSettingsAsync(cancellationToken) ?? throw new InvalidOperationException("The synchronisation is disabled.");
+            var password = await _vault.UnprotectAsync(settings.ProtectedPassword, cancellationToken);
+            var file = await _remote.ReadAsync(fileName, new VaultRemoteCredentials(settings.User, password), cancellationToken)
+                ?? throw new VaultException(VaultErrorCode.RemoteFailed);
+            await _vault.MergeAndAdoptPassphraseAsync(file, passphrase, cancellationToken);
+            Settings = settings with { ProtectedPassword = await _vault.ProtectAsync(password, cancellationToken) };
+            await _storage.SaveSettingsAsync(Settings, cancellationToken);
+        }
+        finally
+        {
+            _isKeyChanging = false;
+            Request();
+        }
+    }
+
+    /// <summary>
     /// Disable the synchronisation on this device; its file stays in the remote folder.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -145,7 +175,7 @@ public sealed class VaultSyncManager
     private void Request()
     {
         _requested = true;
-        if (_exchange.IsCompleted)
+        if (_exchange.IsCompleted && !_isKeyChanging)
         {
             _exchange = RunAsync();
         }
@@ -155,7 +185,7 @@ public sealed class VaultSyncManager
     {
         // Let the caller end first: a change of the vault is still in progress when it is reported
         await Task.Yield();
-        while (_requested)
+        while (_requested && !_isKeyChanging)
         {
             _requested = false;
             try
