@@ -15,6 +15,7 @@ La solution `Vault.sln` contient :
 - **Fiches** : nom, adresse web, identifiant, mot de passe, description ; recherche instantanée ; « Ouvrir le site » ouvre l'adresse dans un nouvel onglet, sans accès à la page du coffre (`noopener`).
 - **Sauvegarde** : export d'un fichier chiffré `.enc`.
 - **Import** : choix du fichier `.enc` puis de sa phrase secrète. Le fichier est déchiffré avant toute confirmation ; s'il existe déjà un coffre sur l'appareil, son remplacement est confirmé avec le nombre de fiches importées. Après l'import, la phrase secrète du fichier devient celle du coffre.
+- **Synchronisation** (facultative) : les mêmes fiches sur plusieurs appareils, par un dossier WebDAV du réseau de la maison qui ne reçoit que des fichiers chiffrés. Voir [Synchronisation entre appareils](#synchronisation-entre-appareils).
 - **Verrouillage automatique** : après 5 minutes d'inactivité ou 60 secondes page masquée (`VaultAutoLock` dans `Client/wwwroot/appsettings.json`, `0` pour désactiver une règle). Un bouton à côté du cadenas suspend les deux délais jusqu'au prochain verrouillage. Une fiche en cours de saisie non enregistrée est perdue au verrouillage.
 - **Presse-papiers** : un mot de passe copié est effacé après 30 secondes (`VaultClipboard` dans `Client/wwwroot/appsettings.json`, `0` pour désactiver), ou au retour ou au clic suivant sur la page si le navigateur refuse l'accès avant. Si la lecture du presse-papiers est autorisée, un autre contenu copié entre-temps est conservé ; sinon il est effacé aussi. Rien n'est effacé si la page est fermée ou rechargée, et l'historique du presse-papiers de Windows (Windows + V) n'est pas concerné.
 - **Gestionnaire de mots de passe du navigateur** : le navigateur peut proposer d'enregistrer la phrase secrète ou le mot de passe d'une fiche, `autocomplete="off"` ne l'empêche pas. Choisir « Jamais » pour ce site, sinon une copie sort du coffre ; l'écran d'ouverture le rappelle.
@@ -54,7 +55,7 @@ La sortie se termine par deux lignes de `Tools/PrepareStaticSite.cs` (`index.htm
 - Le site doit être servi en **HTTPS** (ou sur `localhost`) : Web Crypto et le service worker l'exigent. Ouvrir `index.html` directement en `file://` ne fonctionne pas.
 - N'importe quel serveur de fichiers statiques convient (NAS, Caddy, Nginx, IIS…).
 - Le premier chargement doit être en ligne pour remplir le cache ; ensuite l'application démarre hors ligne, et peut être installée depuis Chrome ou Edge (« Installer l'application »).
-- Il y a **un coffre par origine et par navigateur** (base IndexedDB `coffre-vault`). Le même site ouvert dans un autre navigateur, un autre profil ou sur un autre appareil a son propre coffre : passer de l'un à l'autre par export / import d'un fichier `.enc`.
+- Il y a **un coffre par origine et par navigateur** (base IndexedDB `coffre-vault`). Le même site ouvert dans un autre navigateur, un autre profil ou sur un autre appareil a son propre coffre : passer de l'un à l'autre par export / import d'un fichier `.enc`, ou par la [synchronisation](#synchronisation-entre-appareils).
 - Effacer les données du navigateur sans sauvegarde détruit le coffre local : exporter régulièrement un fichier `.enc` vers une sauvegarde indépendante.
 
 ### En-têtes recommandés
@@ -112,6 +113,48 @@ ssh -t root@192.168.8.1 sh /tmp/site.sh
 - `Tools/Router/check-sync.mjs` vérifie le dossier des fichiers chiffrés (`/sync/`) avec le compte WebDAV, et que ce compte ne peut pas modifier l'application.
 - Pour tout retirer : supprimer `/etc/nginx/conf.d/zz-coffre.conf`, lancer `nginx -s reload`, enlever la ligne `acme.sh` avec `crontab -e`, puis supprimer `/etc/coffre`.
 
+## Synchronisation entre appareils
+
+Chaque appareil garde son coffre complet et fonctionne sans réseau. À la maison, il dépose son fichier chiffré sur le routeur, lit ceux des autres appareils et réunit les fiches lui-même. L'installation du dossier est décrite dans [Sur un routeur GL.iNet](#sur-un-routeur-glinet). Un autre serveur convient s'il relaie un dossier WebDAV sous `/sync/`, à la même adresse que l'application.
+
+### Activer
+
+1. Mettre **tous** les appareils à jour : une ancienne version refuse les fichiers écrits par une plus récente.
+2. Exporter une sauvegarde `.enc`, puis l'importer sur les autres appareils : ils ont ainsi la même phrase secrète. Des coffres créés séparément peuvent aussi être réunis (voir plus bas).
+3. Sur chaque appareil, coffre ouvert, cliquer sur le nuage de l'en-tête, vérifier le nom de l'appareil, puis saisir le compte WebDAV et son mot de passe.
+
+L'échange se fait ensuite à l'ouverture du coffre, après chaque enregistrement et avec « Synchroniser ». Les changements d'un autre appareil n'arrivent donc pas tout seuls dans un coffre déjà ouvert. Loin de la maison, rien ne change : l'échange suivant rattrape tout.
+
+### Cas particuliers
+
+- **Même fiche modifiée sur deux appareils** avant leur synchronisation : les versions sont gardées, la fiche passe en haut de la liste et l'on choisit celle à garder.
+- **Fiche supprimée** : elle disparaît aussi des autres appareils, sauf si elle y a été modifiée entre-temps.
+- **Phrase secrète différente** : la fenêtre de synchronisation signale le fichier et demande sa phrase. Les fiches sont réunies, et cette phrase devient celle du coffre de l'appareil où elle est saisie.
+- **Ancienne sauvegarde** : l'importer n'annule pas les changements récents, que la synchronisation ramène. Pour revenir réellement en arrière : désactiver la synchronisation sur tous les appareils, supprimer leurs fichiers du routeur, importer la sauvegarde partout, puis réactiver.
+- **Appareil qui ne sert plus** : le retirer de la liste « Autres appareils » ; son fichier est fusionné une dernière fois, puis supprimé.
+
+### Appareil perdu ou volé
+
+Le retirer de la liste ne suffit pas : il garde son coffre chiffré et l'accès au dossier.
+
+1. Changer le mot de passe du compte WebDAV sur le routeur, puis le saisir sur les autres appareils (« Changer le compte »).
+2. Retirer l'appareil perdu de la liste.
+3. Son coffre n'est protégé que par la phrase secrète. Si elle est courte ou connue de quelqu'un, ou si le coffre était ouvert, changer les mots de passe importants sur les sites eux-mêmes. Changer la phrase du coffre ne protège pas une copie déjà volée.
+
+### Ce que le routeur voit
+
+| Le routeur voit | Le routeur ne voit pas |
+|---|---|
+| Le nom des fichiers, donc celui des appareils | Les fiches et leurs noms (la taille du fichier donne une idée de leur nombre) |
+| La taille des fichiers et les dates d'enregistrement | Les mots de passe enregistrés |
+| Les paramètres de chiffrement (`Docs/FORMAT.md`) | La phrase secrète et la clé du coffre |
+| Le compte WebDAV et son mot de passe, à chaque échange | |
+
+- Une personne qui copie ces fichiers peut essayer des phrases secrètes sans limite : seule une phrase longue et unique les protège.
+- Un fichier abîmé, supprimé ou remplacé par une ancienne copie ne fait rien perdre aux coffres des appareils.
+- **Le routeur distribue aussi l'application.** Une personne qui en prend le contrôle pourrait la modifier et capturer la phrase secrète à la prochaine ouverture. Garder un mot de passe d'administration solide, le firmware à jour et l'accès depuis Internet fermé.
+- La synchronisation n'est pas une sauvegarde : une suppression se propage. Continuer à exporter régulièrement un fichier `.enc` hors du routeur.
+
 ## Récupérer une sauvegarde sans l'application
 
 `Tools/recover-vault.mjs` ouvre un fichier `.enc` avec sa phrase secrète, sans l'application ni connexion. Il ne demande que [Node.js](https://nodejs.org) :
@@ -128,7 +171,7 @@ node Tools/recover-vault.mjs coffre-20261229.enc
 
 - La page n'exécute que les scripts du site et ne communique qu'avec lui (« Content-Security-Policy » de `Client/wwwroot/index.html`). Pour appeler un autre site, il faudrait l'ajouter à `connect-src`. Au démarrage, la console signale un `eval` bloqué dans `AuthenticationService.js` : c'est attendu et sans effet.
 - Le journal d'erreurs de Lagoon est désactivé (`Client/Main.cs`) : sans serveur, il gardait les erreurs en clair dans le navigateur. Une erreur inattendue n'apparaît que dans la console du navigateur ; elle n'est ni envoyée ni enregistrée.
-- IndexedDB reçoit uniquement l'enveloppe chiffrée ; les fiches déchiffrées restent en mémoire tant que le coffre est ouvert, et disparaissent au verrouillage ou au rechargement.
+- IndexedDB reçoit uniquement l'enveloppe chiffrée et, si la synchronisation est activée, ses réglages : nom du fichier de l'appareil, compte WebDAV et son mot de passe, chiffré avec la clé du coffre. Ces réglages ne sont ni dans le coffre, ni dans ses sauvegardes ; les fiches déchiffrées restent en mémoire tant que le coffre est ouvert, et disparaissent au verrouillage ou au rechargement.
 - La phrase secrète ne sert qu'à l'ouverture : elle donne une clé non extractible, gardée par le module `vaultCrypto.js` jusqu'au verrouillage. L'application ne conserve pas la phrase.
 - Web Crypto utilise PBKDF2-SHA-256, 600 000 itérations par défaut (configurables dans `Client/wwwroot/appsettings.json`), un salt de 16 octets propre à chaque coffre et AES-256-GCM avec un IV neuf de 12 octets à chaque chiffrement.
 - Le fichier `.enc` n'expose que les métadonnées KDF / cipher / date ; les fiches sont dans le ciphertext authentifié.
@@ -146,8 +189,8 @@ dotnet test Vault.sln
 node --test Tests/JavaScript/vaultCrypto.test.mjs Tests/JavaScript/vaultClipboard.test.mjs Tests/JavaScript/recoverVault.test.mjs Tests/JavaScript/vaultRemote.test.mjs
 ```
 
-- Les tests .NET couvrent la recherche (dont l'exclusion du mot de passe), la politique de phrase secrète, le verrouillage (manuel et automatique) et la persistance, la vérification d'un import sans effet de bord, et les conflits entre deux onglets.
-- Les tests Node couvrent le format crypto, le round-trip, le salt fixe et l'IV neuf à chaque enregistrement, la clé non extractible et sa libération, et le rejet des altérations. Ils ouvrent aussi les fichiers d'exemple de `Tests/Vectors`, avec l'application et avec le script de récupération : ces fichiers ne doivent jamais être modifiés.
+- Les tests .NET couvrent la recherche (dont l'exclusion du mot de passe), la politique de phrase secrète, le verrouillage (manuel et automatique) et la persistance, la vérification d'un import sans effet de bord, les conflits entre deux onglets, et la synchronisation (fusion, dont des scénarios aléatoires à trois appareils, échange et réglages).
+- Les tests Node couvrent le format crypto, le round-trip, le salt fixe et l'IV neuf à chaque enregistrement, la clé non extractible et sa libération, le rejet des altérations, et les échanges WebDAV avec un petit serveur local. Ils ouvrent aussi les fichiers d'exemple de `Tests/Vectors`, avec l'application et avec le script de récupération : ces fichiers ne doivent jamais être modifiés.
 
 Vérification du site publié (service worker, cache, installabilité, démarrage et création d'un coffre hors ligne), dans un Chrome headless isolé avec un profil temporaire :
 
