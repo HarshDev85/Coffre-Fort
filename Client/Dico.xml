@@ -11,6 +11,7 @@
 
   <!-- Application -->
   <string key="pageHomeTitle" fr="Coffre personnel" />
+  <string key="vaultBrowserSaveHint" fr="Si le navigateur propose d’enregistrer votre phrase secrète, choisissez « Jamais » : elle donne accès à tout le coffre." />
   <string key="vaultSecureContextHint" fr="Web Crypto nécessite HTTPS (localhost est accepté). Exportez régulièrement une sauvegarde chiffrée." />
 
   <!-- Lock screen: create, unlock, import -->

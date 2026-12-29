@@ -35,6 +35,8 @@
 						<LgButton Text="@(_busy ? "#vaultOpening" : "#vaultCreate")" IconName="@IconNames.All.Unlock" Disabled="@_busy" IsSubmit="true" />
 					</div>
 				}
+				@* No autocomplete value prevents a browser from offering to save a password field: warn the user instead *@
+				<LgLabel Text="#vaultBrowserSaveHint" CssClass="vault-hint" />
 				<LgLabel Text="#vaultSecureContextHint" CssClass="vault-hint" />
 			</LgEditForm>
 		</LgFrame>
