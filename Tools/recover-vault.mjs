@@ -11,7 +11,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 
-const supportedContentVersion = 1;
+const supportedContentVersion = 2;
 const tagLength = 16;
 
 /** An expected error, whose message is shown to the user. */
@@ -82,7 +82,7 @@ function open(envelope, passphrase) {
 }
 
 /**
- * Get the entries of the decrypted content: a bare list (first files) or `{ version, entries }`.
+ * Get the entries of the decrypted content: a bare list (first files) or `{ version, entries, ... }`.
  * @param {string} text The decrypted text.
  * @returns {object[]} The entries.
  */

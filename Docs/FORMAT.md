@@ -39,10 +39,16 @@ The application does not normalize the passphrase. An accented letter can be typ
 ## 3. Content
 
 ```json
-{ "version": 1, "entries": [ ] }
+{ "version": 2, "entries": [ ], "deleted": [ ] }
 ```
 
-The first files hold the bare list of entries (`[ ... ]`), without version. They must still be read.
+| Form | Content |
+|---|---|
+| Version 2 | Current form |
+| Version 1 | `{ "version": 1, "entries": [ ] }`: no deleted entries |
+| First files | The bare list of entries (`[ ... ]`), without version |
+
+Every form must still be read. The application writes the current one at its next save.
 
 | Field of an entry | Type | Content |
 |---|---|---|
@@ -54,6 +60,15 @@ The first files hold the bare list of entries (`[ ... ]`), without version. They
 | `description` | string or `null` | Free text, may have several lines |
 | `createdAt` | string | Creation date, ISO 8601, UTC |
 | `updatedAt` | string | Date of the last change, ISO 8601, UTC |
+
+`deleted` holds the trace of each deleted entry, without its content, so that another device does not bring the entry back:
+
+| Field of a deletion | Type | Content |
+|---|---|---|
+| `id` | string | UUID of the deleted entry |
+| `deletedAt` | string | Date of the deletion, ISO 8601, UTC, always after the last change of the entry |
+
+An identifier is used only once in a file: by an entry or by a deletion.
 
 ## 4. Versions
 
@@ -70,7 +85,7 @@ Rules for any change:
 
 ## 5. Sample files
 
-`Tests/Vectors` holds one file per form of the content. `expected.json` gives their passphrase and their entries, all fictitious. Both files have the same key:
+`Tests/Vectors` holds one file per form of the content. `expected.json` gives their passphrase, their entries and their deletions (version 2 only), all fictitious. All the files have the same key:
 
 | Step | Value |
 |---|---|

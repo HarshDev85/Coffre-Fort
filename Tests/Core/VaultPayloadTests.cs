@@ -16,13 +16,14 @@ public sealed class VaultPayloadTests
 
         await NewVault(storage).UnlockAsync(TestCryptoService.Passphrase, cancellationToken);
 
-        Assert.Equal("""{"version":1,"entries":[]}""", TestCryptoService.Unseal((await storage.LoadAsync(cancellationToken))!));
+        Assert.Equal("""{"version":2,"entries":[],"deleted":[]}""", TestCryptoService.Unseal((await storage.LoadAsync(cancellationToken))!));
     }
 
     [Theory]
     [InlineData("[ENTRY]")]
     [InlineData("""{"version":1,"entries":[ENTRY]}""")]
-    public async Task Both_forms_are_read_and_saved_in_the_current_one(string content)
+    [InlineData("""{"version":2,"entries":[ENTRY],"deleted":[]}""")]
+    public async Task Every_form_is_read_and_saved_in_the_current_one(string content)
     {
         var cancellationToken = Xunit.TestContext.Current.CancellationToken;
         var storage = new MemoryVaultStorage();
@@ -36,27 +37,33 @@ public sealed class VaultPayloadTests
 
         // An export saves the vault first
         using var saved = JsonDocument.Parse(TestCryptoService.Unseal(await vault.ExportAsync(cancellationToken)));
-        Assert.Equal(1, saved.RootElement.GetProperty("version").GetInt32());
+        Assert.Equal(2, saved.RootElement.GetProperty("version").GetInt32());
         var savedEntry = Assert.Single(saved.RootElement.GetProperty("entries").EnumerateArray());
         Assert.Equal(EntryJson, savedEntry.GetRawText().Replace("\\u002B", "+", StringComparison.Ordinal));
+        Assert.Empty(saved.RootElement.GetProperty("deleted").EnumerateArray());
     }
 
     [Theory]
-    [InlineData("""{"version":2,"entries":[]}""", VaultErrorCode.NewerContent)]
-    [InlineData("""{"version":2,"items":{}}""", VaultErrorCode.NewerContent)]
+    [InlineData("""{"version":3,"entries":[],"deleted":[]}""", VaultErrorCode.NewerContent)]
+    [InlineData("""{"version":3,"items":{}}""", VaultErrorCode.NewerContent)]
     [InlineData("""{"version":0,"entries":[]}""", VaultErrorCode.InvalidContent)]
     [InlineData("""{"version":"1","entries":[]}""", VaultErrorCode.InvalidContent)]
     [InlineData("""{"version":1.5,"entries":[]}""", VaultErrorCode.InvalidContent)]
     [InlineData("""{"entries":[]}""", VaultErrorCode.InvalidContent)]
     [InlineData("""{"version":1}""", VaultErrorCode.InvalidContent)]
     [InlineData("""{"version":1,"entries":[null]}""", VaultErrorCode.InvalidContent)]
+    [InlineData("""{"version":2,"entries":[]}""", VaultErrorCode.InvalidContent)]
+    [InlineData("""{"version":2,"entries":[],"deleted":[null]}""", VaultErrorCode.InvalidContent)]
+    [InlineData("""{"version":2,"entries":[],"deleted":[{"id":"00000000-0000-0000-0000-000000000000","deletedAt":"2026-01-01T00:00:00Z"}]}""", VaultErrorCode.InvalidContent)]
+    [InlineData("""{"version":2,"entries":[],"deleted":[{"id":"0b9f0d0e-6a44-4a53-9d3c-3f1d8f4f7c11","deletedAt":"2026-01-01T00:00:00+02:00"}]}""", VaultErrorCode.InvalidContent)]
+    [InlineData("""{"version":2,"entries":[ENTRY],"deleted":[{"id":"0b9f0d0e-6a44-4a53-9d3c-3f1d8f4f7c11","deletedAt":"2026-01-03T00:00:00Z"}]}""", VaultErrorCode.InvalidContent)]
     [InlineData("null", VaultErrorCode.InvalidContent)]
     [InlineData("not json", VaultErrorCode.InvalidContent)]
     public async Task An_unreadable_content_is_refused_and_kept(string content, VaultErrorCode code)
     {
         var cancellationToken = Xunit.TestContext.Current.CancellationToken;
         var storage = new MemoryVaultStorage();
-        var file = TestCryptoService.Seal(content);
+        var file = TestCryptoService.Seal(content.Replace("ENTRY", EntryJson, StringComparison.Ordinal));
         await storage.SaveAsync(file, cancellationToken);
         var vault = NewVault(storage);
 

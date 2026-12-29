@@ -1,4 +1,5 @@
 ﻿using System.Security.Cryptography;
+using System.Text.Json;
 
 namespace Vault.Tests.Core;
 
@@ -218,6 +219,61 @@ public sealed class VaultServiceTests
     }
 
     [Fact]
+    public async Task A_deletion_leaves_a_trace_without_the_content_of_the_entry()
+    {
+        var cancellationToken = Xunit.TestContext.Current.CancellationToken;
+        var storage = new MemoryVaultStorage();
+        var vault = await OpenVaultAsync(storage);
+        var entry = NewEntry("Deleted");
+        await vault.AddAsync(entry, cancellationToken);
+        var updatedAt = vault.Find(entry.Id)!.UpdatedAt;
+
+        await vault.DeleteAsync(entry.Id, cancellationToken);
+        await vault.DeleteAsync(Guid.NewGuid(), cancellationToken);
+
+        // The trace is still there after the vault is opened and saved again
+        var stored = TestCryptoService.Unseal(await (await OpenVaultAsync(storage)).ExportAsync(cancellationToken));
+        var deletion = Assert.Single(ReadStored(stored).GetProperty("deleted").EnumerateArray());
+        Assert.Equal(["id", "deletedAt"], deletion.EnumerateObject().Select(property => property.Name));
+        Assert.Equal(entry.Id, deletion.GetProperty("id").GetGuid());
+        Assert.True(deletion.GetProperty("deletedAt").GetDateTimeOffset() > updatedAt);
+    }
+
+    [Fact]
+    public async Task The_identifier_of_a_deleted_entry_is_not_used_again()
+    {
+        var cancellationToken = Xunit.TestContext.Current.CancellationToken;
+        var vault = await OpenVaultAsync(new MemoryVaultStorage());
+        var entry = NewEntry("Deleted");
+        await vault.AddAsync(entry, cancellationToken);
+        await vault.DeleteAsync(entry.Id, cancellationToken);
+
+        var error = await Assert.ThrowsAsync<VaultException>(() => vault.AddAsync(entry, cancellationToken));
+
+        Assert.Equal(VaultErrorCode.DuplicateEntry, error.Code);
+        Assert.Empty(vault.Search(null));
+    }
+
+    [Fact]
+    public async Task A_change_is_dated_after_the_previous_one_even_when_the_clock_is_behind()
+    {
+        var cancellationToken = Xunit.TestContext.Current.CancellationToken;
+        var storage = new MemoryVaultStorage();
+        var future = DateTimeOffset.UtcNow.AddDays(1);
+        var (updated, deleted) = (NewEntry("Updated") with { UpdatedAt = future }, NewEntry("Deleted") with { UpdatedAt = future });
+        var content = JsonSerializer.Serialize(new[] { updated, deleted }, JsonSerializerOptions.Web);
+        await storage.SaveAsync(TestCryptoService.Seal(content), cancellationToken);
+        var vault = await OpenVaultAsync(storage);
+
+        await vault.UpdateAsync(updated, cancellationToken);
+        await vault.DeleteAsync(deleted.Id, cancellationToken);
+
+        Assert.True(vault.Find(updated.Id)!.UpdatedAt > future);
+        var stored = ReadStored(TestCryptoService.Unseal((await storage.LoadAsync(cancellationToken))!));
+        Assert.True(stored.GetProperty("deleted")[0].GetProperty("deletedAt").GetDateTimeOffset() > future);
+    }
+
+    [Fact]
     public async Task An_import_replaces_the_stored_vault_and_unlocks_it()
     {
         var cancellationToken = Xunit.TestContext.Current.CancellationToken;
@@ -279,6 +335,11 @@ public sealed class VaultServiceTests
         Assert.Equal(VaultErrorCode.StorageFailed, error.Code);
         Assert.Equal(before, vault.Search(null));
         Assert.Equal(stored, await storage.LoadAsync(cancellationToken));
+
+        // A deletion that failed leaves no trace either
+        storage.FailWrites = false;
+        var content = ReadStored(TestCryptoService.Unseal(await vault.ExportAsync(cancellationToken)));
+        Assert.Empty(content.GetProperty("deleted").EnumerateArray());
     }
 
     [Fact]
@@ -402,6 +463,12 @@ public sealed class VaultServiceTests
         var vault = new VaultService(storage, new TestCryptoService(), new VaultEncryptionOptions());
         await vault.UnlockAsync(Passphrase, Xunit.TestContext.Current.CancellationToken);
         return vault;
+    }
+
+    private static JsonElement ReadStored(string content)
+    {
+        using var document = JsonDocument.Parse(content);
+        return document.RootElement.Clone();
     }
 
     private static PasswordEntry NewEntry(string label)

@@ -11,7 +11,7 @@ public sealed class VaultService
     private readonly IVaultStorage _storage;
     private readonly ICryptoService _crypto;
     private readonly int _iterations;
-    private List<PasswordEntry>? _entries;
+    private VaultPayload? _content;
     // Handle of the key of the open vault, held by the encryption service
     private string? _keyHandle;
     // The stored vault as this instance last read or wrote it: a save is refused when the storage holds another one
@@ -48,7 +48,7 @@ public sealed class VaultService
     /// <summary>
     /// Gets whether the entries are decrypted in memory.
     /// </summary>
-    public bool IsUnlocked => _entries is not null && _keyHandle is not null;
+    public bool IsUnlocked => _content is not null && _keyHandle is not null;
 
     /// <summary>
     /// Search the entries, ignoring case and accents; passwords are never searched.
@@ -59,7 +59,7 @@ public sealed class VaultService
     public IReadOnlyList<PasswordEntry> Search(string? query)
     {
         EnsureUnlocked();
-        return PasswordEntrySearch.Filter(_entries!, query);
+        return PasswordEntrySearch.Filter(_content!.Entries, query);
     }
 
     /// <summary>
@@ -71,7 +71,7 @@ public sealed class VaultService
     public PasswordEntry? Find(Guid id)
     {
         EnsureUnlocked();
-        return _entries!.FirstOrDefault(entry => entry.Id == id);
+        return _content!.Entries.FirstOrDefault(entry => entry.Id == id);
     }
 
     /// <summary>
@@ -95,14 +95,14 @@ public sealed class VaultService
             }
 
             SetKey(await _crypto.CreateKeyAsync(password, _iterations, cancellationToken));
-            _entries = [];
+            _content = VaultPayload.CreateEmpty();
             try
             {
                 await SaveAsync(cancellationToken);
             }
             catch
             {
-                _entries = null;
+                _content = null;
                 SetKey(null);
                 throw;
             }
@@ -111,9 +111,9 @@ public sealed class VaultService
             return;
         }
 
-        var (keyHandle, entries) = await OpenFileAsync(encryptedFile, password, cancellationToken);
+        var (keyHandle, content) = await OpenFileAsync(encryptedFile, password, cancellationToken);
         SetKey(keyHandle);
-        _entries = entries;
+        _content = content;
         _storedFile = encryptedFile;
         StateChanged?.Invoke();
     }
@@ -123,13 +123,13 @@ public sealed class VaultService
     /// </summary>
     /// <param name="entry">The new entry.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <exception cref="VaultException">The entry is invalid or already exists, or the vault cannot be stored: the entry is then not added.</exception>
+    /// <exception cref="VaultException">The entry is invalid, its identifier is or was already used, or the vault cannot be stored: the entry is then not added.</exception>
     public async Task AddAsync(PasswordEntry entry, CancellationToken cancellationToken = default)
     {
         EnsureUnlocked();
-        var entries = _entries!;
+        var entries = _content!.Entries;
         ValidateEntry(entry);
-        if (entries.Any(existing => existing.Id == entry.Id))
+        if (entries.Any(existing => existing.Id == entry.Id) || _content.Deleted.Any(deletion => deletion.Id == entry.Id))
         {
             throw new VaultException(VaultErrorCode.DuplicateEntry);
         }
@@ -150,24 +150,24 @@ public sealed class VaultService
     {
         EnsureUnlocked();
         ValidateEntry(entry);
-        var index = _entries!.FindIndex(existing => existing.Id == entry.Id);
+        var entries = _content!.Entries;
+        var index = entries.FindIndex(existing => existing.Id == entry.Id);
         if (index < 0)
         {
             throw new VaultException(VaultErrorCode.EntryNotFound);
         }
 
-        var entries = _entries;
         var previousEntry = entries[index];
         entries[index] = entry with
         {
             CreatedAt = previousEntry.CreatedAt,
-            UpdatedAt = DateTimeOffset.UtcNow
+            UpdatedAt = GetDateAfter(previousEntry.UpdatedAt)
         };
         await SaveChangesAsync(() => entries[index] = previousEntry, cancellationToken);
     }
 
     /// <summary>
-    /// Delete an entry and store the vault; nothing happens to the entries when it does not exist.
+    /// Delete an entry and store the vault, which keeps the date of the deletion; nothing changes when the entry does not exist.
     /// </summary>
     /// <param name="id">The identifier of the entry.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -175,15 +175,23 @@ public sealed class VaultService
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
         EnsureUnlocked();
-        var entries = _entries!;
+        var (entries, deleted) = (_content!.Entries, _content.Deleted);
+        if (Find(id) is not { } entry)
+        {
+            return;
+        }
+
         var previousEntries = entries.ToList();
-        entries.RemoveAll(entry => entry.Id == id);
+        var deletion = new DeletedEntry(id, GetDateAfter(entry.UpdatedAt));
+        entries.Remove(entry);
+        deleted.Add(deletion);
         await SaveChangesAsync(
             () =>
             {
                 // The list itself is restored: the entries must not come back when the vault was locked in the meantime
                 entries.Clear();
                 entries.AddRange(previousEntries);
+                deleted.Remove(deletion);
             },
             cancellationToken);
     }
@@ -213,9 +221,9 @@ public sealed class VaultService
     /// <returns>The number of entries of the backup.</returns>
     public async Task<int> VerifyImportAsync(string encryptedFileJson, string password, CancellationToken cancellationToken = default)
     {
-        var (keyHandle, entries) = await OpenFileAsync(encryptedFileJson, password, cancellationToken);
+        var (keyHandle, content) = await OpenFileAsync(encryptedFileJson, password, cancellationToken);
         _crypto.ForgetKey(keyHandle);
-        return entries.Count;
+        return content.Entries.Count;
     }
 
     /// <summary>
@@ -226,7 +234,7 @@ public sealed class VaultService
     /// <param name="cancellationToken">The cancellation token.</param>
     public async Task ImportAsync(string encryptedFileJson, string password, CancellationToken cancellationToken = default)
     {
-        var (keyHandle, entries) = await OpenFileAsync(encryptedFileJson, password, cancellationToken);
+        var (keyHandle, content) = await OpenFileAsync(encryptedFileJson, password, cancellationToken);
         try
         {
             await _storage.SaveAsync(encryptedFileJson, cancellationToken);
@@ -238,7 +246,7 @@ public sealed class VaultService
         }
 
         SetKey(keyHandle);
-        _entries = entries;
+        _content = content;
         _storedFile = encryptedFileJson;
         StateChanged?.Invoke();
     }
@@ -248,7 +256,7 @@ public sealed class VaultService
     /// </summary>
     public void Lock()
     {
-        _entries = null;
+        _content = null;
         SetKey(null);
         _storedFile = null;
         StateChanged?.Invoke();
@@ -257,7 +265,7 @@ public sealed class VaultService
     private async Task SaveAsync(CancellationToken cancellationToken)
     {
         EnsureUnlocked();
-        var plaintext = VaultPayload.Serialize(_entries!);
+        var plaintext = _content!.Serialize();
         // Kept here: a save already started ends normally when the vault is locked in the meantime
         var keyHandle = _keyHandle!;
         var storedFile = _storedFile;
@@ -310,14 +318,14 @@ public sealed class VaultService
             if (storedFile is not null && _keyHandle is { } keyHandle)
             {
                 var plaintext = await _crypto.DecryptAsync(keyHandle, storedFile, cancellationToken);
-                var entries = DeserializeEntries(plaintext);
+                var content = ReadContent(plaintext);
                 if (_keyHandle != keyHandle)
                 {
                     // Locked while reading: the entries must not come back
                     return;
                 }
 
-                _entries = entries;
+                _content = content;
                 _storedFile = storedFile;
                 StateChanged?.Invoke();
                 return;
@@ -337,8 +345,8 @@ public sealed class VaultService
     /// <param name="encryptedFileJson">The encrypted file.</param>
     /// <param name="password">The passphrase of the file.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The handle of the key, to give to <see cref="SetKey"/> or to release, and the entries.</returns>
-    private async Task<(string KeyHandle, List<PasswordEntry> Entries)> OpenFileAsync(string encryptedFileJson, string password, CancellationToken cancellationToken)
+    /// <returns>The handle of the key, to give to <see cref="SetKey"/> or to release, and the content.</returns>
+    private async Task<(string KeyHandle, VaultPayload Content)> OpenFileAsync(string encryptedFileJson, string password, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(password);
         ArgumentException.ThrowIfNullOrWhiteSpace(encryptedFileJson);
@@ -346,7 +354,7 @@ public sealed class VaultService
         var opened = await _crypto.OpenAsync(encryptedFileJson, password, _iterations, cancellationToken);
         try
         {
-            return (opened.KeyHandle, DeserializeEntries(opened.PlaintextJson));
+            return (opened.KeyHandle, ReadContent(opened.PlaintextJson));
         }
         catch
         {
@@ -377,11 +385,24 @@ public sealed class VaultService
         }
     }
 
-    private static List<PasswordEntry> DeserializeEntries(string plaintext)
+    /// <summary>
+    /// Get the date of a change: the current date, or just after the previous change when the clock is behind
+    /// (another device may have a wrong one), so that the last change always has the latest date.
+    /// </summary>
+    /// <param name="previousDate">The date of the previous change.</param>
+    /// <returns>The date of the new change.</returns>
+    private static DateTimeOffset GetDateAfter(DateTimeOffset previousDate)
     {
-        var entries = VaultPayload.Deserialize(plaintext);
+        var now = DateTimeOffset.UtcNow;
+        return now > previousDate ? now : previousDate.AddTicks(1);
+    }
+
+    private static VaultPayload ReadContent(string plaintext)
+    {
+        var content = VaultPayload.Deserialize(plaintext);
+        // An identifier is only used once, by an entry or by a deletion
         var ids = new HashSet<Guid>();
-        foreach (var entry in entries)
+        foreach (var entry in content.Entries)
         {
             if (entry is null || !IsValidEntry(entry) || !ids.Add(entry.Id))
             {
@@ -389,7 +410,15 @@ public sealed class VaultService
             }
         }
 
-        return entries;
+        foreach (var deletion in content.Deleted)
+        {
+            if (deletion is null || deletion.Id == Guid.Empty || deletion.DeletedAt.Offset != TimeSpan.Zero || !ids.Add(deletion.Id))
+            {
+                throw new VaultException(VaultErrorCode.InvalidContent);
+            }
+        }
+
+        return content;
     }
 
     private static void ValidateEntry(PasswordEntry entry)

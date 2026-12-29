@@ -10,8 +10,8 @@ const { open } = await import("../../Client/wwwroot/js/vaultCrypto.js");
 
 const script = fileURLToPath(new URL("../../Tools/recover-vault.mjs", import.meta.url));
 const vector = name => fileURLToPath(new URL(`../Vectors/${name}`, import.meta.url));
-const { passphrase, entries } = JSON.parse(readFileSync(vector("expected.json"), "utf8"));
-const files = ["vault-content-v1.enc", "vault-content-legacy.enc"];
+const { passphrase, entries, deleted } = JSON.parse(readFileSync(vector("expected.json"), "utf8"));
+const files = ["vault-content-v2.enc", "vault-content-v1.enc", "vault-content-legacy.enc"];
 const folder = mkdtempSync(join(tmpdir(), "recover-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
 
@@ -45,6 +45,12 @@ for (const file of files) {
         assert.equal(readFileSync(output, "utf8"), "kept");
     });
 }
+
+test("the second version also holds the traces of the deleted entries", async () => {
+    const content = JSON.parse((await open(readFileSync(vector("vault-content-v2.enc"), "utf8"), passphrase, 600000)).plaintextJson);
+    assert.deepEqual(content, { version: 2, entries, deleted });
+    assert.equal((await recover([vector("vault-content-v2.enc")])).errors, "");
+});
 
 test("the script shows the entries, whatever the form of the accents of the passphrase", async () => {
     for (const form of ["NFC", "NFD"]) {
