@@ -57,8 +57,32 @@ La sortie se termine par deux lignes de `Tools/PrepareStaticSite.cs` (`index.htm
 - Il y a **un coffre par origine et par navigateur** (base IndexedDB `coffre-vault`). Le même site ouvert dans un autre navigateur, un autre profil ou sur un autre appareil a son propre coffre : passer de l'un à l'autre par export / import d'un fichier `.enc`.
 - Effacer les données du navigateur sans sauvegarde détruit le coffre local : exporter régulièrement un fichier `.enc` vers une sauvegarde indépendante.
 
+### En-têtes recommandés
+
+La « Content-Security-Policy » est déjà dans `index.html`. Trois protections ne sont possibles que par un en-tête HTTP : interdire l'affichage du coffre dans la page d'un autre site (`frame-ancestors`), imposer les types de fichiers (`nosniff`) et ne transmettre aucune adresse de provenance (`Referrer-Policy`).
+
+Nginx, dans le bloc `server` (ou dans chaque `location` qui a déjà ses propres `add_header`) :
+
+```nginx
+add_header Content-Security-Policy "frame-ancestors 'none'" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "no-referrer" always;
+```
+
+Cloudflare Pages, dans un fichier `_headers` à la racine du site publié :
+
+```text
+/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+```
+
+Avec `nosniff`, le serveur doit envoyer les bons types, en particulier `text/javascript` pour `.js` et `text/css` pour `.css`.
+
 ## Données et sécurité
 
+- La page n'exécute que les scripts du site et ne communique qu'avec lui (« Content-Security-Policy » de `Client/wwwroot/index.html`). Pour appeler un autre site, il faudrait l'ajouter à `connect-src`. Au démarrage, la console signale un `eval` bloqué dans `AuthenticationService.js` : c'est attendu et sans effet.
 - IndexedDB reçoit uniquement l'enveloppe chiffrée ; les fiches déchiffrées restent en mémoire tant que le coffre est ouvert, et disparaissent au verrouillage ou au rechargement.
 - La phrase secrète ne sert qu'à l'ouverture : elle donne une clé non extractible, gardée par le module `vaultCrypto.js` jusqu'au verrouillage. L'application ne conserve pas la phrase.
 - Web Crypto utilise PBKDF2-SHA-256, 600 000 itérations par défaut (configurables dans `Client/wwwroot/appsettings.json`), un salt de 16 octets propre à chaque coffre et AES-256-GCM avec un IV neuf de 12 octets à chaque chiffrement.

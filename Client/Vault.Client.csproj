@@ -31,12 +31,14 @@
     static files of the project as they are. Lagoon generates "index.html", "styles.css" and "icons.svg"
     in "wwwroot/_vroot" and the Lagoon server serves them at the root: without server, copy them to "obj"
     (placeholders of "index.html" replaced) and serve these copies at the root of the site.
+    The Content-Security-Policy also allows the debugging tools of "localhost" (hot reload, browser link).
   -->
   <Target Name="LagoonStandaloneDevRoot" AfterTargets="LagoonPreBuild" Condition="'$(Configuration)' == 'Debug'">
     <PropertyGroup>
       <_StandaloneDevRoot>$(IntermediateOutputPath)standalone-dev\</_StandaloneDevRoot>
       <_StandaloneDevIndex>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\wwwroot\_vroot\index.html'))</_StandaloneDevIndex>
       <_StandaloneDevIndex>$(_StandaloneDevIndex.Replace('{BASE_HREF}', '$(StandaloneBaseHref)').Replace('{APP_NAME}', '$(StandaloneAppName)'))</_StandaloneDevIndex>
+      <_StandaloneDevIndex>$(_StandaloneDevIndex.Replace("script-src 'self'", "script-src 'self' http://localhost:*").Replace("connect-src 'self'", "connect-src 'self' http://localhost:* ws://localhost:* wss://localhost:*"))</_StandaloneDevIndex>
     </PropertyGroup>
     <ItemGroup>
       <_StandaloneDevFile Include="wwwroot\_vroot\*" Exclude="wwwroot\_vroot\index*.html" />
