@@ -249,17 +249,31 @@ Files: `Docs/FORMAT.md`, `Tools/recover-vault.mjs`, `Tests/Vectors/`, `Tests/Jav
 
 ## Phase 5 — Multi-device synchronisation through the NAS (WebDAV)
 
-The app stays a static site; the NAS also exposes a WebDAV folder holding the encrypted `.enc` file. Each device keeps its local IndexedDB copy (offline use) and synchronises it with the NAS file. The NAS only ever stores the encrypted envelope. Decided 2026-12-22 (user request); export / import stays available.
+The app stays a static site; the NAS also exposes a WebDAV folder holding one encrypted `.enc` file per device. Each device keeps its local IndexedDB copy (offline use), writes only its own file, reads the others and merges the entries locally. The NAS only ever stores encrypted envelopes. Decided 2026-12-22 (user request); export / import stays available.
+
+Revised 2026-12-29 (user decisions): the "NAS" is the home router, a GL.iNet GL-AXT1800 (firmware 4.8.5) with an SD card. Synchronisation at home only; away from home the app works offline and synchronises on return. Nothing is opened to the Internet.
+
+Measured on its built-in WebDAV server: `If-Match` and `If-None-Match` are ignored (200 instead of 412) and the `ETag` stayed the same after a content change. A single shared file with conditional writes would lose data, hence one file per device. A database on the router was considered and rejected (needs a program in front of it, solves neither HTTPS nor merging).
 
 ### 5.1 NAS setup and documentation
-- [ ] Enable WebDAV on a dedicated NAS folder (Synology / QNAP WebDAV server, or Nginx `dav` / Caddy `webdav`), HTTPS only, dedicated account limited to that folder.
-- [ ] Serve the WebDAV folder under the same origin as the app (reverse proxy, e.g. `/sync/`) to avoid CORS; otherwise document the CORS headers needed (`Authorization`, `If-Match`, `ETag` exposed).
-- [ ] Readme section: setup, account, what the NAS can and cannot see.
+- [x] Enable WebDAV on a test folder of the router, HTTPS, WAN access off, dedicated account (done by the user 2026-12-29).
+- [x] Check that the folder can be listed (`PROPFIND`), with one file per device (2026-12-29: list, read, replace by a shorter file and delete all work, 5 of 5).
+- [x] Trusted HTTPS (2026-12-29): DuckDNS name resolving to the router's local address, Let's Encrypt wildcard certificate through DNS-01 with `acme.sh` 3.1.8 in its own folder (`/etc/coffre`), renewal checked every night. One sub-name per application, so that browsers keep their storage separate; the vault has its own and it must not change (the local vaults are tied to the origin). Checked on the PC.
+- [x] Check the same page on the Android phone (2026-12-29).
+- [x] Check that a renewal really replaces the certificate in use (forced 2026-12-29: new certificate served, site and router page still answer).
+- [ ] Check that the nightly task itself ran (`/etc/coffre/renouvellement.log`, from 2026-12-30).
+- [x] Serve the application from the router (2026-12-29): files on the SD card (user decision; survives a firmware update), at the root of the vault's own sub-name, only for the home network, security headers and `gzip_static`. Checked in an isolated Chrome: all files identical, install, offline start, vault created and unlocked offline.
+- [x] Only the user's own account may write in the folder of the application: anyone able to change it could capture the passphrase. The WebDAV account must not reach it. Anonymous access off, one account with write access, WebDAV account limited to its own data folder (settings checked by the user 2026-12-29). Tested with the WebDAV account: it can read the folder of the application (not secret) but cannot add, replace or delete a file there (405).
+- [x] Keep the router scripts in the repository (`Tools/Router`, 2026-12-29), with the personal settings in an ignored file and a Readme section. They were regrouped (certificate, site, check): all cases tried with stand-in programs, and the web server configuration they produce is identical to the installed one. Not run on the router in this regrouped form.
+- Router web server limits: reduced Nginx 1.26.1 without `allow`/`deny`, basic authentication, compression on the fly or Brotli; `proxy_pass`, `gzip_static` and `rewrite` are available. Its service has no working reload: use `nginx -s reload`. Our file is `conf.d/zz-coffre.conf`, so that the router's own site stays the default one.
+- [x] Relay the WebDAV folder under the origin of the application (`/sync/`, router Nginx, 2026-12-29): the WebDAV server answers 401 to an unauthenticated `OPTIONS`, so a cross-origin call would fail. Only `name.enc` files (20 MB at most) and GET, HEAD, PUT, DELETE, PROPFIND pass; `Depth` is forced to 1 and `WWW-Authenticate` is hidden so that the browser does not open its own password window. Checked with the real account: list, read, replace, delete.
+- [ ] Readme section: setup and account done (2026-12-29); what the NAS can and cannot see, once the synchronisation exists.
 
-### 5.2 Remote storage with conditional writes
-- [ ] `WebDavVaultStorage` (Client): `GET` returns the file and its `ETag`; `PUT` with `If-Match` (or `If-None-Match: *` for the first upload); `412 Precondition Failed` = changed on another device. Reuse the compare-and-swap of 1.4 (`ReplaceAsync`): remote conflict → `VaultErrorCode.ModifiedElsewhere`, reload, redo.
+### 5.2 Remote storage, one file per device
+- [ ] `WebDavVaultStorage` (Client): list the folder, read every `.enc`, write only the file of this device. No reliance on `ETag`. A damaged or partial file (interrupted write) is ignored and reported, never merged.
+- [ ] File name: device name suggested from the browser (e.g. `Windows-Edge`; the computer name is not readable), editable once, plus a short random code (`PC-bureau-7f3a.enc`). The name is visible on the NAS.
 - [ ] Keep IndexedDB as the local copy: unlock and work offline from it; push the local changes and pull the remote ones when the NAS is reachable (on unlock, after each save, on "Synchroniser").
-- [ ] Track the last synchronised `ETag` locally to know whether the local copy, the remote file or both changed since the last sync.
+- [ ] Track locally whether the file of this device is up to date on the NAS.
 - [ ] Network errors never block local work: the sync state is shown (synchronised / pending / conflict / NAS unreachable).
 
 ### 5.3 Settings and credentials
@@ -268,13 +282,14 @@ The app stays a static site; the NAS also exposes a WebDAV folder holding the en
 - [ ] Never log URLs with credentials or response bodies.
 
 ### 5.4 Conflict handling
-- [ ] First version: no merge. On conflict, reload the remote vault and let the user redo the change (same behaviour as two tabs, 1.4).
-- [ ] Optional later: merge entry by entry using `UpdatedAt`; requires deletion tombstones in the payload (otherwise a deleted entry comes back from another device) → depends on 3.1 (versioned payload).
-- [ ] Passphrase changed on another device (import): the local vault can no longer open the remote file → lock and ask for the new passphrase; never overwrite the remote file in that case.
+- [ ] Merge entry by entry using `UpdatedAt`, with deletion tombstones in the payload (new content version, see 3.1 and `Docs/FORMAT.md`). Same entry changed on two devices: the most recent wins, the other version stays viewable.
+- [ ] Device clocks may differ: define how a wrong clock is handled.
+- [ ] A device no longer used: how its file and the old tombstones are removed.
+- [ ] Passphrase changed on another device (import): the local vault can no longer open the remote file → ask for the new passphrase; never overwrite the files of the other devices.
 
 ### 5.5 Tests and checks
-- [ ] Unit tests with an in-memory remote storage: two devices, offline changes, conflict, remote passphrase change.
-- [ ] Manual check on the NAS: PC + phone, offline change then sync, simultaneous changes (conflict message), NAS unreachable.
+- [ ] Unit tests with an in-memory remote storage: two devices, offline changes, same entry changed twice, deletion, damaged file, remote passphrase change.
+- [ ] Manual check on the NAS: PC + phone, offline change then sync, simultaneous changes, NAS unreachable.
 
 Files: `Core/VaultContracts.cs`, `Core/VaultService.cs`, new `Client/Services/WebDavVaultStorage.cs`, sync settings page / component, `Client/Dico.xml`, `Readme.md`, `Tests/Core`.
 
