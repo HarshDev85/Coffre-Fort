@@ -16,6 +16,7 @@ public static class VaultErrors
         ("VAULT_INVALID_FILE", VaultErrorCode.InvalidFile),
         ("VAULT_UNSUPPORTED_FORMAT", VaultErrorCode.UnsupportedFormat),
         ("VAULT_DECRYPTION_FAILED", VaultErrorCode.DecryptionFailed),
+        ("VAULT_LOCKED", VaultErrorCode.Locked),
         ("VAULT_CRYPTO_UNAVAILABLE", VaultErrorCode.CryptoUnavailable),
         ("VAULT_STORAGE_UNAVAILABLE", VaultErrorCode.StorageUnavailable),
         ("VAULT_STORAGE_FAILED", VaultErrorCode.StorageFailed)

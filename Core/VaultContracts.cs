@@ -25,38 +25,66 @@ public sealed class VaultEncryptionOptions
 }
 
 /// <summary>
+/// A file opened with its passphrase.
+/// </summary>
+/// <param name="KeyHandle">The handle of the key of the file, to release with <see cref="ICryptoService.ForgetKey"/>.</param>
+/// <param name="PlaintextJson">The entries, as JSON.</param>
+public sealed record OpenedVaultFile(string KeyHandle, string PlaintextJson);
+
+/// <summary>
 /// Encryption of the vault with a key derived from the passphrase.
 /// </summary>
+/// <remarks>
+/// The passphrase is only needed to get a key. The key stays inside the encryption service, which gives a handle to use it:
+/// neither the passphrase nor the key has to be kept by the caller.
+/// </remarks>
 public interface ICryptoService
 {
     /// <summary>
-    /// Encrypt the entries, with a new salt and a new initialization vector.
+    /// Create the key of a new vault, with a new salt.
     /// </summary>
-    /// <param name="plaintextJson">The entries, as JSON.</param>
     /// <param name="password">The master passphrase.</param>
-    /// <param name="updatedAt">The date written in the file.</param>
     /// <param name="iterations">The number of PBKDF2 iterations.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The encrypted file, as JSON (see <see cref="VaultFileEnvelope"/>).</returns>
-    Task<string> EncryptAsync(
-        string plaintextJson,
-        string password,
-        DateTimeOffset updatedAt,
-        int iterations = VaultEncryptionDefaults.DefaultIterations,
-        CancellationToken cancellationToken = default);
+    /// <returns>The handle of the key, to release with <see cref="ForgetKey"/>.</returns>
+    Task<string> CreateKeyAsync(string password, int iterations, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Decrypt an encrypted file.
+    /// Open an encrypted file with its passphrase and keep its key.
     /// </summary>
-    /// <param name="encryptedFileJson">The encrypted file, as JSON.</param>
+    /// <param name="encryptedFileJson">The encrypted file, as JSON (see <see cref="VaultFileEnvelope"/>).</param>
     /// <param name="password">The passphrase of the file.</param>
+    /// <param name="iterations">The number of PBKDF2 iterations wanted for the next encryptions; a file already using more keeps its own number.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The entries and the handle of the key.</returns>
+    /// <exception cref="VaultException">The file is invalid or altered, or the passphrase is wrong: no key is kept.</exception>
+    Task<OpenedVaultFile> OpenAsync(string encryptedFileJson, string password, int iterations, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Encrypt the entries with a kept key, with a new initialization vector.
+    /// </summary>
+    /// <param name="keyHandle">The handle of the key.</param>
+    /// <param name="plaintextJson">The entries, as JSON.</param>
+    /// <param name="updatedAt">The date written in the file.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The encrypted file, as JSON (see <see cref="VaultFileEnvelope"/>).</returns>
+    Task<string> EncryptAsync(string keyHandle, string plaintextJson, DateTimeOffset updatedAt, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Decrypt an encrypted file with a kept key.
+    /// </summary>
+    /// <param name="keyHandle">The handle of the key.</param>
+    /// <param name="encryptedFileJson">The encrypted file, as JSON.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The entries, as JSON.</returns>
-    /// <exception cref="VaultException">The file is invalid or altered, or the passphrase is wrong.</exception>
-    Task<string> DecryptAsync(
-        string encryptedFileJson,
-        string password,
-        CancellationToken cancellationToken = default);
+    /// <exception cref="VaultException">The file is invalid or altered, or was encrypted with another key.</exception>
+    Task<string> DecryptAsync(string keyHandle, string encryptedFileJson, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Release a key: it can no longer be used. Nothing happens when it is already released.
+    /// </summary>
+    /// <param name="keyHandle">The handle of the key.</param>
+    void ForgetKey(string keyHandle);
 }
 
 /// <summary>

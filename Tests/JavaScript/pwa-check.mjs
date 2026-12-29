@@ -73,6 +73,9 @@ try {
   result.offlineCreated = await waitFor("document.body.innerText.includes('Nouvelle fiche')", 30000);
   await send("Page.reload", { ignoreCache: false });
   result.offlineReloadShowsUnlock = await waitFor("document.body.innerText.includes('Ouvrir votre coffre')", 60000);
+  await type(0, "Offline-Test-Phrase-1");
+  await click("[...document.querySelectorAll('button')].find(b => b.textContent.includes('Déverrouiller'))");
+  result.offlineUnlocked = await waitFor("document.body.innerText.includes('Nouvelle fiche')", 30000);
   await sleep(1500);
   result.offlineConsoleErrors = events.slice(before)
     .filter(e => (e.method === "Runtime.exceptionThrown") || (e.method === "Log.entryAdded" && e.params.entry.level === "error") || (e.method === "Runtime.consoleAPICalled" && e.params.type === "error"))

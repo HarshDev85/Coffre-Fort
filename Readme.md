@@ -56,8 +56,9 @@ La sortie se termine par deux lignes de `Tools/PrepareStaticSite.cs` (`index.htm
 
 ## Données et sécurité
 
-- IndexedDB reçoit uniquement l'enveloppe chiffrée ; les fiches déchiffrées et la phrase secrète restent en mémoire pendant le déverrouillage, et disparaissent au verrouillage ou au rechargement.
-- Web Crypto utilise PBKDF2-SHA-256, 600 000 itérations par défaut (configurables dans `Client/wwwroot/appsettings.json`), un salt de 16 octets et AES-256-GCM avec un IV neuf de 12 octets à chaque chiffrement.
+- IndexedDB reçoit uniquement l'enveloppe chiffrée ; les fiches déchiffrées restent en mémoire tant que le coffre est ouvert, et disparaissent au verrouillage ou au rechargement.
+- La phrase secrète ne sert qu'à l'ouverture : elle donne une clé non extractible, gardée par le module `vaultCrypto.js` jusqu'au verrouillage. L'application ne conserve pas la phrase.
+- Web Crypto utilise PBKDF2-SHA-256, 600 000 itérations par défaut (configurables dans `Client/wwwroot/appsettings.json`), un salt de 16 octets propre à chaque coffre et AES-256-GCM avec un IV neuf de 12 octets à chaque chiffrement.
 - Le fichier `.enc` n'expose que les métadonnées KDF / cipher / date ; les fiches sont dans le ciphertext authentifié.
 - La recherche ignore casse et accents et ne porte que sur le nom, l'identifiant, l'adresse web et la description, jamais sur le mot de passe.
 - La phrase secrète n'est ni enregistrée ni envoyée à un service : si elle est oubliée, le coffre ne peut pas être ouvert. Choisir une phrase longue et unique.
@@ -73,7 +74,7 @@ node --test Tests/JavaScript/vaultCrypto.test.mjs
 ```
 
 - Les tests .NET couvrent la recherche (dont l'exclusion du mot de passe), la politique de phrase secrète, le verrouillage et la persistance, la vérification d'un import sans effet de bord, et les conflits entre deux onglets.
-- Les tests Node couvrent le format crypto, le round-trip, la fraîcheur du salt / IV et le rejet des altérations.
+- Les tests Node couvrent le format crypto, le round-trip, le salt fixe et l'IV neuf à chaque enregistrement, la clé non extractible et sa libération, et le rejet des altérations.
 
 Vérification du site publié (service worker, cache, installabilité, démarrage et création d'un coffre hors ligne), dans un Chrome headless isolé avec un profil temporaire :
 

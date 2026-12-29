@@ -4,6 +4,12 @@ const maximumIterations = 5000000;
 const maximumEnvelopeLength = 20 * 1024 * 1024;
 
 /**
+ * Keys of the open vaults, by handle. A key is not extractable and never leaves this module: the callers only get its handle.
+ * @type {Map<string, { key: CryptoKey, salt: string, iterations: number }>}
+ */
+const keys = new Map();
+
+/**
  * Stable error codes, mapped to translated messages by the .NET layer (WebCryptoService).
  * Error messages never contain sensitive data.
  */
@@ -12,6 +18,7 @@ export const errorCodes = Object.freeze({
     unsupportedFormat: "VAULT_UNSUPPORTED_FORMAT",
     invalidParameters: "VAULT_INVALID_PARAMETERS",
     decryptionFailed: "VAULT_DECRYPTION_FAILED",
+    locked: "VAULT_LOCKED",
     cryptoUnavailable: "VAULT_CRYPTO_UNAVAILABLE"
 });
 
@@ -69,7 +76,7 @@ function validateEnvelope(envelope) {
     return { salt, iv, ciphertext };
 }
 
-async function deriveKey(password, salt, iterations, usage) {
+async function deriveKey(password, salt, iterations) {
     const material = await crypto.subtle.importKey(
         "raw",
         encoder.encode(password),
@@ -81,7 +88,7 @@ async function deriveKey(password, salt, iterations, usage) {
         material,
         { name: "AES-GCM", length: 256 },
         false,
-        [usage]);
+        ["encrypt", "decrypt"]);
 }
 
 function additionalData(envelope) {
@@ -96,54 +103,10 @@ function additionalData(envelope) {
     ].join("|"));
 }
 
-/**
- * Encrypt a text with a key derived from the passphrase, with a new salt and a new IV.
- * @param {string} plaintextJson The text to encrypt.
- * @param {string} password The passphrase.
- * @param {string} updatedAt The date written in the file (ISO 8601, UTC).
- * @param {number} iterations The number of PBKDF2 iterations.
- * @returns {Promise<string>} The encrypted file, as JSON.
- */
-export async function encrypt(plaintextJson, password, updatedAt, iterations) {
-    if (typeof plaintextJson !== "string" || typeof password !== "string" || password.length === 0 ||
-        !Number.isInteger(iterations) || iterations < minimumIterations || iterations > maximumIterations) {
-        throw fail(errorCodes.invalidParameters);
-    }
-    ensureCrypto();
-
-    const salt = crypto.getRandomValues(new Uint8Array(16));
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const envelope = {
-        schemaVersion: 1,
-        kdf: "PBKDF2-SHA256",
-        iterations,
-        salt: toBase64(salt),
-        cipher: "AES-256-GCM",
-        iv: toBase64(iv),
-        ciphertext: "",
-        updatedAt
-    };
-    const key = await deriveKey(password, salt, iterations, "encrypt");
-    const ciphertext = await crypto.subtle.encrypt(
-        { name: "AES-GCM", iv, additionalData: additionalData(envelope), tagLength: 128 },
-        key,
-        encoder.encode(plaintextJson));
-    envelope.ciphertext = toBase64(new Uint8Array(ciphertext));
-    return JSON.stringify(envelope);
-}
-
-/**
- * Decrypt a file; its metadata is authenticated with its content.
- * @param {string} encryptedFileJson The encrypted file, as JSON.
- * @param {string} password The passphrase of the file.
- * @returns {Promise<string>} The decrypted text.
- */
-export async function decrypt(encryptedFileJson, password) {
-    if (typeof encryptedFileJson !== "string" || encryptedFileJson.length > maximumEnvelopeLength ||
-        typeof password !== "string" || password.length === 0) {
+function parseEnvelope(encryptedFileJson) {
+    if (typeof encryptedFileJson !== "string" || encryptedFileJson.length > maximumEnvelopeLength) {
         throw fail(errorCodes.invalidFile);
     }
-    ensureCrypto();
 
     let envelope;
     try {
@@ -151,9 +114,17 @@ export async function decrypt(encryptedFileJson, password) {
     } catch {
         throw fail(errorCodes.invalidFile);
     }
+    return { envelope, ...validateEnvelope(envelope) };
+}
 
-    const { salt, iv, ciphertext } = validateEnvelope(envelope);
-    const key = await deriveKey(password, salt, envelope.iterations, "decrypt");
+function validateKeyParameters(password, iterations) {
+    if (typeof password !== "string" || password.length === 0 ||
+        !Number.isInteger(iterations) || iterations < minimumIterations || iterations > maximumIterations) {
+        throw fail(errorCodes.invalidParameters);
+    }
+}
+
+async function decryptEnvelope(key, { envelope, iv, ciphertext }) {
     try {
         const plaintext = await crypto.subtle.decrypt(
             { name: "AES-GCM", iv, additionalData: additionalData(envelope), tagLength: 128 },
@@ -163,4 +134,106 @@ export async function decrypt(encryptedFileJson, password) {
     } catch {
         throw fail(errorCodes.decryptionFailed);
     }
+}
+
+function keepKey(key, salt, iterations) {
+    const keyHandle = crypto.randomUUID();
+    keys.set(keyHandle, { key, salt, iterations });
+    return keyHandle;
+}
+
+function getKey(keyHandle) {
+    const entry = keys.get(keyHandle);
+    if (!entry) {
+        throw fail(errorCodes.locked);
+    }
+    return entry;
+}
+
+/**
+ * Create the key of a new vault, with a new salt. The salt is then the same for every encryption with this key.
+ * @param {string} password The passphrase.
+ * @param {number} iterations The number of PBKDF2 iterations.
+ * @returns {Promise<string>} The handle of the key, to release with `forget`.
+ */
+export async function createKey(password, iterations) {
+    validateKeyParameters(password, iterations);
+    ensureCrypto();
+
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    return keepKey(await deriveKey(password, salt, iterations), toBase64(salt), iterations);
+}
+
+/**
+ * Open a file with its passphrase and keep its key. When the file uses fewer iterations than asked, the kept key
+ * uses the higher number: the vault is upgraded by its next encryption.
+ * @param {string} encryptedFileJson The encrypted file, as JSON.
+ * @param {string} password The passphrase of the file.
+ * @param {number} iterations The number of PBKDF2 iterations wanted for the next encryptions.
+ * @returns {Promise<{ keyHandle: string, plaintextJson: string }>} The handle of the key, to release with `forget`, and the decrypted text.
+ */
+export async function open(encryptedFileJson, password, iterations) {
+    validateKeyParameters(password, iterations);
+    ensureCrypto();
+
+    const file = parseEnvelope(encryptedFileJson);
+    const { envelope, salt } = file;
+    let key = await deriveKey(password, salt, envelope.iterations);
+    const plaintextJson = await decryptEnvelope(key, file);
+    const keyIterations = Math.max(envelope.iterations, iterations);
+    if (keyIterations !== envelope.iterations) {
+        key = await deriveKey(password, salt, keyIterations);
+    }
+    return { keyHandle: keepKey(key, envelope.salt, keyIterations), plaintextJson };
+}
+
+/**
+ * Encrypt a text with a kept key, with a new IV.
+ * @param {string} keyHandle The handle of the key.
+ * @param {string} plaintextJson The text to encrypt.
+ * @param {string} updatedAt The date written in the file (ISO 8601, UTC).
+ * @returns {Promise<string>} The encrypted file, as JSON.
+ */
+export async function encrypt(keyHandle, plaintextJson, updatedAt) {
+    if (typeof plaintextJson !== "string") {
+        throw fail(errorCodes.invalidParameters);
+    }
+
+    const { key, salt, iterations } = getKey(keyHandle);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const envelope = {
+        schemaVersion: 1,
+        kdf: "PBKDF2-SHA256",
+        iterations,
+        salt,
+        cipher: "AES-256-GCM",
+        iv: toBase64(iv),
+        ciphertext: "",
+        updatedAt
+    };
+    const ciphertext = await crypto.subtle.encrypt(
+        { name: "AES-GCM", iv, additionalData: additionalData(envelope), tagLength: 128 },
+        key,
+        encoder.encode(plaintextJson));
+    envelope.ciphertext = toBase64(new Uint8Array(ciphertext));
+    return JSON.stringify(envelope);
+}
+
+/**
+ * Decrypt a file with a kept key; it fails when the file was encrypted with another passphrase or another salt.
+ * @param {string} keyHandle The handle of the key.
+ * @param {string} encryptedFileJson The encrypted file, as JSON.
+ * @returns {Promise<string>} The decrypted text.
+ */
+export async function decrypt(keyHandle, encryptedFileJson) {
+    const { key } = getKey(keyHandle);
+    return decryptEnvelope(key, parseEnvelope(encryptedFileJson));
+}
+
+/**
+ * Release a kept key: it can no longer be used. Nothing happens when it is already released.
+ * @param {string} keyHandle The handle of the key.
+ */
+export function forget(keyHandle) {
+    keys.delete(keyHandle);
 }

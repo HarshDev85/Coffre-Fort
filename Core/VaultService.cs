@@ -3,8 +3,11 @@
 namespace Vault.Core;
 
 /// <summary>
-/// The vault: unlocking, entries and backups. Decrypted entries and passphrase are only kept in memory, until <see cref="Lock"/>.
+/// The vault: unlocking, entries and backups. Decrypted entries are only kept in memory, until <see cref="Lock"/>.
 /// </summary>
+/// <remarks>
+/// The passphrase is never kept: it gives a key, held by the encryption service and released when the vault is locked.
+/// </remarks>
 public sealed class VaultService
 {
     private static readonly JsonSerializerOptions _jsonOptions = new(JsonSerializerDefaults.Web);
@@ -12,7 +15,8 @@ public sealed class VaultService
     private readonly ICryptoService _crypto;
     private readonly int _iterations;
     private List<PasswordEntry>? _entries;
-    private string? _masterPassword;
+    // Handle of the key of the open vault, held by the encryption service
+    private string? _keyHandle;
     // The stored vault as this instance last read or wrote it: a save is refused when the storage holds another one
     private string? _storedFile;
 
@@ -47,7 +51,7 @@ public sealed class VaultService
     /// <summary>
     /// Gets whether the entries are decrypted in memory.
     /// </summary>
-    public bool IsUnlocked => _entries is not null && _masterPassword is not null;
+    public bool IsUnlocked => _entries is not null && _keyHandle is not null;
 
     /// <summary>
     /// Search the entries, ignoring case and accents; passwords are never searched.
@@ -93,8 +97,8 @@ public sealed class VaultService
                 throw new VaultException(VaultErrorCode.PassphraseTooShort);
             }
 
+            SetKey(await _crypto.CreateKeyAsync(password, _iterations, cancellationToken));
             _entries = [];
-            _masterPassword = password;
             try
             {
                 await SaveAsync(cancellationToken);
@@ -102,7 +106,7 @@ public sealed class VaultService
             catch
             {
                 _entries = null;
-                _masterPassword = null;
+                SetKey(null);
                 throw;
             }
 
@@ -110,10 +114,9 @@ public sealed class VaultService
             return;
         }
 
-        var plaintext = await _crypto.DecryptAsync(encryptedFile, password, cancellationToken);
-        var entries = DeserializeEntries(plaintext);
+        var (keyHandle, entries) = await OpenFileAsync(encryptedFile, password, cancellationToken);
+        SetKey(keyHandle);
         _entries = entries;
-        _masterPassword = password;
         _storedFile = encryptedFile;
         StateChanged?.Invoke();
     }
@@ -178,7 +181,14 @@ public sealed class VaultService
         var entries = _entries!;
         var previousEntries = entries.ToList();
         entries.RemoveAll(entry => entry.Id == id);
-        await SaveChangesAsync(() => _entries = previousEntries, cancellationToken);
+        await SaveChangesAsync(
+            () =>
+            {
+                // The list itself is restored: the entries must not come back when the vault was locked in the meantime
+                entries.Clear();
+                entries.AddRange(previousEntries);
+            },
+            cancellationToken);
     }
 
     /// <summary>
@@ -206,7 +216,8 @@ public sealed class VaultService
     /// <returns>The number of entries of the backup.</returns>
     public async Task<int> VerifyImportAsync(string encryptedFileJson, string password, CancellationToken cancellationToken = default)
     {
-        var entries = await ReadBackupAsync(encryptedFileJson, password, cancellationToken);
+        var (keyHandle, entries) = await OpenFileAsync(encryptedFileJson, password, cancellationToken);
+        _crypto.ForgetKey(keyHandle);
         return entries.Count;
     }
 
@@ -218,22 +229,30 @@ public sealed class VaultService
     /// <param name="cancellationToken">The cancellation token.</param>
     public async Task ImportAsync(string encryptedFileJson, string password, CancellationToken cancellationToken = default)
     {
-        var entries = await ReadBackupAsync(encryptedFileJson, password, cancellationToken);
+        var (keyHandle, entries) = await OpenFileAsync(encryptedFileJson, password, cancellationToken);
+        try
+        {
+            await _storage.SaveAsync(encryptedFileJson, cancellationToken);
+        }
+        catch
+        {
+            _crypto.ForgetKey(keyHandle);
+            throw;
+        }
 
-        await _storage.SaveAsync(encryptedFileJson, cancellationToken);
+        SetKey(keyHandle);
         _entries = entries;
-        _masterPassword = password;
         _storedFile = encryptedFileJson;
         StateChanged?.Invoke();
     }
 
     /// <summary>
-    /// Lock the vault: the decrypted entries and the passphrase are released from memory.
+    /// Lock the vault: the decrypted entries and the key are released from memory.
     /// </summary>
     public void Lock()
     {
         _entries = null;
-        _masterPassword = null;
+        SetKey(null);
         _storedFile = null;
         StateChanged?.Invoke();
     }
@@ -242,12 +261,7 @@ public sealed class VaultService
     {
         EnsureUnlocked();
         var plaintext = JsonSerializer.Serialize(_entries, _jsonOptions);
-        var encryptedFile = await _crypto.EncryptAsync(
-            plaintext,
-            _masterPassword!,
-            DateTimeOffset.UtcNow,
-            _iterations,
-            cancellationToken);
+        var encryptedFile = await _crypto.EncryptAsync(_keyHandle!, plaintext, DateTimeOffset.UtcNow, cancellationToken);
         if (!await _storage.ReplaceAsync(_storedFile, encryptedFile, cancellationToken))
         {
             throw new VaultException(VaultErrorCode.ModifiedElsewhere);
@@ -281,8 +295,8 @@ public sealed class VaultService
     }
 
     /// <summary>
-    /// Read again the stored vault with the current passphrase; lock the vault when it is gone or can no longer be
-    /// opened with it (replaced by an import with another passphrase).
+    /// Read again the stored vault with the current key; lock the vault when it is gone or can no longer be opened
+    /// with it (replaced by an import: another passphrase or another salt).
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     private async Task ReloadAsync(CancellationToken cancellationToken)
@@ -290,10 +304,17 @@ public sealed class VaultService
         try
         {
             var storedFile = await _storage.LoadAsync(cancellationToken);
-            if (storedFile is not null)
+            if (storedFile is not null && _keyHandle is { } keyHandle)
             {
-                var plaintext = await _crypto.DecryptAsync(storedFile, _masterPassword!, cancellationToken);
-                _entries = DeserializeEntries(plaintext);
+                var plaintext = await _crypto.DecryptAsync(keyHandle, storedFile, cancellationToken);
+                var entries = DeserializeEntries(plaintext);
+                if (_keyHandle != keyHandle)
+                {
+                    // Locked while reading: the entries must not come back
+                    return;
+                }
+
+                _entries = entries;
                 _storedFile = storedFile;
                 StateChanged?.Invoke();
                 return;
@@ -307,13 +328,42 @@ public sealed class VaultService
         Lock();
     }
 
-    private async Task<List<PasswordEntry>> ReadBackupAsync(string encryptedFileJson, string password, CancellationToken cancellationToken)
+    /// <summary>
+    /// Open a file with its passphrase; its key is only kept when its content is valid.
+    /// </summary>
+    /// <param name="encryptedFileJson">The encrypted file.</param>
+    /// <param name="password">The passphrase of the file.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The handle of the key, to give to <see cref="SetKey"/> or to release, and the entries.</returns>
+    private async Task<(string KeyHandle, List<PasswordEntry> Entries)> OpenFileAsync(string encryptedFileJson, string password, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(password);
         ArgumentException.ThrowIfNullOrWhiteSpace(encryptedFileJson);
 
-        var plaintext = await _crypto.DecryptAsync(encryptedFileJson, password, cancellationToken);
-        return DeserializeEntries(plaintext);
+        var opened = await _crypto.OpenAsync(encryptedFileJson, password, _iterations, cancellationToken);
+        try
+        {
+            return (opened.KeyHandle, DeserializeEntries(opened.PlaintextJson));
+        }
+        catch
+        {
+            _crypto.ForgetKey(opened.KeyHandle);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Replace the key of the open vault and release the previous one.
+    /// </summary>
+    /// <param name="keyHandle">The handle of the new key; <c>null</c> when the vault is locked.</param>
+    private void SetKey(string? keyHandle)
+    {
+        var previousHandle = _keyHandle;
+        _keyHandle = keyHandle;
+        if (previousHandle is not null)
+        {
+            _crypto.ForgetKey(previousHandle);
+        }
     }
 
     private void EnsureUnlocked()

@@ -43,7 +43,7 @@ public sealed class VaultServiceTests
     {
         var storage = new MemoryVaultStorage();
         var crypto = new TestCryptoService();
-        await storage.SaveAsync(await crypto.EncryptAsync("{ not json", "test master phrase", DateTimeOffset.UtcNow, cancellationToken: Xunit.TestContext.Current.CancellationToken), Xunit.TestContext.Current.CancellationToken);
+        await storage.SaveAsync(TestCryptoService.Seal("{ not json"), Xunit.TestContext.Current.CancellationToken);
         var vault = new VaultService(storage, crypto, new VaultEncryptionOptions());
 
         var exception = await Assert.ThrowsAsync<VaultException>(() => vault.UnlockAsync("test master phrase", Xunit.TestContext.Current.CancellationToken));
@@ -64,7 +64,7 @@ public sealed class VaultServiceTests
               { "id": "{{id}}", "label": "B", "password": "p", "createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z" }
             ]
             """;
-        await storage.SaveAsync(await crypto.EncryptAsync(json, "test master phrase", DateTimeOffset.UtcNow, cancellationToken: Xunit.TestContext.Current.CancellationToken), Xunit.TestContext.Current.CancellationToken);
+        await storage.SaveAsync(TestCryptoService.Seal(json), Xunit.TestContext.Current.CancellationToken);
         var vault = new VaultService(storage, crypto, new VaultEncryptionOptions());
 
         var exception = await Assert.ThrowsAsync<VaultException>(() => vault.UnlockAsync("test master phrase", Xunit.TestContext.Current.CancellationToken));
@@ -131,7 +131,7 @@ public sealed class VaultServiceTests
         var json = """
             [{ "id": "8f2b3a52-1c1e-4d43-9f3e-3f1d1b3c9a10", "label": "A", "password": "p", "createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z" }]
             """;
-        var backup = await crypto.EncryptAsync(json, "test master phrase", DateTimeOffset.UtcNow, cancellationToken: Xunit.TestContext.Current.CancellationToken);
+        var backup = TestCryptoService.Seal(json);
 
         await Assert.ThrowsAsync<CryptographicException>(() => vault.VerifyImportAsync(backup, "wrong passphrase", Xunit.TestContext.Current.CancellationToken));
         Assert.Equal(1, await vault.VerifyImportAsync(backup, "test master phrase", Xunit.TestContext.Current.CancellationToken));
@@ -296,6 +296,70 @@ public sealed class VaultServiceTests
         Assert.Equal("First", Assert.Single(vault.Search(null)).Label);
     }
 
+    [Fact]
+    public async Task The_passphrase_is_only_used_to_open_the_vault()
+    {
+        var cancellationToken = Xunit.TestContext.Current.CancellationToken;
+        var crypto = new TestCryptoService();
+        var vault = new VaultService(new MemoryVaultStorage(), crypto, new VaultEncryptionOptions());
+
+        await vault.UnlockAsync(Passphrase, cancellationToken);
+        var entry = NewEntry("Entry");
+        await vault.AddAsync(entry, cancellationToken);
+        await vault.UpdateAsync(entry with { Label = "Changed" }, cancellationToken);
+        await vault.ExportAsync(cancellationToken);
+        await vault.DeleteAsync(entry.Id, cancellationToken);
+
+        Assert.Equal(1, crypto.PassphraseUses);
+        Assert.Single(crypto.Keys);
+    }
+
+    [Fact]
+    public async Task Locking_the_vault_releases_its_key()
+    {
+        var cancellationToken = Xunit.TestContext.Current.CancellationToken;
+        var crypto = new TestCryptoService();
+        var vault = new VaultService(new MemoryVaultStorage(), crypto, new VaultEncryptionOptions());
+        await vault.UnlockAsync(Passphrase, cancellationToken);
+
+        vault.Lock();
+        Assert.Empty(crypto.Keys);
+
+        await vault.UnlockAsync(Passphrase, cancellationToken);
+        Assert.Single(crypto.Keys);
+    }
+
+    [Fact]
+    public async Task Imports_only_keep_the_key_of_the_open_vault()
+    {
+        var cancellationToken = Xunit.TestContext.Current.CancellationToken;
+        var crypto = new TestCryptoService();
+        var vault = new VaultService(new MemoryVaultStorage(), crypto, new VaultEncryptionOptions());
+        await vault.UnlockAsync(Passphrase, cancellationToken);
+        var firstKey = Assert.Single(crypto.Keys).Key;
+
+        await vault.VerifyImportAsync(TestCryptoService.Seal("[]"), Passphrase, cancellationToken);
+        await Assert.ThrowsAsync<VaultException>(() => vault.ImportAsync(TestCryptoService.Seal("{ not json"), Passphrase, cancellationToken));
+        Assert.Equal(firstKey, Assert.Single(crypto.Keys).Key);
+
+        await vault.ImportAsync(TestCryptoService.Seal("[]"), Passphrase, cancellationToken);
+        Assert.NotEqual(firstKey, Assert.Single(crypto.Keys).Key);
+        await vault.AddAsync(NewEntry("After import"), cancellationToken);
+    }
+
+    [Fact]
+    public async Task A_vault_that_cannot_be_created_keeps_no_key()
+    {
+        var cancellationToken = Xunit.TestContext.Current.CancellationToken;
+        var crypto = new TestCryptoService();
+        var vault = new VaultService(new MemoryVaultStorage { FailWrites = true }, crypto, new VaultEncryptionOptions());
+
+        await Assert.ThrowsAsync<VaultException>(() => vault.UnlockAsync(Passphrase, cancellationToken));
+
+        Assert.False(vault.IsUnlocked);
+        Assert.Empty(crypto.Keys);
+    }
+
     [Theory]
     [InlineData(VaultEncryptionDefaults.MinimumIterations - 1, false)]
     [InlineData(VaultEncryptionDefaults.MinimumIterations, true)]
@@ -378,31 +442,66 @@ public sealed class VaultServiceTests
         }
     }
 
+    /// <summary>
+    /// Readable "encryption" that follows the key handles: an operation with a released key fails.
+    /// </summary>
     private sealed class TestCryptoService : ICryptoService
     {
-        public Task<string> EncryptAsync(
-            string plaintextJson,
-            string password,
-            DateTimeOffset updatedAt,
-            int iterations = VaultEncryptionDefaults.DefaultIterations,
-            CancellationToken cancellationToken = default)
+        private const string Prefix = "test-envelope:";
+
+        public Dictionary<string, string> Keys { get; } = [];
+
+        public int PassphraseUses { get; private set; }
+
+        public static string Seal(string plaintextJson)
         {
-            var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(plaintextJson));
-            return Task.FromResult($"test-envelope:{encoded}");
+            return Prefix + Convert.ToBase64String(Encoding.UTF8.GetBytes(plaintextJson));
         }
 
-        public Task<string> DecryptAsync(
-            string encryptedFileJson,
-            string password,
-            CancellationToken cancellationToken = default)
+        public Task<string> CreateKeyAsync(string password, int iterations, CancellationToken cancellationToken = default)
         {
-            if (password != "test master phrase" || !encryptedFileJson.StartsWith("test-envelope:", StringComparison.Ordinal))
+            PassphraseUses++;
+            return Task.FromResult(KeepKey(password));
+        }
+
+        public Task<OpenedVaultFile> OpenAsync(string encryptedFileJson, string password, int iterations, CancellationToken cancellationToken = default)
+        {
+            PassphraseUses++;
+            var plaintext = Unseal(encryptedFileJson, password);
+            return Task.FromResult(new OpenedVaultFile(KeepKey(password), plaintext));
+        }
+
+        public Task<string> EncryptAsync(string keyHandle, string plaintextJson, DateTimeOffset updatedAt, CancellationToken cancellationToken = default)
+        {
+            Assert.True(Keys.ContainsKey(keyHandle));
+            return Task.FromResult(Seal(plaintextJson));
+        }
+
+        public Task<string> DecryptAsync(string keyHandle, string encryptedFileJson, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(Unseal(encryptedFileJson, Keys[keyHandle]));
+        }
+
+        public void ForgetKey(string keyHandle)
+        {
+            Keys.Remove(keyHandle);
+        }
+
+        private string KeepKey(string password)
+        {
+            var keyHandle = Guid.NewGuid().ToString();
+            Keys.Add(keyHandle, password);
+            return keyHandle;
+        }
+
+        private static string Unseal(string encryptedFileJson, string password)
+        {
+            if (password != Passphrase || !encryptedFileJson.StartsWith(Prefix, StringComparison.Ordinal))
             {
                 throw new CryptographicException("Invalid test envelope.");
             }
 
-            var encoded = encryptedFileJson["test-envelope:".Length..];
-            return Task.FromResult(Encoding.UTF8.GetString(Convert.FromBase64String(encoded)));
+            return Encoding.UTF8.GetString(Convert.FromBase64String(encryptedFileJson[Prefix.Length..]));
         }
     }
 }
