@@ -80,6 +80,18 @@ Cloudflare Pages, dans un fichier `_headers` à la racine du site publié :
 
 Avec `nosniff`, le serveur doit envoyer les bons types, en particulier `text/javascript` pour `.js` et `text/css` pour `.css`.
 
+## Récupérer une sauvegarde sans l'application
+
+`Tools/recover-vault.mjs` ouvre un fichier `.enc` avec sa phrase secrète, sans l'application ni connexion. Il ne demande que [Node.js](https://nodejs.org) :
+
+```powershell
+node Tools/recover-vault.mjs coffre-20261229.enc
+```
+
+- Les fiches s'affichent à l'écran, **mots de passe compris** : à n'utiliser que sur un ordinateur de confiance, et fermer le terminal ensuite.
+- `--output fiches.json` les écrit dans un nouveau fichier, **non chiffré** : le supprimer dès que possible.
+- Garder une copie de ce script et de `Docs/FORMAT.md` avec les sauvegardes. `Docs/FORMAT.md` décrit le format complet, pour écrire un autre outil si besoin.
+
 ## Données et sécurité
 
 - La page n'exécute que les scripts du site et ne communique qu'avec lui (« Content-Security-Policy » de `Client/wwwroot/index.html`). Pour appeler un autre site, il faudrait l'ajouter à `connect-src`. Au démarrage, la console signale un `eval` bloqué dans `AuthenticationService.js` : c'est attendu et sans effet.
@@ -99,11 +111,11 @@ Le chiffrement protège les données au repos, mais ne protège ni un appareil c
 
 ```powershell
 dotnet test Vault.sln
-node --test Tests/JavaScript/vaultCrypto.test.mjs Tests/JavaScript/vaultClipboard.test.mjs
+node --test Tests/JavaScript/vaultCrypto.test.mjs Tests/JavaScript/vaultClipboard.test.mjs Tests/JavaScript/recoverVault.test.mjs
 ```
 
 - Les tests .NET couvrent la recherche (dont l'exclusion du mot de passe), la politique de phrase secrète, le verrouillage (manuel et automatique) et la persistance, la vérification d'un import sans effet de bord, et les conflits entre deux onglets.
-- Les tests Node couvrent le format crypto, le round-trip, le salt fixe et l'IV neuf à chaque enregistrement, la clé non extractible et sa libération, et le rejet des altérations.
+- Les tests Node couvrent le format crypto, le round-trip, le salt fixe et l'IV neuf à chaque enregistrement, la clé non extractible et sa libération, et le rejet des altérations. Ils ouvrent aussi les fichiers d'exemple de `Tests/Vectors`, avec l'application et avec le script de récupération : ces fichiers ne doivent jamais être modifiés.
 
 Vérification du site publié (service worker, cache, installabilité, démarrage et création d'un coffre hors ligne), dans un Chrome headless isolé avec un profil temporaire :
 
