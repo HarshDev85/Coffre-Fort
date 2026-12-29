@@ -87,7 +87,7 @@ public sealed class VaultServiceTests
             UpdatedAt = now
         };
 
-        var exception = await Assert.ThrowsAsync<VaultException>(() => vault.UpdateAsync(entry, Xunit.TestContext.Current.CancellationToken));
+        var exception = await Assert.ThrowsAsync<VaultException>(() => vault.UpdateAsync(entry, cancellationToken: Xunit.TestContext.Current.CancellationToken));
 
         Assert.Equal(VaultErrorCode.EntryNotFound, exception.Code);
     }
@@ -194,7 +194,7 @@ public sealed class VaultServiceTests
         await vault.AddAsync(entry, cancellationToken);
         var createdAt = vault.Find(entry.Id)!.CreatedAt;
 
-        await vault.UpdateAsync(entry with { Label = "After", CreatedAt = createdAt.AddYears(-1) }, cancellationToken);
+        await vault.UpdateAsync(entry with { Label = "After", CreatedAt = createdAt.AddYears(-1) }, cancellationToken: cancellationToken);
 
         var stored = Assert.Single((await OpenVaultAsync(storage)).Search(null));
         Assert.Equal("After", stored.Label);
@@ -265,7 +265,7 @@ public sealed class VaultServiceTests
         await storage.SaveAsync(TestCryptoService.Seal(content), cancellationToken);
         var vault = await OpenVaultAsync(storage);
 
-        await vault.UpdateAsync(updated, cancellationToken);
+        await vault.UpdateAsync(updated, cancellationToken: cancellationToken);
         await vault.DeleteAsync(deleted.Id, cancellationToken);
 
         Assert.True(vault.Find(updated.Id)!.UpdatedAt > future);
@@ -328,7 +328,7 @@ public sealed class VaultServiceTests
         var error = await Assert.ThrowsAsync<VaultException>(() => change switch
         {
             "add" => vault.AddAsync(NewEntry("Added"), cancellationToken),
-            "update" => vault.UpdateAsync(entry with { Label = "Changed" }, cancellationToken),
+            "update" => vault.UpdateAsync(entry with { Label = "Changed" }, cancellationToken: cancellationToken),
             _ => vault.DeleteAsync(entry.Id, cancellationToken)
         });
 
@@ -366,7 +366,7 @@ public sealed class VaultServiceTests
         await vault.UnlockAsync(Passphrase, cancellationToken);
         var entry = NewEntry("Entry");
         await vault.AddAsync(entry, cancellationToken);
-        await vault.UpdateAsync(entry with { Label = "Changed" }, cancellationToken);
+        await vault.UpdateAsync(entry with { Label = "Changed" }, cancellationToken: cancellationToken);
         await vault.ExportAsync(cancellationToken);
         await vault.DeleteAsync(entry.Id, cancellationToken);
 
@@ -454,6 +454,46 @@ public sealed class VaultServiceTests
         {
             Assert.IsType<ArgumentOutOfRangeException>(error);
         }
+    }
+
+    [Fact]
+    public async Task A_version_received_while_the_entry_is_edited_is_kept()
+    {
+        var cancellationToken = Xunit.TestContext.Current.CancellationToken;
+        var storage = new MemoryVaultStorage();
+        var vault = await OpenVaultAsync(storage);
+        var entry = NewEntry("Entry");
+        await vault.AddAsync(entry, cancellationToken);
+        var shown = vault.Find(entry.Id)!;
+        await vault.UpdateAsync(entry with { Password = "received" }, shown.UpdatedAt, cancellationToken);
+
+        await vault.UpdateAsync(entry with { Password = "typed" }, shown.UpdatedAt, cancellationToken);
+
+        var stored = (await OpenVaultAsync(storage)).Find(entry.Id)!;
+        Assert.Equal("typed", stored.Password);
+        Assert.Equal("received", Assert.Single(stored.OtherVersions).Password);
+        Assert.Equal([shown.UpdatedAt], stored.PreviousDates);
+    }
+
+    [Fact]
+    public async Task Changes_started_together_are_all_stored()
+    {
+        var cancellationToken = Xunit.TestContext.Current.CancellationToken;
+        var (storage, otherStorage) = (new MemoryVaultStorage(), new MemoryVaultStorage());
+        var other = await OpenVaultAsync(otherStorage);
+        await other.AddAsync(NewEntry("Received"), cancellationToken);
+        var crypto = new TestCryptoService { EncryptionDelay = TimeSpan.FromMilliseconds(20) };
+        var vault = new VaultService(storage, crypto, new VaultEncryptionOptions());
+        await vault.UnlockAsync(Passphrase, cancellationToken);
+
+        await Task.WhenAll(
+            vault.AddAsync(NewEntry("Added first"), cancellationToken),
+            vault.MergeAsync(other.GetStoredFile(), cancellationToken),
+            vault.AddAsync(NewEntry("Added last"), cancellationToken));
+
+        var labels = (await OpenVaultAsync(storage)).Search(null).Select(entry => entry.Label).Order(StringComparer.Ordinal);
+        Assert.Equal(["Added first", "Added last", "Received"], labels);
+        Assert.Equal(await storage.LoadAsync(cancellationToken), vault.GetStoredFile());
     }
 
     private const string Passphrase = TestCryptoService.Passphrase;

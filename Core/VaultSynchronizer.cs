@@ -1,0 +1,178 @@
+﻿using System.Text.RegularExpressions;
+
+namespace Vault.Core;
+
+/// <summary>
+/// The account of the remote folder. It only gives access to encrypted files, never to their content.
+/// </summary>
+/// <param name="User">The name of the account.</param>
+/// <param name="Password">The password of the account.</param>
+public sealed record VaultRemoteCredentials(string User, string Password)
+{
+    /// <summary>
+    /// Describe the account without its password: a record would write it.
+    /// </summary>
+    /// <returns>The name of the type.</returns>
+    public override string ToString()
+    {
+        return nameof(VaultRemoteCredentials);
+    }
+}
+
+/// <summary>
+/// A file of another device that could not be merged; the other files are.
+/// </summary>
+/// <param name="FileName">The name of the file.</param>
+/// <param name="Code">The reason, e.g. <see cref="VaultErrorCode.DecryptionFailed"/> when the passphrase was changed on that device.</param>
+public sealed record VaultSyncProblem(string FileName, VaultErrorCode Code);
+
+/// <summary>
+/// Remote folder shared by the devices: it holds one encrypted file per device.
+/// </summary>
+public interface IVaultRemote
+{
+    /// <summary>
+    /// List the encrypted files.
+    /// </summary>
+    /// <param name="credentials">The account.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The names of the files.</returns>
+    /// <exception cref="VaultException">The folder is unreachable, or refuses the account.</exception>
+    Task<IReadOnlyList<string>> ListAsync(VaultRemoteCredentials credentials, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Read an encrypted file.
+    /// </summary>
+    /// <param name="fileName">The name of the file.</param>
+    /// <param name="credentials">The account.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The encrypted vault; <c>null</c> when the file is gone.</returns>
+    /// <exception cref="VaultException">The folder is unreachable, or refuses the account.</exception>
+    Task<string?> ReadAsync(string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Write an encrypted file, replacing the previous one.
+    /// </summary>
+    /// <param name="fileName">The name of the file.</param>
+    /// <param name="encryptedFileJson">The encrypted vault.</param>
+    /// <param name="credentials">The account.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <exception cref="VaultException">The folder is unreachable, or refuses the account.</exception>
+    Task WriteAsync(string fileName, string encryptedFileJson, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Exchanges the vault with the other devices: merges their files, then writes the file of this device, and only this one.
+/// </summary>
+/// <param name="vault">The vault of this device.</param>
+/// <param name="remote">The remote folder.</param>
+public sealed partial class VaultSynchronizer(VaultService vault, IVaultRemote remote)
+{
+    private const int MaximumAttempts = 3;
+    private readonly SemaphoreSlim _turn = new(1);
+
+    /// <summary>
+    /// Tell whether a name can be given to the file of a device.
+    /// </summary>
+    /// <param name="fileName">The name of the file.</param>
+    /// <returns><c>true</c> for letters, digits, hyphens and underscores followed by <c>.enc</c>.</returns>
+    public static bool IsValidFileName(string? fileName)
+    {
+        return fileName is not null && FileNamePattern().IsMatch(fileName);
+    }
+
+    /// <summary>
+    /// Merge the files of all the devices into the vault, then write the file of this device when it is not up to date.
+    /// </summary>
+    /// <remarks>
+    /// Nothing is lost when it stops halfway: the vault of this device is complete and stored after each file, and the
+    /// next call carries on.
+    /// </remarks>
+    /// <param name="fileName">The name of the file of this device.</param>
+    /// <param name="credentials">The account of the remote folder.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The files that could not be merged.</returns>
+    /// <exception cref="VaultException">
+    /// The vault is locked, the folder is unreachable or refuses the account; or the file of this device was written by a newer
+    /// application (<see cref="VaultErrorCode.NewerContent"/>): it is not replaced.
+    /// </exception>
+    public async Task<IReadOnlyList<VaultSyncProblem>> SynchronizeAsync(string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(credentials);
+        if (!IsValidFileName(fileName))
+        {
+            throw new ArgumentException("Invalid file name.", nameof(fileName));
+        }
+
+        await _turn.WaitAsync(cancellationToken);
+        try
+        {
+            var problems = new List<VaultSyncProblem>();
+            string? ownFile = null;
+            foreach (var name in await remote.ListAsync(credentials, cancellationToken))
+            {
+                var file = await remote.ReadAsync(name, credentials, cancellationToken);
+                // The file of this device is merged too: it may hold more than a vault restored from an old backup
+                var isOwn = string.Equals(name, fileName, StringComparison.OrdinalIgnoreCase);
+                if (isOwn)
+                {
+                    ownFile = file;
+                }
+
+                if (file is not null && await MergeAsync(file, cancellationToken) is { } code)
+                {
+                    if (isOwn && code == VaultErrorCode.NewerContent)
+                    {
+                        throw new VaultException(code);
+                    }
+
+                    // The unreadable file of this device (interrupted write, former passphrase) is replaced below
+                    if (!isOwn)
+                    {
+                        problems.Add(new VaultSyncProblem(name, code));
+                    }
+                }
+            }
+
+            var storedFile = vault.GetStoredFile();
+            if (storedFile != ownFile)
+            {
+                await remote.WriteAsync(fileName, storedFile, credentials, cancellationToken);
+            }
+
+            return problems;
+        }
+        finally
+        {
+            _turn.Release();
+        }
+    }
+
+    /// <summary>
+    /// Merge a file; when the vault was changed in another tab, it was reloaded: the merge is done again.
+    /// </summary>
+    /// <returns>The reason why the file cannot be read; <c>null</c> when it is merged.</returns>
+    private async Task<VaultErrorCode?> MergeAsync(string file, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await vault.MergeAsync(file, cancellationToken);
+                return null;
+            }
+            catch (VaultException ex) when (ex.Code is VaultErrorCode.InvalidFile or VaultErrorCode.UnsupportedFormat
+                or VaultErrorCode.DecryptionFailed or VaultErrorCode.InvalidContent or VaultErrorCode.NewerContent)
+            {
+                return ex.Code;
+            }
+            catch (VaultException ex) when (ex.Code == VaultErrorCode.ModifiedElsewhere && attempt < MaximumAttempts && vault.IsUnlocked)
+            {
+                // Tried again with the reloaded vault
+            }
+        }
+    }
+
+    [GeneratedRegex(@"^[A-Za-z0-9_-]+\.enc\z", RegexOptions.CultureInvariant)]
+    private static partial Regex FileNamePattern();
+}

@@ -24,8 +24,8 @@ public sealed class VaultMergeTests
     public async Task A_change_made_on_one_device_replaces_the_old_version_without_a_conflict()
     {
         var (pc, phone, entry) = await NewDevicesWithEntryAsync();
-        await phone.Vault.UpdateAsync(entry with { Password = "second" }, Token);
-        await phone.Vault.UpdateAsync(entry with { Password = "third" }, Token);
+        await phone.Vault.UpdateAsync(entry with { Password = "second" }, cancellationToken: Token);
+        await phone.Vault.UpdateAsync(entry with { Password = "third" }, cancellationToken: Token);
 
         await SynchronizeAsync(pc, phone);
 
@@ -41,9 +41,9 @@ public sealed class VaultMergeTests
     public async Task An_entry_changed_on_both_devices_keeps_the_latest_version_and_the_other_one()
     {
         var (pc, phone, entry) = await NewDevicesWithEntryAsync();
-        await pc.Vault.UpdateAsync(entry with { Password = "from the PC" }, Token);
+        await pc.Vault.UpdateAsync(entry with { Password = "from the PC" }, cancellationToken: Token);
         await WaitForNextDateAsync();
-        await phone.Vault.UpdateAsync(entry with { Password = "from the phone" }, Token);
+        await phone.Vault.UpdateAsync(entry with { Password = "from the phone" }, cancellationToken: Token);
 
         await SynchronizeAsync(pc, phone);
 
@@ -55,7 +55,7 @@ public sealed class VaultMergeTests
         }
 
         // The form only gives the fields of the entry: the other version must not be lost
-        await pc.Vault.UpdateAsync(entry with { Password = "chosen" }, Token);
+        await pc.Vault.UpdateAsync(entry with { Password = "chosen" }, cancellationToken: Token);
         Assert.Equal(["chosen", "from the PC"], pc.Vault.Find(entry.Id)!.GetPasswords());
         await SynchronizeAsync(pc, phone);
         Assert.Equal(["chosen", "from the PC"], phone.Vault.Find(entry.Id)!.GetPasswords());
@@ -65,10 +65,10 @@ public sealed class VaultMergeTests
     public async Task The_same_change_made_on_both_devices_is_not_a_conflict()
     {
         var (pc, phone, entry) = await NewDevicesWithEntryAsync();
-        await pc.Vault.UpdateAsync(entry with { Password = "same" }, Token);
+        await pc.Vault.UpdateAsync(entry with { Password = "same" }, cancellationToken: Token);
         var tablet = await NewDeviceAsync(await pc.Storage.LoadAsync(Token));
         await WaitForNextDateAsync();
-        await phone.Vault.UpdateAsync(entry with { Password = "same" }, Token);
+        await phone.Vault.UpdateAsync(entry with { Password = "same" }, cancellationToken: Token);
 
         await SynchronizeAsync(pc, phone);
 
@@ -76,7 +76,7 @@ public sealed class VaultMergeTests
         Assert.Empty(pc.Vault.Find(entry.Id)!.OtherVersions);
 
         // Both versions are replaced by the next change, for a third device too
-        await phone.Vault.UpdateAsync(entry with { Password = "next" }, Token);
+        await phone.Vault.UpdateAsync(entry with { Password = "next" }, cancellationToken: Token);
         await SynchronizeAsync(phone, tablet);
         Assert.Equal(["next"], tablet.Vault.Find(entry.Id)!.GetPasswords());
     }
@@ -101,7 +101,7 @@ public sealed class VaultMergeTests
         var (pc, phone, entry) = await NewDevicesWithEntryAsync();
         if (changedFirst)
         {
-            await pc.Vault.UpdateAsync(entry with { Password = "changed" }, Token);
+            await pc.Vault.UpdateAsync(entry with { Password = "changed" }, cancellationToken: Token);
             await WaitForNextDateAsync();
         }
 
@@ -109,7 +109,7 @@ public sealed class VaultMergeTests
         if (!changedFirst)
         {
             await WaitForNextDateAsync();
-            await pc.Vault.UpdateAsync(entry with { Password = "changed" }, Token);
+            await pc.Vault.UpdateAsync(entry with { Password = "changed" }, cancellationToken: Token);
         }
 
         await SynchronizeAsync(pc, phone);
@@ -127,10 +127,10 @@ public sealed class VaultMergeTests
     public async Task A_deleted_version_does_not_come_back_with_an_entry_kept_by_another_change()
     {
         var (pc, phone, entry) = await NewDevicesWithEntryAsync();
-        await phone.Vault.UpdateAsync(entry with { Password = "deleted" }, Token);
+        await phone.Vault.UpdateAsync(entry with { Password = "deleted" }, cancellationToken: Token);
         var tablet = await NewDeviceAsync(await phone.Storage.LoadAsync(Token));
         await phone.Vault.DeleteAsync(entry.Id, Token);
-        await pc.Vault.UpdateAsync(entry with { Password = "kept" }, Token);
+        await pc.Vault.UpdateAsync(entry with { Password = "kept" }, cancellationToken: Token);
 
         await SynchronizeAsync(pc, phone);
         await SynchronizeAsync(pc, tablet);
@@ -159,7 +159,7 @@ public sealed class VaultMergeTests
     public async Task A_change_made_after_a_wrong_clock_is_still_the_latest()
     {
         var (pc, phone, entry) = await NewDevicesWithEntryAsync(DateTimeOffset.UtcNow.AddYears(1));
-        await phone.Vault.UpdateAsync(entry with { Password = "changed" }, Token);
+        await phone.Vault.UpdateAsync(entry with { Password = "changed" }, cancellationToken: Token);
 
         await SynchronizeAsync(pc, phone);
 
@@ -182,7 +182,7 @@ public sealed class VaultMergeTests
         Assert.Equal(["first", "second"], merged.GetPasswords());
 
         // Replacing one of them does not drop the other one
-        await pc.Vault.UpdateAsync(merged with { Password = "third" }, Token);
+        await pc.Vault.UpdateAsync(merged with { Password = "third" }, cancellationToken: Token);
         await SynchronizeAsync(pc, phone);
         await SynchronizeAsync(pc, phone);
         Assert.Equal(["third", "second"], phone.Vault.Find(entry.Id)!.GetPasswords());
@@ -192,7 +192,7 @@ public sealed class VaultMergeTests
     public async Task Merging_a_vault_already_known_stores_nothing()
     {
         var (pc, phone, entry) = await NewDevicesWithEntryAsync();
-        await pc.Vault.UpdateAsync(entry with { Password = "changed" }, Token);
+        await pc.Vault.UpdateAsync(entry with { Password = "changed" }, cancellationToken: Token);
         var stored = await pc.Storage.LoadAsync(Token);
 
         Assert.False(await pc.Vault.MergeAsync((await phone.Storage.LoadAsync(Token))!, Token));
@@ -246,7 +246,7 @@ public sealed class VaultMergeTests
                         typed.Add(password);
                         break;
                     case 1 or 2 when entry is not null:
-                        await device.Vault.UpdateAsync(entry with { Password = password }, Token);
+                        await device.Vault.UpdateAsync(entry with { Password = password }, cancellationToken: Token);
                         typed.Add(password);
                         givenUp.Add(entry.Password);
                         break;

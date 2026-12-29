@@ -309,6 +309,7 @@ public partial class Index : LgPage
         _draft = new EntryDraft
         {
             Id = _selectedEntry.Id,
+            EditedVersion = _selectedEntry.UpdatedAt,
             Label = _selectedEntry.Label,
             Username = _selectedEntry.Username ?? string.Empty,
             Password = _selectedEntry.Password,
@@ -343,7 +344,7 @@ public partial class Index : LgPage
             }
             else
             {
-                await VaultService.UpdateAsync(entry);
+                await VaultService.UpdateAsync(entry, _draft.EditedVersion);
                 ShowSuccess("#vaultUpdated");
             }
 
@@ -580,6 +581,7 @@ public partial class Index : LgPage
     private sealed class EntryDraft
     {
         public Guid? Id { get; set; }
+        public DateTimeOffset? EditedVersion { get; set; }
         [Required(ErrorMessage = "#vaultRequired")]
         public string Label { get; set; } = string.Empty;
         public string Username { get; set; } = string.Empty;

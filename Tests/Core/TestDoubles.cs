@@ -59,6 +59,8 @@ internal sealed class TestCryptoService : ICryptoService
 
     public Action? OnEncrypted { get; set; }
 
+    public TimeSpan EncryptionDelay { get; set; }
+
     public int PassphraseUses { get; private set; }
 
     public static string Seal(string plaintextJson)
@@ -79,16 +81,24 @@ internal sealed class TestCryptoService : ICryptoService
         return Task.FromResult(new OpenedVaultFile(KeepKey(password), plaintext));
     }
 
-    public Task<string> EncryptAsync(string keyHandle, string plaintextJson, DateTimeOffset updatedAt, CancellationToken cancellationToken = default)
+    public async Task<string> EncryptAsync(string keyHandle, string plaintextJson, DateTimeOffset updatedAt, CancellationToken cancellationToken = default)
     {
         Assert.True(Keys.ContainsKey(keyHandle));
         OnEncrypted?.Invoke();
-        return Task.FromResult(Seal(plaintextJson));
+        await Task.Delay(EncryptionDelay, cancellationToken);
+        return Seal(plaintextJson);
     }
 
     public Task<string> DecryptAsync(string keyHandle, string encryptedFileJson, CancellationToken cancellationToken = default)
     {
-        return Task.FromResult(Unseal(encryptedFileJson, Keys[keyHandle]));
+        try
+        {
+            return Task.FromResult(Unseal(encryptedFileJson, Keys[keyHandle]));
+        }
+        catch (CryptographicException ex)
+        {
+            throw new VaultException(VaultErrorCode.DecryptionFailed, ex);
+        }
     }
 
     public void ForgetKey(string keyHandle)

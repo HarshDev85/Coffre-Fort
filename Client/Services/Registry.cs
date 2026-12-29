@@ -22,6 +22,8 @@ public static class Registry
         services.AddScoped<ICryptoService, WebCryptoService>();
         services.AddSingleton(new VaultEncryptionOptions { Iterations = configuredIterations });
         services.AddScoped<VaultService>();
+        services.AddScoped<IVaultRemote, WebDavVaultRemote>();
+        services.AddScoped<VaultSynchronizer>();
         services.AddSingleton(new VaultAutoLockOptions
         {
             Inactivity = TimeSpan.FromMinutes(GetDelay(configuration["VaultAutoLock:InactivityMinutes"], VaultAutoLockOptions.DefaultInactivityMinutes)),

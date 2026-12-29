@@ -1,0 +1,111 @@
+// Encrypted files of the devices on the home router: a WebDAV folder relayed under the address of the application
+// (Tools/Router/site.sh). Only encrypted vaults go through here.
+
+const folder = "sync/";
+const filePattern = /^[A-Za-z0-9_-]+\.enc$/;
+const requestTimeout = 15000;
+// 418: answer of the Lagoon service worker when the network fails; the others: the web server does not reach the WebDAV one
+const unreachableStatuses = [418, 502, 503, 504];
+
+/**
+ * Stable error codes, mapped to translated messages by the .NET layer (WebDavVaultRemote).
+ * Error messages never contain the credentials, the address nor the answer.
+ */
+export const errorCodes = Object.freeze({
+    remoteUnreachable: "VAULT_REMOTE_UNREACHABLE",
+    remoteUnauthorized: "VAULT_REMOTE_UNAUTHORIZED",
+    remoteFailed: "VAULT_REMOTE_FAILED"
+});
+
+function fail(code) {
+    const error = new Error(code);
+    error.name = "VaultError";
+    return error;
+}
+
+function getAuthorization(user, password) {
+    const bytes = new TextEncoder().encode(`${user}:${password}`);
+    return `Basic ${btoa(String.fromCharCode(...bytes))}`;
+}
+
+async function send(method, fileName, user, password, body) {
+    if (fileName !== "" && !filePattern.test(fileName)) {
+        throw fail(errorCodes.remoteFailed);
+    }
+
+    let status;
+    let text;
+    try {
+        const response = await fetch(new URL(folder + fileName, document.baseURI), {
+            method,
+            body,
+            headers: { Authorization: getAuthorization(user, password) },
+            cache: "no-store",
+            credentials: "omit",
+            redirect: "error",
+            signal: AbortSignal.timeout(requestTimeout)
+        });
+        status = response.status;
+        text = await response.text();
+    } catch {
+        // No network, another network than the one of the home, or no answer in time
+        throw fail(errorCodes.remoteUnreachable);
+    }
+
+    if (status === 401 || status === 403) {
+        throw fail(errorCodes.remoteUnauthorized);
+    }
+    if (unreachableStatuses.includes(status)) {
+        throw fail(errorCodes.remoteUnreachable);
+    }
+    return { status, text };
+}
+
+/**
+ * List the encrypted files of the folder; any other file is ignored.
+ * @param {string} user The WebDAV account.
+ * @param {string} password The password of the account.
+ * @returns {Promise<string[]>} The names of the files.
+ */
+export async function list(user, password) {
+    const { status, text } = await send("PROPFIND", "", user, password);
+    if (status !== 207) {
+        throw fail(errorCodes.remoteFailed);
+    }
+
+    // The addresses are those of the WebDAV server, not the relayed ones: only the last part is used
+    const names = [...text.matchAll(/<(?:[\w-]+:)?href[^>]*>([^<]*)</gi)].map(match => match[1].trim().split("/").pop());
+    return [...new Set(names.filter(name => filePattern.test(name)))];
+}
+
+/**
+ * Read an encrypted file.
+ * @param {string} fileName The name of the file.
+ * @param {string} user The WebDAV account.
+ * @param {string} password The password of the account.
+ * @returns {Promise<string|null>} The encrypted vault; null when the file is gone.
+ */
+export async function read(fileName, user, password) {
+    const { status, text } = await send("GET", fileName, user, password);
+    if (status === 404) {
+        return null;
+    }
+    if (status !== 200) {
+        throw fail(errorCodes.remoteFailed);
+    }
+    return text;
+}
+
+/**
+ * Write an encrypted file, replacing the previous one.
+ * @param {string} fileName The name of the file.
+ * @param {string} encryptedFileJson The encrypted vault.
+ * @param {string} user The WebDAV account.
+ * @param {string} password The password of the account.
+ */
+export async function write(fileName, encryptedFileJson, user, password) {
+    const { status } = await send("PUT", fileName, user, password, encryptedFileJson);
+    if (status < 200 || status > 299) {
+        throw fail(errorCodes.remoteFailed);
+    }
+}

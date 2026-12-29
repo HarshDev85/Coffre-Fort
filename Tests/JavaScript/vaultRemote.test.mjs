@@ -1,0 +1,91 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { after, beforeEach, test } from "node:test";
+
+const { list, read, write } = await import("../../Client/wwwroot/js/vaultRemote.js");
+
+const password = "exemple-é-🔑";
+const files = new Map();
+const requests = [];
+let answer;
+
+/** WebDAV folder relayed by the web server of the router: the addresses of its list are those of the WebDAV server. */
+const server = createServer(async (request, response) => {
+    let body = "";
+    for await (const chunk of request.setEncoding("utf8")) body += chunk;
+    requests.push({ method: request.method, url: request.url });
+    if (answer) return answer(response);
+    if (request.headers.authorization !== `Basic ${Buffer.from(`coffre:${password}`).toString("base64")}`) return response.writeHead(401).end();
+    const name = request.url.slice("/sync/".length);
+    if (request.method === "PROPFIND") {
+        const items = ["", ...files.keys()].map(file => `<D:response><D:href>https://192.168.8.1:6008/disk/Data/${file}</D:href></D:response>`);
+        return response.writeHead(207).end(`<?xml version="1.0"?><D:multistatus xmlns:D="DAV:">${items.join("\n")}</D:multistatus>`);
+    }
+    if (request.method === "PUT") {
+        const created = !files.has(name);
+        files.set(name, body);
+        return response.writeHead(created ? 201 : 204).end();
+    }
+    return files.has(name) ? response.writeHead(200).end(files.get(name)) : response.writeHead(404).end();
+});
+await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+after(() => { server.closeAllConnections(); server.close(); });
+
+beforeEach(() => {
+    files.clear();
+    requests.length = 0;
+    answer = undefined;
+    globalThis.document = { baseURI: `http://127.0.0.1:${server.address().port}/` };
+});
+
+test("a file is written, listed, read and replaced", async () => {
+    await write("PC-1a2b.enc", "première version, plus longue", "coffre", password);
+    await write("PC-1a2b.enc", "é🔑", "coffre", password);
+    files.set("notes.txt", "ignored");
+
+    assert.deepEqual(await list("coffre", password), ["PC-1a2b.enc"]);
+    assert.equal(await read("PC-1a2b.enc", "coffre", password), "é🔑");
+    assert.equal(await read("absent.enc", "coffre", password), null);
+    assert.ok(requests.every(request => request.url.startsWith("/sync/")));
+});
+
+test("a wrong password is told apart, without appearing in the error nor in the address", async () => {
+    const error = await list("coffre", "wrong").catch(caught => caught);
+
+    assert.equal(error.message, "VAULT_REMOTE_UNAUTHORIZED");
+    assert.ok(!requests.some(request => /wrong|coffre/.test(request.url)));
+});
+
+test("a missing network gives one error, the service worker answers 418 in this case", async () => {
+    for (const status of [418, 502, 503, 504]) {
+        answer = response => response.writeHead(status).end();
+        await assert.rejects(read("PC.enc", "coffre", password), { message: "VAULT_REMOTE_UNREACHABLE" });
+    }
+
+    answer = response => response.destroy();
+    await assert.rejects(list("coffre", password), { message: "VAULT_REMOTE_UNREACHABLE" });
+});
+
+test("a router that does not answer in time is unreachable", async t => {
+    const timeout = AbortSignal.timeout;
+    t.mock.method(AbortSignal, "timeout", () => timeout.call(AbortSignal, 50));
+    answer = () => { };
+
+    await assert.rejects(list("coffre", password), { message: "VAULT_REMOTE_UNREACHABLE" });
+});
+
+test("an unexpected answer is an error, not an empty folder nor a success", async () => {
+    answer = response => response.writeHead(200).end("<html>");
+    await assert.rejects(list("coffre", password), { message: "VAULT_REMOTE_FAILED" });
+
+    answer = response => response.writeHead(500).end();
+    await assert.rejects(read("PC.enc", "coffre", password), { message: "VAULT_REMOTE_FAILED" });
+    await assert.rejects(write("PC.enc", "x", "coffre", password), { message: "VAULT_REMOTE_FAILED" });
+});
+
+test("another address cannot be reached through the name of a file", async () => {
+    for (const name of ["../index.html", "https://example.test/a.enc", "a b.enc", ".enc"]) {
+        await assert.rejects(write(name, "x", "coffre", password), { message: "VAULT_REMOTE_FAILED" });
+    }
+    assert.equal(requests.length, 0);
+});

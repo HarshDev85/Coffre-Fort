@@ -9,7 +9,7 @@ public static class VaultErrors
 {
 
     /// <summary>
-    /// JavaScript error codes (see <c>wwwroot/js/vaultCrypto.js</c> and <c>wwwroot/js/vaultStorage.js</c>) and their .NET equivalent.
+    /// JavaScript error codes (see <c>vaultCrypto.js</c>, <c>vaultStorage.js</c> and <c>vaultRemote.js</c> in <c>wwwroot/js</c>) and their .NET equivalent.
     /// </summary>
     private static readonly (string JsCode, VaultErrorCode Code)[] _jsCodes =
     [
@@ -19,7 +19,10 @@ public static class VaultErrors
         ("VAULT_LOCKED", VaultErrorCode.Locked),
         ("VAULT_CRYPTO_UNAVAILABLE", VaultErrorCode.CryptoUnavailable),
         ("VAULT_STORAGE_UNAVAILABLE", VaultErrorCode.StorageUnavailable),
-        ("VAULT_STORAGE_FAILED", VaultErrorCode.StorageFailed)
+        ("VAULT_STORAGE_FAILED", VaultErrorCode.StorageFailed),
+        ("VAULT_REMOTE_UNREACHABLE", VaultErrorCode.RemoteUnreachable),
+        ("VAULT_REMOTE_UNAUTHORIZED", VaultErrorCode.RemoteUnauthorized),
+        ("VAULT_REMOTE_FAILED", VaultErrorCode.RemoteFailed)
     ];
 
     /// <summary>
@@ -79,6 +82,9 @@ public static class VaultErrors
                 VaultErrorCode.ModifiedElsewhere => "#vaultErrorModifiedElsewhere",
                 VaultErrorCode.StorageUnavailable => "#vaultErrorStorageUnavailable",
                 VaultErrorCode.StorageFailed => "#vaultErrorStorageFailed",
+                VaultErrorCode.RemoteUnreachable => "#vaultErrorRemoteUnreachable",
+                VaultErrorCode.RemoteUnauthorized => "#vaultErrorRemoteUnauthorized",
+                VaultErrorCode.RemoteFailed => "#vaultErrorRemoteFailed",
                 _ => "#vaultErrorUnexpected"
             },
             _ => "#vaultErrorUnexpected"

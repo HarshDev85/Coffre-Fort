@@ -11,6 +11,8 @@ public sealed class VaultService
     private readonly IVaultStorage _storage;
     private readonly ICryptoService _crypto;
     private readonly int _iterations;
+    // The changes are made one at a time: a merge received from another device may start while an entry is being saved
+    private readonly SemaphoreSlim _turn = new(1);
     private VaultPayload? _content;
     // Handle of the key of the open vault, held by the encryption service
     private string? _keyHandle;
@@ -84,6 +86,7 @@ public sealed class VaultService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(password);
 
+        using var turn = await EnterAsync(cancellationToken);
         var encryptedFile = await _storage.LoadAsync(cancellationToken);
         if (encryptedFile is null)
         {
@@ -126,6 +129,7 @@ public sealed class VaultService
     /// <exception cref="VaultException">The entry is invalid, its identifier is or was already used, or the vault cannot be stored: the entry is then not added.</exception>
     public async Task AddAsync(PasswordEntry entry, CancellationToken cancellationToken = default)
     {
+        using var turn = await EnterAsync(cancellationToken);
         EnsureUnlocked();
         var entries = _content!.Entries;
         ValidateEntry(entry);
@@ -144,10 +148,15 @@ public sealed class VaultService
     /// Update an entry and store the vault; the creation date is kept and the update date is set here.
     /// </summary>
     /// <param name="entry">The changed entry.</param>
+    /// <param name="editedVersion">
+    /// The date of the version shown to the user when the change started. When the entry was changed on another device in the
+    /// meantime, that change is kept in <see cref="PasswordEntry.OtherVersions"/> instead of being replaced unseen.
+    /// </param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="VaultException">The entry is invalid or missing, or the vault cannot be stored: the entry is then left unchanged.</exception>
-    public async Task UpdateAsync(PasswordEntry entry, CancellationToken cancellationToken = default)
+    public async Task UpdateAsync(PasswordEntry entry, DateTimeOffset? editedVersion = null, CancellationToken cancellationToken = default)
     {
+        using var turn = await EnterAsync(cancellationToken);
         EnsureUnlocked();
         ValidateEntry(entry);
         var entries = _content!.Entries;
@@ -158,12 +167,13 @@ public sealed class VaultService
         }
 
         var previousEntry = entries[index];
+        var isReplaced = editedVersion is null || editedVersion == previousEntry.UpdatedAt;
         entries[index] = entry with
         {
             CreatedAt = previousEntry.CreatedAt,
             UpdatedAt = GetDateAfter(previousEntry.UpdatedAt),
-            PreviousDates = [.. previousEntry.PreviousDates, previousEntry.UpdatedAt],
-            OtherVersions = previousEntry.OtherVersions
+            PreviousDates = isReplaced ? [.. previousEntry.PreviousDates, previousEntry.UpdatedAt] : previousEntry.PreviousDates,
+            OtherVersions = isReplaced ? previousEntry.OtherVersions : [.. previousEntry.GetVersions()]
         };
         await SaveChangesAsync(() => entries[index] = previousEntry, cancellationToken);
     }
@@ -176,6 +186,7 @@ public sealed class VaultService
     /// <exception cref="VaultException">The vault cannot be stored: the entry is then kept.</exception>
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
+        using var turn = await EnterAsync(cancellationToken);
         EnsureUnlocked();
         var (entries, deleted) = (_content!.Entries, _content.Deleted);
         if (Find(id) is not { } entry)
@@ -211,6 +222,7 @@ public sealed class VaultService
     public async Task<bool> MergeAsync(string encryptedFileJson, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(encryptedFileJson);
+        using var turn = await EnterAsync(cancellationToken);
         EnsureUnlocked();
 
         var remote = ReadContent(await _crypto.DecryptAsync(_keyHandle!, encryptedFileJson, cancellationToken));
@@ -244,8 +256,20 @@ public sealed class VaultService
     /// <returns>The content of the <c>.enc</c> file.</returns>
     public async Task<string> ExportAsync(CancellationToken cancellationToken = default)
     {
+        using var turn = await EnterAsync(cancellationToken);
         EnsureUnlocked();
         await SaveChangesAsync(() => { }, cancellationToken);
+        return _storedFile!;
+    }
+
+    /// <summary>
+    /// Get the encrypted vault as it is stored, without saving it again.
+    /// </summary>
+    /// <returns>The encrypted vault.</returns>
+    /// <exception cref="VaultException">The vault is locked.</exception>
+    public string GetStoredFile()
+    {
+        EnsureUnlocked();
         return _storedFile!;
     }
 
@@ -275,6 +299,7 @@ public sealed class VaultService
     /// <param name="cancellationToken">The cancellation token.</param>
     public async Task ImportAsync(string encryptedFileJson, string password, CancellationToken cancellationToken = default)
     {
+        using var turn = await EnterAsync(cancellationToken);
         var (keyHandle, content) = await OpenFileAsync(encryptedFileJson, password, cancellationToken);
         try
         {
@@ -301,6 +326,15 @@ public sealed class VaultService
         SetKey(null);
         _storedFile = null;
         StateChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Wait for the end of the change in progress; the next one starts when the result is disposed.
+    /// </summary>
+    private async Task<IDisposable> EnterAsync(CancellationToken cancellationToken)
+    {
+        await _turn.WaitAsync(cancellationToken);
+        return new Turn(_turn);
     }
 
     private async Task SaveAsync(CancellationToken cancellationToken)
@@ -499,5 +533,13 @@ public sealed class VaultService
     private static bool IsUtc(DateTimeOffset date)
     {
         return date.Offset == TimeSpan.Zero;
+    }
+
+    private sealed class Turn(SemaphoreSlim semaphore) : IDisposable
+    {
+        public void Dispose()
+        {
+            semaphore.Release();
+        }
     }
 }

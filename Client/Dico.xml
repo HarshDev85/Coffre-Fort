@@ -113,6 +113,9 @@
   <string key="vaultErrorStorageFailed" fr="L’enregistrement local du coffre a échoué." />
   <string key="vaultErrorModifiedElsewhere" fr="Le coffre a été modifié dans un autre onglet : votre modification n’a pas été enregistrée. Le coffre vient d’être rechargé, refaites-la si besoin." />
   <string key="vaultErrorModifiedElsewhereLocked" fr="Le coffre a été modifié dans un autre onglet puis verrouillé ici : votre modification n’a pas été enregistrée. Ouvrez-le avec sa phrase secrète actuelle." />
+  <string key="vaultErrorRemoteUnreachable" fr="Le routeur ne répond pas. Le coffre reste utilisable sur cet appareil." />
+  <string key="vaultErrorRemoteUnauthorized" fr="Le routeur refuse ce compte. Vérifiez le nom d’utilisateur et le mot de passe." />
+  <string key="vaultErrorRemoteFailed" fr="Le routeur a donné une réponse inattendue. Le coffre reste utilisable sur cet appareil." />
   <string key="vaultErrorUnexpected" fr="Une erreur inattendue est survenue. Aucune donnée n’a été modifiée." />
 
 </root>

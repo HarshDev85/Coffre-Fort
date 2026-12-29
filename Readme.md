@@ -143,7 +143,7 @@ Le chiffrement protège les données au repos, mais ne protège ni un appareil c
 
 ```powershell
 dotnet test Vault.sln
-node --test Tests/JavaScript/vaultCrypto.test.mjs Tests/JavaScript/vaultClipboard.test.mjs Tests/JavaScript/recoverVault.test.mjs
+node --test Tests/JavaScript/vaultCrypto.test.mjs Tests/JavaScript/vaultClipboard.test.mjs Tests/JavaScript/recoverVault.test.mjs Tests/JavaScript/vaultRemote.test.mjs
 ```
 
 - Les tests .NET couvrent la recherche (dont l'exclusion du mot de passe), la politique de phrase secrète, le verrouillage (manuel et automatique) et la persistance, la vérification d'un import sans effet de bord, et les conflits entre deux onglets.

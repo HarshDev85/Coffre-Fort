@@ -51,7 +51,16 @@ public enum VaultErrorCode
     StorageUnavailable,
 
     /// <summary>Reading or writing the local storage failed.</summary>
-    StorageFailed
+    StorageFailed,
+
+    /// <summary>The remote folder does not answer: away from home, no network, or the router is off.</summary>
+    RemoteUnreachable,
+
+    /// <summary>The remote folder refuses the account.</summary>
+    RemoteUnauthorized,
+
+    /// <summary>The remote folder gave an unexpected answer.</summary>
+    RemoteFailed
 }
 
 /// <summary>

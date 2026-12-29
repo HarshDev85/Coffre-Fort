@@ -6,6 +6,7 @@
 
   - vaultCrypto.js: encryption of the vault, used by Services/WebCryptoService.cs
   - vaultStorage.js: storage of the encrypted vault (IndexedDB), used by Services/IndexedDbVaultStorage.cs
+  - vaultRemote.js: encrypted files of the devices on the home router, used by Services/WebDavVaultRemote.cs
   - vaultActivity.js: user activity and page visibility for the automatic lock, used by Services/VaultActivityMonitor.cs
   - vaultClipboard.js: clearing of the clipboard after the copy of a password, used by Services/VaultClipboard.cs
 
