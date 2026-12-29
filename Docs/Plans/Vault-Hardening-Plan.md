@@ -270,14 +270,19 @@ Measured on its built-in WebDAV server: `If-Match` and `If-None-Match` are ignor
 - [ ] Readme section: setup and account done (2026-12-29); what the NAS can and cannot see, once the synchronisation exists.
 
 ### 5.2 Remote storage, one file per device
-- [ ] `WebDavVaultStorage` (Client): list the folder, read every `.enc`, write only the file of this device. No reliance on `ETag`. A damaged or partial file (interrupted write) is ignored and reported, never merged.
+- [x] Exchange with the folder (2026-12-29): `Core/VaultSynchronizer.cs` reads every `.enc`, merges it and writes only the file of this device, when it differs from the stored vault. `Client/Services/WebDavVaultRemote.cs` and `vaultRemote.js` do the requests. No reliance on `ETag`. An unreadable file is reported and left as it is; the unreadable file of this device is written again, except when a newer application wrote it.
+- [x] The file of this device is merged too: a vault restored from an old backup gets back its later changes. Consequence: with the synchronisation enabled, an old backup cannot undo recent changes.
+- [x] The service worker answers 418 when the network fails: handled as "router unreachable". Checked in the published application, with the router stopped; the encrypted files never enter the offline cache.
+- [x] `VaultService` makes its changes one at a time, so that a merge and a save never overlap.
+- [x] A version received while the same entry is being edited is kept in its other versions.
+- [ ] An entry deleted by a merge while it is being edited: the save fails and the form stays open. Decide whether to offer to add it again.
 - [ ] File name: device name suggested from the browser (e.g. `Windows-Edge`; the computer name is not readable), editable once, plus a short random code (`PC-bureau-7f3a.enc`). The name is visible on the NAS.
 - [ ] Keep IndexedDB as the local copy: unlock and work offline from it; push the local changes and pull the remote ones when the NAS is reachable (on unlock, after each save, on "Synchroniser").
-- [ ] Track locally whether the file of this device is up to date on the NAS.
+- [x] Not needed: whether the file of this device is up to date is found by comparing it with the stored vault at each exchange.
 - [ ] Network errors never block local work: the sync state is shown (synchronised / pending / conflict / NAS unreachable).
 
 ### 5.3 Settings and credentials
-- [ ] Sync settings screen: WebDAV URL, account, test button, enable / disable. Settings stored locally per device (not in the encrypted vault, needed before unlocking).
+- [ ] Sync settings screen: device name, account, test button, enable / disable. No address: it is always `/sync/`, the security policy (CSP) forbids any other one. Settings stored locally per device (not in the encrypted vault, needed before unlocking).
 - [ ] WebDAV password: asked at each session by default; optional "remember on this device" with a clear warning (stored in clear in the browser; it only gives access to the encrypted file).
 - [ ] Never log URLs with credentials or response bodies.
 
@@ -287,14 +292,14 @@ Measured on its built-in WebDAV server: `If-Match` and `If-None-Match` are ignor
 - [x] Merge in memory (`Core/VaultMerge.cs`, `VaultService.MergeAsync`, 2026-12-29), content version 3: an entry keeps the dates of its replaced versions, without their content. They tell an old version from a simultaneous change, which a single `UpdatedAt` cannot do. Rules in `Docs/FORMAT.md`. Tested with 300 random scenarios on three devices (same final content, no password lost) and by checking that deliberate errors in the rules fail the tests.
 - [x] Deviation: an entry deleted on a device and changed on another one is kept even when the change was made just before the deletion, since the deletion did not know it.
 - [ ] Do not deploy content version 3 before the synchronisation is complete: only one update for the devices.
-- [ ] Merge and local changes must not run at the same time (a merge started in the background during a save).
+- [x] Merge and local changes do not run at the same time (see 5.2).
 - [ ] Show the other versions of an entry, and let the user choose one or remove them.
 - [x] Device clocks may differ: the clocks only decide which simultaneous version is shown first, the other one is kept.
 - [ ] A device no longer used: how its file and the old tombstones are removed.
 - [ ] Passphrase changed on another device (import): the local vault can no longer open the remote file → ask for the new passphrase; never overwrite the files of the other devices.
 
 ### 5.5 Tests and checks
-- [ ] Unit tests with an in-memory remote storage: two devices, offline changes, same entry changed twice, deletion, damaged file, remote passphrase change.
+- [x] Unit tests with an in-memory remote folder: two devices, offline changes, same entry changed twice, deletion, damaged file, unreadable passphrase, vault locked meanwhile, change in another tab. `vaultRemote.js` is tested against a small HTTP server.
 - [ ] Manual check on the NAS: PC + phone, offline change then sync, simultaneous changes, NAS unreachable.
 
 Files: `Core/VaultContracts.cs`, `Core/VaultService.cs`, new `Client/Services/WebDavVaultStorage.cs`, sync settings page / component, `Client/Dico.xml`, `Readme.md`, `Tests/Core`.
