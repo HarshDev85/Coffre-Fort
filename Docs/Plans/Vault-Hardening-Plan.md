@@ -276,20 +276,24 @@ Measured on its built-in WebDAV server: `If-Match` and `If-None-Match` are ignor
 - [x] `VaultService` makes its changes one at a time, so that a merge and a save never overlap.
 - [x] A version received while the same entry is being edited is kept in its other versions.
 - [ ] An entry deleted by a merge while it is being edited: the save fails and the form stays open. Decide whether to offer to add it again.
-- [ ] File name: device name suggested from the browser (e.g. `Windows-Edge`; the computer name is not readable), editable once, plus a short random code (`PC-bureau-7f3a.enc`). The name is visible on the NAS.
-- [ ] Keep IndexedDB as the local copy: unlock and work offline from it; push the local changes and pull the remote ones when the NAS is reachable (on unlock, after each save, on "Synchroniser").
+- [x] File name: device name suggested from the browser (e.g. `Windows-Edge`; the computer name is not readable), editable once, plus a short random code (`PC-bureau-7f3a.enc`). The name is visible on the NAS.
+- [x] Keep IndexedDB as the local copy: unlock and work offline from it; push the local changes and pull the remote ones when the NAS is reachable (on unlock, after each save, on "Synchroniser").
 - [x] Not needed: whether the file of this device is up to date is found by comparing it with the stored vault at each exchange.
-- [ ] Network errors never block local work: the sync state is shown (synchronised / pending / conflict / NAS unreachable).
+- [x] Network errors never block local work: the sync state is shown. Entries with several versions are not shown yet (see 5.4).
 
 ### 5.3 Settings and credentials
-- [ ] Sync settings screen: device name, account, test button, enable / disable. No address: it is always `/sync/`, the security policy (CSP) forbids any other one. Settings stored locally per device (not in the encrypted vault, needed before unlocking).
-- [ ] WebDAV password: asked at each session by default; optional "remember on this device" with a clear warning (stored in clear in the browser; it only gives access to the encrypted file).
-- [ ] Never log URLs with credentials or response bodies.
+- [x] Sync settings window (2026-12-29), opened from the cloud icon of the header while the vault is unlocked: device name (suggested from the browser, e.g. `Windows-Edge`, followed by a random code and never changed afterwards), account and password checked before they are stored, change of account, disable. No address: it is always `/sync/`, the security policy (CSP) forbids any other one.
+- [x] Settings stored in IndexedDB next to the vault (`sync-settings`), never in the vault, its backups or the remote folder.
+- [x] WebDAV password encrypted with the key of the vault (idea of the user, 2026-12-29; replaces "asked at each session / stored in clear"): it is only needed once the vault is open. Decrypted for the time of an exchange. When the vault gets another key (import with another passphrase), it must be typed again.
+- [x] Exchange when the vault is unlocked, after each save and on demand (`VaultSyncManager`); the state is shown by the icon and in the window, with the files that could not be merged. A failure never blocks the vault: the next save or unlocking tries again.
+- [x] Changes received from another device no longer count as an activity of the user for the automatic lock.
+- [x] Never log URLs with credentials or response bodies: the exchange logs nothing, the password only travels in the `Authorization` header.
 
 ### 5.4 Conflict handling
 - [x] Deletion tombstones in the payload (2026-12-29): content version 2, `deleted` holds the identifier and the date only. Versions without them are still read; an application that only knows version 1 refuses the new files, so every device must be updated. The identifier of a deleted entry is not used again.
 - [x] A change or a deletion is always dated after the previous change of the entry, even when the clock of this device is behind.
 - [x] Merge in memory (`Core/VaultMerge.cs`, `VaultService.MergeAsync`, 2026-12-29), content version 3: an entry keeps the dates of its replaced versions, without their content. They tell an old version from a simultaneous change, which a single `UpdatedAt` cannot do. Rules in `Docs/FORMAT.md`. Tested with 300 random scenarios on three devices (same final content, no password lost) and by checking that deliberate errors in the rules fail the tests.
+- [x] Correction (2026-12-29): the random part of the dates was less than 1 ms, so two devices whose clocks are behind could rarely date two changes identically, and one was then lost. Found by the random scenarios (1 failure in 12,000); now 100 ms (a hundred times more values), 0 in 12,000.
 - [x] Deviation: an entry deleted on a device and changed on another one is kept even when the change was made just before the deletion, since the deletion did not know it.
 - [ ] Do not deploy content version 3 before the synchronisation is complete: only one update for the devices.
 - [x] Merge and local changes do not run at the same time (see 5.2).
@@ -300,6 +304,7 @@ Measured on its built-in WebDAV server: `If-Match` and `If-None-Match` are ignor
 
 ### 5.5 Tests and checks
 - [x] Unit tests with an in-memory remote folder: two devices, offline changes, same entry changed twice, deletion, damaged file, unreadable passphrase, vault locked meanwhile, change in another tab. `vaultRemote.js` is tested against a small HTTP server.
+- [x] Two isolated Chrome contexts with the published application and a stand-in folder (2026-12-29): wrong password refused, a deletion received by the other device, exchange after lock and unlock without typing the password, folder stopped.
 - [ ] Manual check on the NAS: PC + phone, offline change then sync, simultaneous changes, NAS unreachable.
 
 Files: `Core/VaultContracts.cs`, `Core/VaultService.cs`, new `Client/Services/WebDavVaultStorage.cs`, sync settings page / component, `Client/Dico.xml`, `Readme.md`, `Tests/Core`.
