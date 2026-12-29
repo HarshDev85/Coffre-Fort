@@ -82,6 +82,7 @@ Files: `Client/Pages/Index.razor(.cs)`.
 - [x] The import frame has its own fields on both screens (file, then "Phrase secrète du fichier à importer"): the lock screen no longer reuses the unlock field. Shared component `Client/Components/VaultImportPanel` (user request, 2026-12-22).
 - [x] The file is opened with the typed passphrase before the confirmation is shown (`VaultService.VerifyImportAsync`, no side effect, unit-tested): a wrong passphrase is reported at once; the passphrase field is frozen while confirming.
 - [x] Checked in the browser on a throwaway vault (127.0.0.1, 2026-12-22): no stored vault → direct import, wrong passphrase refused with nothing stored; stored vault locked and unlocked → wrong passphrase refused without confirmation, right passphrase → "2 fiche(s)" confirmation, cancel keeps the vault, confirm replaces it.
+- [x] Fixes (2026-12-29): the name of the selected file is readable (light row instead of dark text on navy, full width); the file input is emptied after an import or a cancel; removing the file no longer shows a read error. Checked in headless Chrome.
 
 Files: `Core/VaultService.cs`, `Tests/Core/VaultServiceTests.cs`, `Client/Components/VaultImportPanel.razor(.cs)`, `Client/Pages/Index.razor(.cs)`, `Client/_Imports.razor`, `Client/Dico.xml`.
 
@@ -112,10 +113,17 @@ Files: `Tests/JavaScript/pwa-check.mjs`, `Readme.md`.
 ## Phase 2 — Security hardening
 
 ### 2.1 Keep a non-extractable key instead of the master passphrase
-- [ ] JS: `unlock(envelope, password)` derives a non-extractable `CryptoKey` and keeps it in a module-level map behind an opaque handle; `encryptWithKey(handle, …)` / `forget(handle)`.
-- [ ] Salt becomes fixed per vault (generated at creation / passphrase change); IV stays fresh on every save → no 600k PBKDF2 on every save.
-- [ ] `ICryptoService` contract updated accordingly; `VaultService` no longer stores `_masterPassword`.
-- [ ] Node tests: same salt across saves, fresh IV, decrypt round trip.
+Done 2026-12-29.
+- [x] JS: `createKey` (new vault) and `open` (existing file) derive a non-extractable `CryptoKey`, kept in a module-level map behind a random handle; `encrypt(handle, …)`, `decrypt(handle, …)`, `forget(handle)`.
+- [x] Salt fixed per vault (generated at creation); fresh IV on every save → no PBKDF2 on save (157 ms → less than 1 ms, measured in Node). File format unchanged: files of the previous version open, and the previous version opens the new ones.
+- [x] When `VaultEncryption:Iterations` is raised, the vault is upgraded by its first save after unlocking (same salt); a file with more iterations keeps its own number.
+- [x] `ICryptoService` contract updated accordingly; `VaultService` only keeps the key handle, released on lock, on import and when an opening fails. `ForgetKey` is synchronous: the key is gone when the vault is shown as locked.
+- [x] A vault replaced in another tab by one with another salt locks this tab, even with the same passphrase (the passphrase is no longer there to derive the new key).
+- [x] A failed delete or a reload that ends after a lock no longer brings entries back in memory (needed by 2.2).
+- [x] Tests: 10 Node tests (same salt, fresh IV, round trip, released key, non-extractable key, upgrade), 34 .NET tests (passphrase used once, keys released). Checked in headless Chrome: two-tab conflict, vault replaced in another tab, unlock offline on the published site (`pwa-check.mjs`).
+- Limits: decrypted entries stay in memory while unlocked, a script running in the page could still use the key, and .NET cannot erase the typed passphrase string at once.
+
+Files: `Client/wwwroot/js/vaultCrypto.js`, `Client/Services/WebCryptoService.cs`, `Client/Services/VaultErrors.cs`, `Core/VaultContracts.cs`, `Core/VaultService.cs`, `Tests/Core/VaultServiceTests.cs`, `Tests/JavaScript/vaultCrypto.test.mjs`, `Tests/JavaScript/pwa-check.mjs`, `Readme.md`.
 
 ### 2.2 Auto-lock
 - [ ] Lock after N minutes of inactivity (configurable in `appsettings.json`, default 5 min). + a button "hold/unhold", near the lock button (in the menu toolbar) enable or disable the timer.
