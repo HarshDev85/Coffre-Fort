@@ -162,8 +162,16 @@ Done 2026-12-29.
 Files: `Client/Pages/Index.razor`, `Client/Dico.xml`, `Readme.md`.
 
 ### 2.5 Content-Security-Policy
-- [ ] Add a strict CSP (`default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; …`) via `<meta>` and document headers for static hosts (Cloudflare `_headers`, Nginx).
-- [ ] Verify that Lagoon works under the CSP.
+
+Done 2026-12-29.
+- [x] Add a strict CSP (`default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; …`) via `<meta>` and document headers for static hosts (Cloudflare `_headers`, Nginx).
+- [x] Verify that Lagoon works under the CSP.
+- [x] Decision: stricter than the default policy of the Lagoon server: `default-src 'none'`, no `blob:`, no frame, no form target, inline styles only as `style` attributes (`style-src-attr`), needed by Blazor and Lagoon.
+- [x] Same policy in development, extended to `localhost` for the debugging tools (`LagoonStandaloneDevRoot` target).
+- [x] Checked in headless Chrome, on the development and the published sites: create, add, copy, reveal, search, export, about, import file, unlock, offline. Only violation: `new Function` in `AuthenticationService.js` (Lagoon), which falls back to `window`. Requests, images and beacons to another site and inline scripts are blocked.
+- Limits: a CSP does not prevent a script from navigating to another site; `'self'` covers the whole origin, so do not host the vault with untrusted applications. A Lagoon component that adds a `<style>` or a frame (HTML editor, clock picker, document viewer) would need a wider policy. Headers not tested on a real Nginx or Cloudflare host, nor the debugging tools of Visual Studio.
+
+Files: `Client/wwwroot/index.html`, `Client/Vault.Client.csproj`, `Readme.md`.
 
 ### 2.6 "Zero log" verification
 - [x] Check what Lagoon's `ShowException` does: it calls `TraceException` → Lagoon `Logger` (error level, with the exception) before showing the message.
