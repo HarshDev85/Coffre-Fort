@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { after, beforeEach, test } from "node:test";
 
-const { list, read, write } = await import("../../Client/wwwroot/js/vaultRemote.js");
+const { list, read, suggestDeviceName, write } = await import("../../Client/wwwroot/js/vaultRemote.js");
 
 const password = "exemple-é-🔑";
 const files = new Map();
@@ -81,6 +81,20 @@ test("an unexpected answer is an error, not an empty folder nor a success", asyn
     answer = response => response.writeHead(500).end();
     await assert.rejects(read("PC.enc", "coffre", password), { message: "VAULT_REMOTE_FAILED" });
     await assert.rejects(write("PC.enc", "x", "coffre", password), { message: "VAULT_REMOTE_FAILED" });
+});
+
+test("the suggested name tells the system and the browser", t => {
+    const agents = {
+        "Windows-Edge": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0",
+        "Android-Chrome": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36",
+        "iPhone-Safari": "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1",
+        "Linux-Firefox": "Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0",
+        "": "unknown"
+    };
+    for (const [name, userAgent] of Object.entries(agents)) {
+        Object.defineProperty(globalThis, "navigator", { configurable: true, value: { userAgent } });
+        assert.equal(suggestDeviceName(), name);
+    }
 });
 
 test("another address cannot be reached through the name of a file", async () => {

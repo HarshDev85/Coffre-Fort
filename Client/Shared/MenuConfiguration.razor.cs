@@ -8,6 +8,8 @@ namespace Vault.Client.Shared;
 public partial class MenuConfiguration : LgComponentBase
 {
 
+    private bool _syncShown;
+
     #region dependencies injections
 
     /// <summary>
@@ -28,7 +30,15 @@ public partial class MenuConfiguration : LgComponentBase
     [Inject]
     public VaultActivityMonitor ActivityMonitor { get; set; } = default!;
 
+    /// <summary>
+    /// The synchronisation of this device, started with the menu (always displayed).
+    /// </summary>
+    [Inject]
+    public VaultSyncManager SyncManager { get; set; } = default!;
+
     #endregion
+
+    private string SyncText => "vaultSyncMenu".Translate(VaultSyncStatus.GetText(SyncManager));
 
     #region methods
 
@@ -39,6 +49,7 @@ public partial class MenuConfiguration : LgComponentBase
     {
         base.OnInitialized();
         VaultService.StateChanged += OnVaultStateChanged;
+        SyncManager.Changed += StateHasChanged;
     }
 
     /// <summary>
@@ -59,16 +70,18 @@ public partial class MenuConfiguration : LgComponentBase
         if (disposing)
         {
             VaultService.StateChanged -= OnVaultStateChanged;
+            SyncManager.Changed -= StateHasChanged;
         }
 
         base.Dispose(disposing);
     }
 
     /// <summary>
-    /// Show or hide the "Lock" action.
+    /// Show or hide the "Lock" action; a locked vault also closes the synchronisation dialog.
     /// </summary>
     private void OnVaultStateChanged()
     {
+        _syncShown &= VaultService.IsUnlocked;
         StateHasChanged();
     }
 
@@ -79,6 +92,16 @@ public partial class MenuConfiguration : LgComponentBase
     private void ToggleAutoLock(ActionEventArgs args)
     {
         AutoLock.ToggleHold();
+    }
+
+    private void OpenSync(ActionEventArgs args)
+    {
+        _syncShown = true;
+    }
+
+    private void CloseSync()
+    {
+        _syncShown = false;
     }
 
     /// <summary>

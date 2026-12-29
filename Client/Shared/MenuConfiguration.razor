@@ -1,4 +1,5 @@
 ﻿@using Vault.Client.Pages
+@using Vault.Client.Services
 @inherits LgComponentBase
 
 <LgMenuConfiguration>
@@ -13,6 +14,7 @@
                 <LgMenuItem Text="@(AutoLock.IsOnHold ? "#vaultResumeAutoLock" : "#vaultHoldAutoLock")" OnClick="ToggleAutoLock"
                             IconName="@(AutoLock.IsOnHold ? IconNames.All.PlayCircleFill : IconNames.All.PauseCircleFill)" />
             }
+            <LgMenuItem Text="@SyncText" IconName="@VaultSyncStatus.GetIconName(SyncManager)" OnClick="OpenSync" />
             <LgMenuItem Text="#vaultLock" IconName="@IconNames.All.LockFill" OnClick="Lock" />
         }
 @{
@@ -25,3 +27,7 @@
         <LgAboutMenuItem />
     </Toolbar>
 </LgMenuConfiguration>
+@if (_syncShown && VaultService.IsUnlocked)
+{
+    <VaultSyncDialog OnClose="CloseSync" />
+}

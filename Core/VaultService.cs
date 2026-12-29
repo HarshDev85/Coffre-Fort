@@ -50,6 +50,11 @@ public sealed class VaultService
     public event Action? StateChanged;
 
     /// <summary>
+    /// Raised when the vault is written to the local storage.
+    /// </summary>
+    public event Action? Saved;
+
+    /// <summary>
     /// Gets whether the entries are decrypted in memory.
     /// </summary>
     public bool IsUnlocked => _content is not null && _keyHandle is not null;
@@ -265,6 +270,32 @@ public sealed class VaultService
     }
 
     /// <summary>
+    /// Encrypt a text with the key of the vault, to store a secret of this device outside the vault.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The encrypted text, in the format of a vault file.</returns>
+    /// <exception cref="VaultException">The vault is locked.</exception>
+    public Task<string> ProtectAsync(string text, CancellationToken cancellationToken = default)
+    {
+        EnsureUnlocked();
+        return _crypto.EncryptAsync(_keyHandle!, text, DateTimeOffset.UtcNow, cancellationToken);
+    }
+
+    /// <summary>
+    /// Decrypt a text encrypted by <see cref="ProtectAsync"/>.
+    /// </summary>
+    /// <param name="protectedText">The encrypted text.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The text.</returns>
+    /// <exception cref="VaultException">The vault is locked, or has another key than the one used to encrypt.</exception>
+    public Task<string> UnprotectAsync(string protectedText, CancellationToken cancellationToken = default)
+    {
+        EnsureUnlocked();
+        return _crypto.DecryptAsync(_keyHandle!, protectedText, cancellationToken);
+    }
+
+    /// <summary>
     /// Get the encrypted vault as it is stored, without saving it again.
     /// </summary>
     /// <returns>The encrypted vault.</returns>
@@ -317,6 +348,7 @@ public sealed class VaultService
         _content = content;
         _storedFile = encryptedFileJson;
         StateChanged?.Invoke();
+        Saved?.Invoke();
     }
 
     /// <summary>
@@ -355,6 +387,7 @@ public sealed class VaultService
         if (_keyHandle == keyHandle)
         {
             _storedFile = encryptedFile;
+            Saved?.Invoke();
         }
     }
 

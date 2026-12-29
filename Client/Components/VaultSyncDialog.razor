@@ -1,0 +1,49 @@
+﻿@using Vault.Client.Services
+@inherits LgComponentBase
+
+<LgModal Visible="true" Title="#vaultSyncTitle" IconName="@IconNames.All.ArrowRepeat" Centered="true" OnClose="OnClose">
+	<ChildContent>
+		@if (IsFormShown)
+		{
+			<LgEditForm Model="_form" OnValidSubmit="EnableAsync" IgnoreFormTracking="true" CssClass="vault-stack">
+				@if (Manager.State == VaultSyncState.PasswordRequired)
+				{
+					<LgLabel Text="#vaultSyncPasswordRequired" CssClass="vault-notice" />
+				}
+				@if (Manager.Settings is null)
+				{
+					<LgLabel Text="#vaultSyncDescription" />
+					<LgTextBox Label="#vaultSyncDeviceName" MaxLength="40" @bind-Value="_form.DeviceName" />
+					<LgLabel Text="#vaultSyncDeviceNameHint" CssClass="vault-hint" />
+				}
+				<LgTextBox Label="#vaultSyncUser" MaxLength="100" @bind-Value="_form.User" />
+				<LgPasswordBox Label="#vaultSyncPassword" @bind-Value="_form.Password" />
+				<LgLabel Text="#vaultSyncPasswordHint" CssClass="vault-hint" />
+				<div class="vault-actions vault-actions-end">
+					@if (_changingAccount)
+					{
+						<LgButton Text="#vaultCancel" IconName="@IconNames.Cancel" Kind="ButtonKind.Secondary" OnClick="CancelChange" />
+					}
+					<LgButton Text="@(_busy ? "#vaultSyncChecking" : Manager.Settings is null ? "#vaultSyncEnable" : "#vaultSave")" Disabled="@_busy" IsSubmit="true" />
+				</div>
+			</LgEditForm>
+		}
+		else
+		{
+			<div class="vault-stack">
+				<LgLabel Text="@VaultSyncStatus.GetText(Manager)" CssClass="vault-notice" />
+				@foreach (var problem in Manager.Problems)
+				{
+					<LgLabel @key="problem.FileName" Text="@VaultSyncStatus.GetProblemText(problem)" CssClass="vault-warning" />
+				}
+				<LgTextBox Label="#vaultSyncFile" Disabled="true" Value="@Manager.Settings?.FileName" />
+				<LgTextBox Label="#vaultSyncUser" Disabled="true" Value="@Manager.Settings?.User" />
+				<div class="vault-actions vault-actions-end">
+					<LgButton Text="#vaultSyncDisable" Kind="ButtonKind.Secondary" ConfirmationMessage="#vaultSyncConfirmDisable" OnClick="DisableAsync" />
+					<LgButton Text="#vaultSyncChangeAccount" Kind="ButtonKind.Secondary" OnClick="StartChange" />
+					<LgButton Text="#vaultSyncNow" IconName="@IconNames.All.ArrowRepeat" Disabled="@(Manager.State == VaultSyncState.Running)" OnClick="SynchronizeAsync" />
+				</div>
+			</div>
+		}
+	</ChildContent>
+</LgModal>

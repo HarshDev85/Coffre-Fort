@@ -1,0 +1,212 @@
+﻿namespace Vault.Core;
+
+/// <summary>
+/// State of the synchronisation of this device.
+/// </summary>
+public enum VaultSyncState
+{
+    /// <summary>The synchronisation is not enabled on this device, or its settings are not read yet.</summary>
+    Disabled,
+
+    /// <summary>An exchange is in progress.</summary>
+    Running,
+
+    /// <summary>The vault was exchanged with the remote folder since its last change.</summary>
+    Synchronized,
+
+    /// <summary>The password of the account cannot be read with the key of this vault (another passphrase): it must be typed again.</summary>
+    PasswordRequired,
+
+    /// <summary>The last exchange failed (see <see cref="VaultSyncManager.LastError"/>); the vault is complete on this device.</summary>
+    Failed
+}
+
+/// <summary>
+/// Runs the synchronisation: when the vault is unlocked, after each change and on demand.
+/// </summary>
+/// <remarks>
+/// The password of the account is only decrypted for the time of an exchange. A failure never prevents from using the
+/// vault: it is kept in <see cref="State"/>, and the next change or unlocking tries again.
+/// </remarks>
+public sealed class VaultSyncManager
+{
+    private readonly VaultService _vault;
+    private readonly VaultSynchronizer _synchronizer;
+    private readonly IVaultRemote _remote;
+    private readonly IVaultSyncSettingsStorage _storage;
+    private readonly TimeProvider _timeProvider;
+    private bool _wasUnlocked;
+    // An exchange was asked for since the start of the one in progress
+    private bool _requested;
+    private Task _exchange = Task.CompletedTask;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="VaultSyncManager"/> class.
+    /// </summary>
+    /// <param name="vault">The vault of this device.</param>
+    /// <param name="synchronizer">The exchange with the remote folder.</param>
+    /// <param name="remote">The remote folder, to check an account.</param>
+    /// <param name="storage">The storage of the settings.</param>
+    /// <param name="timeProvider">The clock.</param>
+    public VaultSyncManager(VaultService vault, VaultSynchronizer synchronizer, IVaultRemote remote, IVaultSyncSettingsStorage storage, TimeProvider timeProvider)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(synchronizer);
+        ArgumentNullException.ThrowIfNull(remote);
+        ArgumentNullException.ThrowIfNull(storage);
+        ArgumentNullException.ThrowIfNull(timeProvider);
+
+        _vault = vault;
+        _synchronizer = synchronizer;
+        _remote = remote;
+        _storage = storage;
+        _timeProvider = timeProvider;
+        // This object and the vault have the same lifetime: no need to unsubscribe
+        _vault.StateChanged += OnVaultStateChanged;
+        _vault.Saved += Request;
+    }
+
+    /// <summary>
+    /// Raised when the state changes.
+    /// </summary>
+    public event Action? Changed;
+
+    /// <summary>Gets the state of the synchronisation.</summary>
+    public VaultSyncState State { get; private set; }
+
+    /// <summary>Gets the settings of this device; <c>null</c> when the synchronisation is disabled.</summary>
+    public VaultSyncSettings? Settings { get; private set; }
+
+    /// <summary>Gets the reason of the last failure; only useful in the state <see cref="VaultSyncState.Failed"/>.</summary>
+    public Exception? LastError { get; private set; }
+
+    /// <summary>Gets the date of the last successful exchange since the application was started.</summary>
+    public DateTimeOffset? LastSuccess { get; private set; }
+
+    /// <summary>Gets the files of the other devices that could not be merged by the last exchange.</summary>
+    public IReadOnlyList<VaultSyncProblem> Problems { get; private set; } = [];
+
+    /// <summary>
+    /// Enable the synchronisation, or change its account; the account is checked first.
+    /// </summary>
+    /// <param name="deviceName">The name of this device; not used when the synchronisation is already enabled.</param>
+    /// <param name="user">The account of the remote folder.</param>
+    /// <param name="password">The password of the account.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <exception cref="VaultException">The folder is unreachable or refuses the account, or the vault is locked: nothing is changed.</exception>
+    public async Task EnableAsync(string deviceName, string user, string password, CancellationToken cancellationToken = default)
+    {
+        await _remote.ListAsync(new VaultRemoteCredentials(user, password), cancellationToken);
+        var current = await _storage.LoadSettingsAsync(cancellationToken);
+        var settings = new VaultSyncSettings(
+            current?.FileName ?? VaultSyncSettings.CreateFileName(deviceName),
+            user,
+            await _vault.ProtectAsync(password, cancellationToken));
+        await _storage.SaveSettingsAsync(settings, cancellationToken);
+        Settings = settings;
+        Request();
+    }
+
+    /// <summary>
+    /// Disable the synchronisation on this device; its file stays in the remote folder.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    public async Task DisableAsync(CancellationToken cancellationToken = default)
+    {
+        await _storage.SaveSettingsAsync(null, cancellationToken);
+        Settings = null;
+        Problems = [];
+        LastSuccess = null;
+        SetState(VaultSyncState.Disabled);
+    }
+
+    /// <summary>
+    /// Exchange the vault now.
+    /// </summary>
+    /// <returns>A task that ends with the exchange; it never fails (see <see cref="State"/>).</returns>
+    public Task SynchronizeAsync()
+    {
+        Request();
+        return _exchange;
+    }
+
+    private void OnVaultStateChanged()
+    {
+        // Also raised when the vault is reloaded or merged: only the unlocking starts an exchange
+        var unlocked = _vault.IsUnlocked;
+        if (unlocked && !_wasUnlocked)
+        {
+            Request();
+        }
+
+        _wasUnlocked = unlocked;
+    }
+
+    private void Request()
+    {
+        _requested = true;
+        if (_exchange.IsCompleted)
+        {
+            _exchange = RunAsync();
+        }
+    }
+
+    private async Task RunAsync()
+    {
+        // Let the caller end first: a change of the vault is still in progress when it is reported
+        await Task.Yield();
+        while (_requested)
+        {
+            _requested = false;
+            try
+            {
+                await ExchangeAsync();
+            }
+            catch (Exception ex)
+            {
+                LastError = ex;
+                // Locked meanwhile: not a failure, the next unlocking starts again
+                SetState(ex is VaultException { Code: VaultErrorCode.Locked } ? VaultSyncState.Disabled : VaultSyncState.Failed);
+            }
+        }
+    }
+
+    private async Task ExchangeAsync()
+    {
+        Settings = await _storage.LoadSettingsAsync();
+        if (Settings is not { } settings)
+        {
+            SetState(VaultSyncState.Disabled);
+            return;
+        }
+
+        SetState(VaultSyncState.Running);
+        string password;
+        try
+        {
+            password = await _vault.UnprotectAsync(settings.ProtectedPassword);
+        }
+        catch (VaultException ex) when (ex.Code == VaultErrorCode.DecryptionFailed)
+        {
+            SetState(VaultSyncState.PasswordRequired);
+            return;
+        }
+
+        var problems = await _synchronizer.SynchronizeAsync(settings.FileName, new VaultRemoteCredentials(settings.User, password));
+        if (Settings is null)
+        {
+            // Disabled during the exchange
+            return;
+        }
+
+        Problems = problems;
+        LastSuccess = _timeProvider.GetUtcNow();
+        SetState(VaultSyncState.Synchronized);
+    }
+
+    private void SetState(VaultSyncState state)
+    {
+        State = state;
+        Changed?.Invoke();
+    }
+}

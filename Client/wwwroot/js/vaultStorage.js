@@ -1,6 +1,7 @@
 const databaseName = "coffre-vault";
 const storeName = "encrypted-vault";
 const recordKey = "primary";
+const syncSettingsKey = "sync-settings";
 
 /**
  * Stable error codes, mapped to translated messages by the .NET layer (IndexedDbVaultStorage).
@@ -117,6 +118,22 @@ export async function replace(expectedFileJson, encryptedFileJson) {
  */
 export function clear() {
     return runTransaction("readwrite", store => store.delete(recordKey));
+}
+
+/**
+ * Read the synchronisation settings of this device; the password they hold is encrypted.
+ * @returns {Promise<object|undefined>} The settings, if any.
+ */
+export function loadSyncSettings() {
+    return runTransaction("readonly", store => store.get(syncSettingsKey));
+}
+
+/**
+ * Store the synchronisation settings of this device.
+ * @param {object|null} settings The settings; null to delete them.
+ */
+export async function saveSyncSettings(settings) {
+    await runTransaction("readwrite", store => settings === null ? store.delete(syncSettingsKey) : store.put(settings, syncSettingsKey));
 }
 
 /**

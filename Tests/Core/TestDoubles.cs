@@ -123,3 +123,57 @@ internal sealed class TestCryptoService : ICryptoService
         return Encoding.UTF8.GetString(Convert.FromBase64String(encryptedFileJson[Prefix.Length..]));
     }
 }
+
+/// <summary>
+/// Remote folder in memory, shared by the devices of a test.
+/// </summary>
+internal sealed class MemoryVaultRemote : IVaultRemote
+{
+    public SortedDictionary<string, string> Files { get; } = new(StringComparer.Ordinal);
+
+    public List<string> Writes { get; } = [];
+
+    public bool IsReachable { get; set; } = true;
+
+    public Action? OnListed { get; set; }
+
+    /// <summary>The only accepted password; any one when it is <c>null</c>.</summary>
+    public string? Password { get; set; }
+
+    public int Requests { get; private set; }
+
+    public Task<IReadOnlyList<string>> ListAsync(VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
+    {
+        Answer(credentials);
+        OnListed?.Invoke();
+        return Task.FromResult<IReadOnlyList<string>>([.. Files.Keys]);
+    }
+
+    public Task<string?> ReadAsync(string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
+    {
+        Answer(credentials);
+        return Task.FromResult(Files.GetValueOrDefault(fileName));
+    }
+
+    public Task WriteAsync(string fileName, string encryptedFileJson, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
+    {
+        Answer(credentials);
+        Files[fileName] = encryptedFileJson;
+        Writes.Add(fileName);
+        return Task.CompletedTask;
+    }
+
+    private void Answer(VaultRemoteCredentials credentials)
+    {
+        Requests++;
+        if (!IsReachable)
+        {
+            throw new VaultException(VaultErrorCode.RemoteUnreachable);
+        }
+
+        if (Password is not null && credentials.Password != Password)
+        {
+            throw new VaultException(VaultErrorCode.RemoteUnauthorized);
+        }
+    }
+}

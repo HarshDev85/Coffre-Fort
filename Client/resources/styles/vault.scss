@@ -49,6 +49,11 @@
 .vault-hint {
     font-size: .85rem;
     opacity: .75;
+
+    // The text of a window is smaller than the text of the page
+    .modal & {
+        font-size: inherit;
+    }
 }
 
 // Why the vault is locked

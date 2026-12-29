@@ -4,10 +4,10 @@ using Vault.Client.Services;
 namespace Vault.Client;
 
 /// <summary>
-/// Stores the encrypted vault in the IndexedDB database of the browser (<c>wwwroot/js/vaultStorage.js</c>).
+/// Stores the encrypted vault and the synchronisation settings in the IndexedDB database of the browser (<c>wwwroot/js/vaultStorage.js</c>).
 /// </summary>
 /// <param name="jsRuntime">The JavaScript runtime.</param>
-public sealed class IndexedDbVaultStorage(IJSRuntime jsRuntime) : IVaultStorage, IAsyncDisposable
+public sealed class IndexedDbVaultStorage(IJSRuntime jsRuntime) : IVaultStorage, IVaultSyncSettingsStorage, IAsyncDisposable
 {
     private IJSObjectReference? _module;
 
@@ -62,6 +62,34 @@ public sealed class IndexedDbVaultStorage(IJSRuntime jsRuntime) : IVaultStorage,
         {
             var module = await GetModuleAsync();
             await module.InvokeVoidAsync("clear", cancellationToken);
+        }
+        catch (JSException ex)
+        {
+            throw VaultErrors.FromJs(ex, VaultErrorCode.StorageFailed);
+        }
+    }
+
+    /// <inheritdoc/>
+    public async Task<VaultSyncSettings?> LoadSettingsAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var module = await GetModuleAsync();
+            return await module.InvokeAsync<VaultSyncSettings?>("loadSyncSettings", cancellationToken);
+        }
+        catch (JSException ex)
+        {
+            throw VaultErrors.FromJs(ex, VaultErrorCode.StorageFailed);
+        }
+    }
+
+    /// <inheritdoc/>
+    public async Task SaveSettingsAsync(VaultSyncSettings? settings, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var module = await GetModuleAsync();
+            await module.InvokeVoidAsync("saveSyncSettings", cancellationToken, settings);
         }
         catch (JSException ex)
         {

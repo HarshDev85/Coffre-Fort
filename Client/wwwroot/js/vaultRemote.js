@@ -62,6 +62,18 @@ async function send(method, fileName, user, password, body) {
 }
 
 /**
+ * Suggest a name for this device from its system and its browser: the name of the computer cannot be read.
+ * @returns {string} The suggested name, e.g. "Windows-Edge".
+ */
+export function suggestDeviceName() {
+    const find = names => names.find(([, pattern]) => pattern.test(navigator.userAgent))?.[0];
+    // The order matters: Android also contains "Linux", Edge and Opera also contain "Chrome", Chrome also contains "Safari"
+    const system = find([["Android", /Android/], ["iPhone", /iPhone/], ["iPad", /iPad/], ["Windows", /Windows/], ["Mac", /Macintosh/], ["Linux", /Linux/]]);
+    const browser = find([["Edge", /Edg/], ["Opera", /OPR/], ["Samsung", /SamsungBrowser/], ["Firefox", /Firefox|FxiOS/], ["Chrome", /Chrome|CriOS/], ["Safari", /Safari/]]);
+    return [system, browser].filter(Boolean).join("-");
+}
+
+/**
  * List the encrypted files of the folder; any other file is ignored.
  * @param {string} user The WebDAV account.
  * @param {string} password The password of the account.

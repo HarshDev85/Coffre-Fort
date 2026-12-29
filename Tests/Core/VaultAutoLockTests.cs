@@ -108,6 +108,24 @@ public sealed class VaultAutoLockTests
         Assert.True(_vault.IsUnlocked);
     }
 
+    [Fact]
+    public async Task Changes_received_from_another_device_are_not_an_activity()
+    {
+        var autoLock = await OpenAsync();
+        var other = new VaultService(new MemoryVaultStorage(), new TestCryptoService(), new VaultEncryptionOptions());
+        var cancellationToken = Xunit.TestContext.Current.CancellationToken;
+        await other.UnlockAsync(TestCryptoService.Passphrase, cancellationToken);
+        var date = DateTimeOffset.UtcNow;
+        await other.AddAsync(new PasswordEntry { Id = Guid.NewGuid(), Label = "Entry", Password = "p", CreatedAt = date, UpdatedAt = date }, cancellationToken);
+
+        _clock.Advance(TimeSpan.FromMinutes(4));
+        Assert.True(await _vault.MergeAsync(other.GetStoredFile(), cancellationToken));
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        autoLock.Check();
+
+        Assert.False(_vault.IsUnlocked);
+    }
+
     private async Task<VaultAutoLock> OpenAsync(VaultAutoLockOptions? options = null)
     {
         var autoLock = new VaultAutoLock(_vault, options ?? new VaultAutoLockOptions(), _clock);

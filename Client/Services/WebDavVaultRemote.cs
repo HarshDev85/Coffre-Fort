@@ -39,6 +39,16 @@ public sealed class WebDavVaultRemote(IJSRuntime jsRuntime) : IVaultRemote, IAsy
     }
 
     /// <summary>
+    /// Suggest a name for this device, e.g. <c>Windows-Edge</c>.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The suggested name.</returns>
+    public Task<string> SuggestDeviceNameAsync(CancellationToken cancellationToken = default)
+    {
+        return InvokeAsync<string>("suggestDeviceName", cancellationToken);
+    }
+
+    /// <summary>
     /// Release the JavaScript module.
     /// </summary>
     public async ValueTask DisposeAsync()

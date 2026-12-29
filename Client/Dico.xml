@@ -80,6 +80,32 @@
   <string key="vaultConfirmReplacement" fr="Le coffre actuel sera entièrement remplacé par ce fichier ({0} fiche(s)), et sa phrase secrète deviendra celle du fichier. Confirmez-vous ?" />
   <string key="vaultConfirmReplace" fr="Confirmer le remplacement" />
 
+  <!-- Synchronisation -->
+  <string key="vaultSyncTitle" fr="Synchronisation" />
+  <string key="vaultSyncMenu" fr="Synchronisation – {0}" />
+  <string key="vaultSyncDescription" fr="Retrouvez les mêmes fiches sur vos appareils grâce au routeur de la maison. Seuls des fichiers chiffrés y sont déposés. Importez d’abord la même sauvegarde sur chaque appareil." />
+  <string key="vaultSyncDeviceName" fr="Nom de cet appareil" />
+  <string key="vaultSyncDeviceNameHint" fr="Il sera visible sur le routeur, suivi d’un code court, et ne pourra plus être changé." />
+  <string key="vaultSyncUser" fr="Compte WebDAV" />
+  <string key="vaultSyncPassword" fr="Mot de passe WebDAV" />
+  <string key="vaultSyncPasswordHint" fr="Ce mot de passe est enregistré sur cet appareil, chiffré avec la clé de votre coffre." />
+  <string key="vaultSyncPasswordRequired" fr="La phrase secrète du coffre a changé : saisissez à nouveau le mot de passe WebDAV." />
+  <string key="vaultSyncEnable" fr="Vérifier et activer" />
+  <string key="vaultSyncChecking" fr="Vérification…" />
+  <string key="vaultSyncEnabled" fr="Synchronisation activée sur cet appareil." />
+  <string key="vaultSyncFile" fr="Fichier de cet appareil" />
+  <string key="vaultSyncNow" fr="Synchroniser" />
+  <string key="vaultSyncChangeAccount" fr="Changer le compte" />
+  <string key="vaultSyncDisable" fr="Désactiver" />
+  <string key="vaultSyncConfirmDisable" fr="Désactiver la synchronisation sur cet appareil ? Vos fiches y restent, ainsi que son fichier chiffré sur le routeur." />
+  <string key="vaultSyncDisabled" fr="Désactivée" />
+  <string key="vaultSyncRunning" fr="Échange en cours…" />
+  <string key="vaultSyncDone" fr="À jour à {0}" />
+  <string key="vaultSyncPending" fr="En attente : le routeur ne répond pas" />
+  <string key="vaultSyncProblemPassphrase" fr="{0} : ce fichier a une autre phrase secrète ou vient d’un autre coffre. Il n’a pas été fusionné." />
+  <string key="vaultSyncProblemNewer" fr="{0} : ce fichier vient d’une version plus récente de l’application. Mettez cet appareil à jour." />
+  <string key="vaultSyncProblemDamaged" fr="{0} : ce fichier est abîmé. Il n’a pas été fusionné." />
+
   <!-- Validation and warnings -->
   <string key="vaultRequired" fr="Ce champ est obligatoire." />
   <string key="vaultPassphraseRequired" fr="Saisissez une phrase secrète." />

@@ -33,6 +33,7 @@ public sealed class VaultAutoLock
     private readonly TimeProvider _timeProvider;
     private DateTimeOffset _lastActivity;
     private DateTimeOffset? _hiddenSince;
+    private bool _wasUnlocked;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="VaultAutoLock"/> class.
@@ -52,6 +53,7 @@ public sealed class VaultAutoLock
         _options = options;
         _timeProvider = timeProvider;
         _lastActivity = timeProvider.GetUtcNow();
+        _wasUnlocked = vault.IsUnlocked;
         // This object and the vault have the same lifetime: no need to unsubscribe
         _vault.StateChanged += OnVaultStateChanged;
     }
@@ -135,14 +137,17 @@ public sealed class VaultAutoLock
 
     private void OnVaultStateChanged()
     {
-        if (_vault.IsUnlocked)
-        {
-            LockedAutomatically = false;
-            _lastActivity = _timeProvider.GetUtcNow();
-        }
-        else
+        if (!_vault.IsUnlocked)
         {
             IsOnHold = false;
         }
+        else if (!_wasUnlocked)
+        {
+            // Not when the vault only received changes of another device: this is not an activity of the user
+            LockedAutomatically = false;
+            _lastActivity = _timeProvider.GetUtcNow();
+        }
+
+        _wasUnlocked = _vault.IsUnlocked;
     }
 }

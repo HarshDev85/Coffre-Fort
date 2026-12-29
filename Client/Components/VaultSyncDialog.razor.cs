@@ -1,0 +1,147 @@
+﻿using Microsoft.AspNetCore.Components.Forms;
+using System.ComponentModel.DataAnnotations;
+using Vault.Client.Services;
+
+namespace Vault.Client.Components;
+
+/// <summary>
+/// Settings and state of the synchronisation of this device; only shown while the vault is unlocked.
+/// </summary>
+public partial class VaultSyncDialog : LgComponentBase
+{
+
+    #region fields
+
+    private readonly SyncForm _form = new();
+    private bool _busy;
+    private bool _changingAccount;
+
+    #endregion
+
+    #region properties
+
+    /// <summary>
+    /// Gets or sets the synchronisation of this device.
+    /// </summary>
+    [Inject]
+    public VaultSyncManager Manager { get; set; } = default!;
+
+    /// <summary>
+    /// Gets or sets the remote folder, used to suggest the name of this device.
+    /// </summary>
+    [Inject]
+    public WebDavVaultRemote Remote { get; set; } = default!;
+
+    /// <summary>
+    /// Gets or sets the callback invoked when the dialog is closed.
+    /// </summary>
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private bool IsFormShown => Manager.Settings is null || Manager.State == VaultSyncState.PasswordRequired || _changingAccount;
+
+    #endregion
+
+    #region methods
+
+    /// <summary>
+    /// Subscribe to the state of the synchronisation and suggest a name for this device.
+    /// </summary>
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        Manager.Changed += StateHasChanged;
+        _form.User = Manager.Settings?.User ?? string.Empty;
+        // Not used when the synchronisation is already enabled, but the field is required
+        _form.DeviceName = await Remote.SuggestDeviceNameAsync();
+    }
+
+    /// <summary>
+    /// Unsubscribe from the state of the synchronisation.
+    /// </summary>
+    /// <param name="disposing">Indicates whether managed resources are released.</param>
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            Manager.Changed -= StateHasChanged;
+        }
+
+        base.Dispose(disposing);
+    }
+
+    /// <summary>
+    /// Check the account, then enable the synchronisation or change its account.
+    /// </summary>
+    /// <param name="editContext">The form context.</param>
+    private async Task EnableAsync(EditContext editContext)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            await Manager.EnableAsync(_form.DeviceName, _form.User.Trim(), _form.Password);
+            _form.Password = string.Empty;
+            _changingAccount = false;
+            ShowSuccess("#vaultSyncEnabled");
+        }
+        catch (Exception ex)
+        {
+            ShowError(VaultErrors.GetMessage(ex));
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task DisableAsync(ActionEventArgs args)
+    {
+        try
+        {
+            await Manager.DisableAsync(args.CancellationToken);
+        }
+        catch (Exception ex)
+        {
+            ShowError(VaultErrors.GetMessage(ex));
+        }
+    }
+
+    private Task SynchronizeAsync(ActionEventArgs args)
+    {
+        return Manager.SynchronizeAsync();
+    }
+
+    private void StartChange(ActionEventArgs args)
+    {
+        _form.User = Manager.Settings?.User ?? string.Empty;
+        _changingAccount = true;
+    }
+
+    private void CancelChange(ActionEventArgs args)
+    {
+        _form.Password = string.Empty;
+        _changingAccount = false;
+    }
+
+    #endregion
+
+    #region nested types
+
+    private sealed class SyncForm
+    {
+        [Required(ErrorMessage = "#vaultRequired")]
+        public string DeviceName { get; set; } = string.Empty;
+        [Required(ErrorMessage = "#vaultRequired")]
+        public string User { get; set; } = string.Empty;
+        [Required(ErrorMessage = "#vaultRequired")]
+        public string Password { get; set; } = string.Empty;
+    }
+
+    #endregion
+
+}

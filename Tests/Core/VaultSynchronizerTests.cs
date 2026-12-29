@@ -188,47 +188,4 @@ public sealed class VaultSynchronizerTests
     }
 
     private sealed record Device(VaultService Vault, MemoryVaultStorage Storage, VaultSynchronizer Synchronizer);
-
-    /// <summary>
-    /// Remote folder in memory, shared by the devices of a test.
-    /// </summary>
-    private sealed class MemoryVaultRemote : IVaultRemote
-    {
-        public SortedDictionary<string, string> Files { get; } = new(StringComparer.Ordinal);
-
-        public List<string> Writes { get; } = [];
-
-        public bool IsReachable { get; set; } = true;
-
-        public Action? OnListed { get; set; }
-
-        public Task<IReadOnlyList<string>> ListAsync(VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
-        {
-            EnsureReachable();
-            OnListed?.Invoke();
-            return Task.FromResult<IReadOnlyList<string>>([.. Files.Keys]);
-        }
-
-        public Task<string?> ReadAsync(string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
-        {
-            EnsureReachable();
-            return Task.FromResult(Files.GetValueOrDefault(fileName));
-        }
-
-        public Task WriteAsync(string fileName, string encryptedFileJson, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
-        {
-            EnsureReachable();
-            Files[fileName] = encryptedFileJson;
-            Writes.Add(fileName);
-            return Task.CompletedTask;
-        }
-
-        private void EnsureReachable()
-        {
-            if (!IsReachable)
-            {
-                throw new VaultException(VaultErrorCode.RemoteUnreachable);
-            }
-        }
-    }
 }
