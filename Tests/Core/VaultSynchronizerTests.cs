@@ -17,8 +17,8 @@ public sealed class VaultSynchronizerTests
         await phone.Vault.AddAsync(NewEntry("From the phone"), Token);
 
         Assert.Empty(await pc.Synchronizer.SynchronizeAsync(PcFile, _credentials, Token));
-        Assert.Empty(await phone.Synchronizer.SynchronizeAsync(PhoneFile, _credentials, Token));
-        Assert.Empty(await pc.Synchronizer.SynchronizeAsync(PcFile, _credentials, Token));
+        Assert.Equal([new VaultSyncDevice(PcFile, null, null)], await phone.Synchronizer.SynchronizeAsync(PhoneFile, _credentials, Token));
+        Assert.Equal([new VaultSyncDevice(PhoneFile, null, null)], await pc.Synchronizer.SynchronizeAsync(PcFile, _credentials, Token));
 
         Assert.Equal(["From the PC", "From the phone"], Labels(pc.Vault));
         Assert.Equal(["From the PC", "From the phone"], Labels(phone.Vault));
@@ -55,12 +55,28 @@ public sealed class VaultSynchronizerTests
         remote.Files["A-damaged.enc"] = damaged;
         var pc = await NewDeviceAsync(remote);
 
-        var problems = await pc.Synchronizer.SynchronizeAsync(PcFile, _credentials, Token);
+        var devices = await pc.Synchronizer.SynchronizeAsync(PcFile, _credentials, Token);
 
-        Assert.Equal([new VaultSyncProblem("A-damaged.enc", code)], problems);
+        Assert.Equal([new VaultSyncDevice("A-damaged.enc", null, code), new VaultSyncDevice(PhoneFile, null, null)], devices);
         Assert.Equal(damaged, remote.Files["A-damaged.enc"]);
         Assert.Equal(["From the phone"], Labels(pc.Vault));
         Assert.Equal(pc.Vault.GetStoredFile(), remote.Files[PcFile]);
+    }
+
+    [Theory]
+    [InlineData("""{"updatedAt":"2026-01-02T03:04:05Z"}""", true)]
+    [InlineData("""{"updatedAt":"yesterday"}""", false)]
+    [InlineData("""{"updatedAt":5}""", false)]
+    [InlineData("[]", false)]
+    public async Task The_date_of_a_device_is_read_even_when_its_file_cannot_be_decrypted(string file, bool hasDate)
+    {
+        var remote = new MemoryVaultRemote();
+        remote.Files[PhoneFile] = file;
+        var pc = await NewDeviceAsync(remote);
+
+        var device = Assert.Single(await pc.Synchronizer.SynchronizeAsync(PcFile, _credentials, Token));
+
+        Assert.Equal(hasDate ? new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero) : null, device.UpdatedAt);
     }
 
     [Fact]

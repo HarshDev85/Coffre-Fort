@@ -115,15 +115,21 @@
   <string key="vaultSyncDone" fr="À jour à {0}" />
   <string key="vaultSyncEntriesToCompare" fr="{0} fiche(s) à comparer, en haut de la liste : elles ont été modifiées sur plusieurs appareils." />
   <string key="vaultSyncPending" fr="En attente : le routeur ne répond pas" />
-  <string key="vaultSyncProblemPassphrase" fr="{0} : ce fichier a une autre phrase secrète. Il n’a pas été fusionné." />
+  <string key="vaultSyncDevices" fr="Autres appareils" />
+  <string key="vaultSyncDeviceDate" fr="Dernier enregistrement : {0}" />
+  <string key="vaultSyncRemove" fr="Retirer cet appareil" />
+  <string key="vaultSyncConfirmRemove" fr="Retirer {0} de la synchronisation ? Ses fiches restent dans ce coffre. S’il est encore utilisé, il reviendra à sa prochaine synchronisation." />
+  <string key="vaultSyncConfirmRemoveUnread" fr="Retirer {0} ? Son fichier n’a pas pu être lu : les fiches qu’il est seul à contenir seront définitivement perdues." />
+  <string key="vaultSyncRemoved" fr="Appareil retiré." />
+  <string key="vaultSyncProblemPassphrase" fr="Ce fichier a une autre phrase secrète. Il n’a pas été fusionné." />
   <string key="vaultSyncTypePassphrase" fr="Saisir sa phrase secrète" />
   <string key="vaultSyncOtherPassphraseDescription" fr="Saisissez la phrase secrète de cet autre appareil. Les fiches des deux appareils seront réunies, et cette phrase remplacera celle du coffre ici." />
   <string key="vaultSyncOtherPassphrase" fr="Phrase secrète de l’autre appareil" />
   <string key="vaultSyncOtherPassphraseHint" fr="À faire uniquement avec le fichier d’un de vos appareils. Vos anciennes sauvegardes gardent leur phrase actuelle." />
   <string key="vaultSyncAdopt" fr="Réunir les coffres" />
   <string key="vaultSyncAdopted" fr="Coffres réunis. Ouvrez désormais ce coffre avec la phrase secrète de l’autre appareil." />
-  <string key="vaultSyncProblemNewer" fr="{0} : ce fichier vient d’une version plus récente de l’application. Mettez cet appareil à jour." />
-  <string key="vaultSyncProblemDamaged" fr="{0} : ce fichier est abîmé. Il n’a pas été fusionné." />
+  <string key="vaultSyncProblemNewer" fr="Ce fichier vient d’une version plus récente de l’application. Mettez cet appareil à jour." />
+  <string key="vaultSyncProblemDamaged" fr="Ce fichier est abîmé. Il n’a pas été fusionné." />
 
   <!-- Validation and warnings -->
   <string key="vaultRequired" fr="Ce champ est obligatoire." />

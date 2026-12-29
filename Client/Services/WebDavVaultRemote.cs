@@ -38,6 +38,14 @@ public sealed class WebDavVaultRemote(IJSRuntime jsRuntime) : IVaultRemote, IAsy
         await InvokeAsync<object?>("write", cancellationToken, fileName, encryptedFileJson, credentials.User, credentials.Password);
     }
 
+    /// <inheritdoc/>
+    public async Task DeleteAsync(string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
+        ArgumentNullException.ThrowIfNull(credentials);
+        await InvokeAsync<object?>("remove", cancellationToken, fileName, credentials.User, credentials.Password);
+    }
+
     /// <summary>
     /// Suggest a name for this device, e.g. <c>Windows-Edge</c>.
     /// </summary>

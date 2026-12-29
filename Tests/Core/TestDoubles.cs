@@ -164,6 +164,13 @@ internal sealed class MemoryVaultRemote : IVaultRemote
         return Task.CompletedTask;
     }
 
+    public Task DeleteAsync(string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
+    {
+        Answer(credentials);
+        Files.Remove(fileName);
+        return Task.CompletedTask;
+    }
+
     private void Answer(VaultRemoteCredentials credentials)
     {
         Requests++;

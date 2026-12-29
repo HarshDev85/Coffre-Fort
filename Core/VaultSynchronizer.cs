@@ -1,4 +1,5 @@
-﻿using System.Text.RegularExpressions;
+﻿using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Vault.Core;
 
@@ -20,11 +21,15 @@ public sealed record VaultRemoteCredentials(string User, string Password)
 }
 
 /// <summary>
-/// A file of another device that could not be merged; the other files are.
+/// Another device, known by its file in the remote folder.
 /// </summary>
 /// <param name="FileName">The name of the file.</param>
-/// <param name="Code">The reason, e.g. <see cref="VaultErrorCode.DecryptionFailed"/> when the passphrase was changed on that device.</param>
-public sealed record VaultSyncProblem(string FileName, VaultErrorCode Code);
+/// <param name="UpdatedAt">The date of the last save of this device (UTC), if it can be read.</param>
+/// <param name="Problem">
+/// The reason why the file could not be merged, e.g. <see cref="VaultErrorCode.DecryptionFailed"/> when the passphrase was
+/// changed on that device; <c>null</c> when it is merged.
+/// </param>
+public sealed record VaultSyncDevice(string FileName, DateTimeOffset? UpdatedAt, VaultErrorCode? Problem);
 
 /// <summary>
 /// Remote folder shared by the devices: it holds one encrypted file per device.
@@ -59,10 +64,20 @@ public interface IVaultRemote
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="VaultException">The folder is unreachable, or refuses the account.</exception>
     Task WriteAsync(string fileName, string encryptedFileJson, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Delete an encrypted file; nothing happens when it is already gone.
+    /// </summary>
+    /// <param name="fileName">The name of the file.</param>
+    /// <param name="credentials">The account.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <exception cref="VaultException">The folder is unreachable, or refuses the account.</exception>
+    Task DeleteAsync(string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
 /// Exchanges the vault with the other devices: merges their files, then writes the file of this device, and only this one.
+/// The file of another device is only deleted when the user asks for it.
 /// </summary>
 /// <param name="vault">The vault of this device.</param>
 /// <param name="remote">The remote folder.</param>
@@ -91,12 +106,12 @@ public sealed partial class VaultSynchronizer(VaultService vault, IVaultRemote r
     /// <param name="fileName">The name of the file of this device.</param>
     /// <param name="credentials">The account of the remote folder.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The files that could not be merged.</returns>
+    /// <returns>The other devices.</returns>
     /// <exception cref="VaultException">
     /// The vault is locked, the folder is unreachable or refuses the account; or the file of this device was written by a newer
     /// application (<see cref="VaultErrorCode.NewerContent"/>): it is not replaced.
     /// </exception>
-    public async Task<IReadOnlyList<VaultSyncProblem>> SynchronizeAsync(string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<VaultSyncDevice>> SynchronizeAsync(string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(credentials);
         if (!IsValidFileName(fileName))
@@ -107,7 +122,7 @@ public sealed partial class VaultSynchronizer(VaultService vault, IVaultRemote r
         await _turn.WaitAsync(cancellationToken);
         try
         {
-            var problems = new List<VaultSyncProblem>();
+            var devices = new List<VaultSyncDevice>();
             string? ownFile = null;
             foreach (var name in await remote.ListAsync(credentials, cancellationToken))
             {
@@ -119,18 +134,20 @@ public sealed partial class VaultSynchronizer(VaultService vault, IVaultRemote r
                     ownFile = file;
                 }
 
-                if (file is not null && await MergeAsync(file, cancellationToken) is { } code)
+                if (file is null)
                 {
-                    if (isOwn && code == VaultErrorCode.NewerContent)
-                    {
-                        throw new VaultException(code);
-                    }
+                    continue;
+                }
 
-                    // The unreadable file of this device (interrupted write, former passphrase) is replaced below
-                    if (!isOwn)
-                    {
-                        problems.Add(new VaultSyncProblem(name, code));
-                    }
+                var problem = await MergeAsync(file, cancellationToken);
+                if (!isOwn)
+                {
+                    devices.Add(new VaultSyncDevice(name, ReadDate(file), problem));
+                }
+                else if (problem is VaultErrorCode.NewerContent)
+                {
+                    // Any other unreadable file of this device (interrupted write, former passphrase) is replaced below
+                    throw new VaultException(VaultErrorCode.NewerContent);
                 }
             }
 
@@ -140,11 +157,58 @@ public sealed partial class VaultSynchronizer(VaultService vault, IVaultRemote r
                 await remote.WriteAsync(fileName, storedFile, credentials, cancellationToken);
             }
 
-            return problems;
+            return devices;
         }
         finally
         {
             _turn.Release();
+        }
+    }
+
+    /// <summary>
+    /// Delete the file of a device that is no longer used, after a last merge. When the device is still used, its file comes back with its next exchange.
+    /// </summary>
+    /// <param name="fileName">The name of the file, not the one of this device.</param>
+    /// <param name="acceptsLoss">Indicates whether the user accepts to lose what a file that cannot be read holds.</param>
+    /// <param name="credentials">The account of the remote folder.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <exception cref="VaultException">The file cannot be read and <paramref name="acceptsLoss"/> is <c>false</c>, or the folder is unreachable: the file is kept.</exception>
+    public async Task RemoveAsync(string fileName, bool acceptsLoss, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
+    {
+        await _turn.WaitAsync(cancellationToken);
+        try
+        {
+            if (await remote.ReadAsync(fileName, credentials, cancellationToken) is { } file &&
+                await MergeAsync(file, cancellationToken) is { } problem && !acceptsLoss)
+            {
+                throw new VaultException(problem);
+            }
+
+            await remote.DeleteAsync(fileName, credentials, cancellationToken);
+        }
+        finally
+        {
+            _turn.Release();
+        }
+    }
+
+    /// <summary>
+    /// Read the date of an encrypted file, without decrypting it: only shown to recognize a device.
+    /// </summary>
+    private static DateTimeOffset? ReadDate(string file)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(file);
+            return document.RootElement.ValueKind == JsonValueKind.Object &&
+                document.RootElement.TryGetProperty("updatedAt", out var date) &&
+                date.ValueKind == JsonValueKind.String && date.TryGetDateTimeOffset(out var value)
+                ? value
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
         }
     }
 

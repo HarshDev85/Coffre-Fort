@@ -159,6 +159,40 @@
     }
 }
 
+// Every window has the same level (1090, above the backdrop at 1080): the confirmations of the synchronisation window,
+// earlier in the page, would open behind it
+.modal:is(.vault-sync-dialog, :has(.vault-sync-dialog)) {
+    z-index: 1085;
+}
+
+body:has(.vault-sync-dialog) .modal.show:not(.vault-sync-dialog, :has(.vault-sync-dialog)) {
+    background-color: rgba(#000, .5);
+}
+
+// Another device, in the synchronisation window
+.vault-device {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .75rem;
+    border: 1px solid #ced4da;
+    border-radius: 5px;
+
+    .btn {
+        margin: 0;
+    }
+}
+
+.vault-device-text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .25rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
 // An entry with several versions, in the list
 .vault-entry-versions {
     font-size: .85rem;

@@ -17,7 +17,7 @@ public static class VaultSyncStatus
         {
             VaultSyncState.Disabled => IconNames.All.Cloud,
             VaultSyncState.Running => IconNames.All.ArrowRepeat,
-            VaultSyncState.Synchronized when manager.Problems.Count == 0 => IconNames.All.CloudCheckFill,
+            VaultSyncState.Synchronized when manager.Devices.All(device => device.Problem is null) => IconNames.All.CloudCheckFill,
             VaultSyncState.Failed when IsUnreachable(manager) => IconNames.All.CloudSlash,
             _ => IconNames.All.ExclamationTriangleFill
         };
@@ -41,19 +41,18 @@ public static class VaultSyncStatus
     }
 
     /// <summary>
-    /// Get the text of a file that could not be merged.
+    /// Get the reason why the file of a device could not be merged.
     /// </summary>
     /// <param name="problem">The problem.</param>
-    /// <returns>A translated text.</returns>
-    public static string GetProblemText(VaultSyncProblem problem)
+    /// <returns>A key of the dictionary.</returns>
+    public static string GetProblemText(VaultErrorCode problem)
     {
-        var key = problem.Code switch
+        return problem switch
         {
-            VaultErrorCode.DecryptionFailed => "vaultSyncProblemPassphrase",
-            VaultErrorCode.NewerContent => "vaultSyncProblemNewer",
-            _ => "vaultSyncProblemDamaged"
+            VaultErrorCode.DecryptionFailed => "#vaultSyncProblemPassphrase",
+            VaultErrorCode.NewerContent => "#vaultSyncProblemNewer",
+            _ => "#vaultSyncProblemDamaged"
         };
-        return key.Translate(problem.FileName);
     }
 
     private static bool IsUnreachable(VaultSyncManager manager)

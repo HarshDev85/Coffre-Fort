@@ -85,8 +85,8 @@ public sealed class VaultSyncManager
     /// <summary>Gets the date of the last successful exchange since the application was started.</summary>
     public DateTimeOffset? LastSuccess { get; private set; }
 
-    /// <summary>Gets the files of the other devices that could not be merged by the last exchange.</summary>
-    public IReadOnlyList<VaultSyncProblem> Problems { get; private set; } = [];
+    /// <summary>Gets the other devices, as found by the last successful exchange.</summary>
+    public IReadOnlyList<VaultSyncDevice> Devices { get; private set; } = [];
 
     /// <summary>
     /// Enable the synchronisation, or change its account; the account is checked first.
@@ -112,7 +112,7 @@ public sealed class VaultSyncManager
     /// <summary>
     /// Merge the vault of a device that has another passphrase, and take this passphrase on this device.
     /// </summary>
-    /// <param name="fileName">The file of the other device (see <see cref="Problems"/>).</param>
+    /// <param name="fileName">The file of the other device (see <see cref="Devices"/>).</param>
     /// <param name="passphrase">The passphrase of the other device.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="VaultException">The passphrase is wrong, the folder is unreachable or the vault cannot be stored: nothing is changed.</exception>
@@ -122,12 +122,11 @@ public sealed class VaultSyncManager
         try
         {
             await _exchange;
-            var settings = await _storage.LoadSettingsAsync(cancellationToken) ?? throw new InvalidOperationException("The synchronisation is disabled.");
-            var password = await _vault.UnprotectAsync(settings.ProtectedPassword, cancellationToken);
-            var file = await _remote.ReadAsync(fileName, new VaultRemoteCredentials(settings.User, password), cancellationToken)
+            var (settings, credentials) = await OpenSettingsAsync(cancellationToken);
+            var file = await _remote.ReadAsync(fileName, credentials, cancellationToken)
                 ?? throw new VaultException(VaultErrorCode.RemoteFailed);
             await _vault.MergeAndAdoptPassphraseAsync(file, passphrase, cancellationToken);
-            Settings = settings with { ProtectedPassword = await _vault.ProtectAsync(password, cancellationToken) };
+            Settings = settings with { ProtectedPassword = await _vault.ProtectAsync(credentials.Password, cancellationToken) };
             await _storage.SaveSettingsAsync(Settings, cancellationToken);
         }
         finally
@@ -138,6 +137,26 @@ public sealed class VaultSyncManager
     }
 
     /// <summary>
+    /// Delete the file of a device that is no longer used; its entries are merged first.
+    /// </summary>
+    /// <param name="device">The device, one of <see cref="Devices"/>. When its file could not be merged, what it holds is lost: the user must have accepted it.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <exception cref="VaultException">The file became unreadable since the last exchange, or the folder is unreachable: the file is kept.</exception>
+    public async Task RemoveDeviceAsync(VaultSyncDevice device, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        var (settings, credentials) = await OpenSettingsAsync(cancellationToken);
+        if (string.Equals(device.FileName, settings.FileName, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException("The file of this device cannot be removed.", nameof(device));
+        }
+
+        await _synchronizer.RemoveAsync(device.FileName, device.Problem is not null, credentials, cancellationToken);
+        Devices = [.. Devices.Where(other => other.FileName != device.FileName)];
+        Request();
+    }
+
+    /// <summary>
     /// Disable the synchronisation on this device; its file stays in the remote folder.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -145,7 +164,7 @@ public sealed class VaultSyncManager
     {
         await _storage.SaveSettingsAsync(null, cancellationToken);
         Settings = null;
-        Problems = [];
+        Devices = [];
         LastSuccess = null;
         SetState(VaultSyncState.Disabled);
     }
@@ -158,6 +177,16 @@ public sealed class VaultSyncManager
     {
         Request();
         return _exchange;
+    }
+
+    /// <summary>
+    /// Read the settings and decrypt the account they hold.
+    /// </summary>
+    private async Task<(VaultSyncSettings Settings, VaultRemoteCredentials Credentials)> OpenSettingsAsync(CancellationToken cancellationToken)
+    {
+        var settings = await _storage.LoadSettingsAsync(cancellationToken) ?? throw new InvalidOperationException("The synchronisation is disabled.");
+        var password = await _vault.UnprotectAsync(settings.ProtectedPassword, cancellationToken);
+        return (settings, new VaultRemoteCredentials(settings.User, password));
     }
 
     private void OnVaultStateChanged()
@@ -222,14 +251,14 @@ public sealed class VaultSyncManager
             return;
         }
 
-        var problems = await _synchronizer.SynchronizeAsync(settings.FileName, new VaultRemoteCredentials(settings.User, password));
+        var devices = await _synchronizer.SynchronizeAsync(settings.FileName, new VaultRemoteCredentials(settings.User, password));
         if (Settings is null)
         {
             // Disabled during the exchange
             return;
         }
 
-        Problems = problems;
+        Devices = devices;
         LastSuccess = _timeProvider.GetUtcNow();
         SetState(VaultSyncState.Synchronized);
     }

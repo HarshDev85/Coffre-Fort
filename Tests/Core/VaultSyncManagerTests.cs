@@ -138,7 +138,7 @@ public sealed class VaultSyncManagerTests
         await _vault.AddAsync(NewEntry("From the PC"), Token);
         var phone = await AddPhoneAsync("From the phone");
         await _manager.SynchronizeAsync();
-        Assert.Equal(new VaultSyncProblem(PhoneFile, VaultErrorCode.DecryptionFailed), Assert.Single(_manager.Problems));
+        Assert.Equal(new VaultSyncDevice(PhoneFile, null, VaultErrorCode.DecryptionFailed), Assert.Single(_manager.Devices));
         var states = new List<VaultSyncState>();
         _manager.Changed += () => states.Add(_manager.State);
 
@@ -147,7 +147,7 @@ public sealed class VaultSyncManagerTests
 
         Assert.Equal(["From the PC", "From the phone"], Labels(_vault));
         Assert.Equal(VaultSyncState.Synchronized, _manager.State);
-        Assert.Empty(_manager.Problems);
+        Assert.Null(Assert.Single(_manager.Devices).Problem);
         Assert.DoesNotContain(VaultSyncState.PasswordRequired, states);
         // The other device can read the file of this one again, and its own file was not touched
         Assert.Equal(phone.GetStoredFile(), _remote.Files[PhoneFile]);
@@ -188,6 +188,54 @@ public sealed class VaultSyncManagerTests
     }
 
     [Fact]
+    public async Task A_device_no_longer_used_is_removed_after_a_last_merge()
+    {
+        await EnableAsync();
+        var phone = await AddPhoneAsync("Known", TestCryptoService.Passphrase);
+        await _manager.SynchronizeAsync();
+        var device = Assert.Single(_manager.Devices);
+        // Written since the last exchange
+        await phone.AddAsync(NewEntry("Last one"), Token);
+        _remote.Files[PhoneFile] = phone.GetStoredFile();
+
+        await _manager.RemoveDeviceAsync(device, Token);
+        await _manager.SynchronizeAsync();
+
+        Assert.Equal(["Known", "Last one"], Labels(_vault));
+        Assert.Empty(_manager.Devices);
+        Assert.Equal([new(_manager.Settings!.FileName, _vault.GetStoredFile())], _remote.Files);
+    }
+
+    [Fact]
+    public async Task A_file_that_became_unreadable_is_not_removed_without_the_agreement_of_the_user()
+    {
+        await EnableAsync();
+        await AddPhoneAsync("Known", TestCryptoService.Passphrase);
+        await _manager.SynchronizeAsync();
+        var device = Assert.Single(_manager.Devices);
+        await AddPhoneAsync("Not seen");
+
+        var error = await Assert.ThrowsAsync<VaultException>(() => _manager.RemoveDeviceAsync(device, Token));
+        Assert.Equal(VaultErrorCode.DecryptionFailed, error.Code);
+        Assert.True(_remote.Files.ContainsKey(PhoneFile));
+
+        await _manager.SynchronizeAsync();
+        await _manager.RemoveDeviceAsync(Assert.Single(_manager.Devices), Token);
+        Assert.False(_remote.Files.ContainsKey(PhoneFile));
+    }
+
+    [Fact]
+    public async Task The_file_of_this_device_cannot_be_removed()
+    {
+        await EnableAsync();
+        var own = new VaultSyncDevice(_manager.Settings!.FileName.ToUpperInvariant(), null, null);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => _manager.RemoveDeviceAsync(own, Token));
+
+        Assert.Single(_remote.Files);
+    }
+
+    [Fact]
     public async Task Once_disabled_nothing_more_is_sent()
     {
         await EnableAsync();
@@ -218,12 +266,12 @@ public sealed class VaultSyncManagerTests
     }
 
     /// <summary>
-    /// Add the file of a device whose vault has another passphrase.
+    /// Add the file of another device, whose vault has another passphrase by default.
     /// </summary>
-    private async Task<VaultService> AddPhoneAsync(string label)
+    private async Task<VaultService> AddPhoneAsync(string label, string passphrase = NewPassphrase)
     {
         var phone = new VaultService(new MemoryVaultStorage(), new TestCryptoService(), new VaultEncryptionOptions());
-        await phone.UnlockAsync(NewPassphrase, Token);
+        await phone.UnlockAsync(passphrase, Token);
         await phone.AddAsync(NewEntry(label), Token);
         _remote.Files[PhoneFile] = phone.GetStoredFile();
         return phone;

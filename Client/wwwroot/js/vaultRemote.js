@@ -109,6 +109,24 @@ export async function read(fileName, user, password) {
 }
 
 /**
+ * Delete an encrypted file; nothing happens when it is already gone.
+ * @param {string} fileName The name of the file.
+ * @param {string} user The WebDAV account.
+ * @param {string} password The password of the account.
+ */
+export async function remove(fileName, user, password) {
+    // An empty name would be the folder itself
+    if (!filePattern.test(fileName)) {
+        throw fail(errorCodes.remoteFailed);
+    }
+
+    const { status } = await send("DELETE", fileName, user, password);
+    if (status !== 404 && (status < 200 || status > 299)) {
+        throw fail(errorCodes.remoteFailed);
+    }
+}
+
+/**
  * Write an encrypted file, replacing the previous one.
  * @param {string} fileName The name of the file.
  * @param {string} encryptedFileJson The encrypted vault.

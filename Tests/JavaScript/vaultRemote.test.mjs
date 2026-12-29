@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { after, beforeEach, test } from "node:test";
 
-const { list, read, suggestDeviceName, write } = await import("../../Client/wwwroot/js/vaultRemote.js");
+const { list, read, remove, suggestDeviceName, write } = await import("../../Client/wwwroot/js/vaultRemote.js");
 
 const password = "exemple-é-🔑";
 const files = new Map();
@@ -26,6 +26,9 @@ const server = createServer(async (request, response) => {
         files.set(name, body);
         return response.writeHead(created ? 201 : 204).end();
     }
+    if (request.method === "DELETE") {
+        return response.writeHead(files.delete(name) ? 204 : 404).end();
+    }
     return files.has(name) ? response.writeHead(200).end(files.get(name)) : response.writeHead(404).end();
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -47,6 +50,15 @@ test("a file is written, listed, read and replaced", async () => {
     assert.equal(await read("PC-1a2b.enc", "coffre", password), "é🔑");
     assert.equal(await read("absent.enc", "coffre", password), null);
     assert.ok(requests.every(request => request.url.startsWith("/sync/")));
+});
+
+test("only the named file is deleted, and a missing one is not an error", async () => {
+    files.set("PC-1a2b.enc", "a").set("Old-3c4d.enc", "b");
+
+    await remove("Old-3c4d.enc", "coffre", password);
+    await remove("Old-3c4d.enc", "coffre", password);
+
+    assert.deepEqual([...files.keys()], ["PC-1a2b.enc"]);
 });
 
 test("a wrong password is told apart, without appearing in the error nor in the address", async () => {
@@ -81,6 +93,7 @@ test("an unexpected answer is an error, not an empty folder nor a success", asyn
     answer = response => response.writeHead(500).end();
     await assert.rejects(read("PC.enc", "coffre", password), { message: "VAULT_REMOTE_FAILED" });
     await assert.rejects(write("PC.enc", "x", "coffre", password), { message: "VAULT_REMOTE_FAILED" });
+    await assert.rejects(remove("PC.enc", "coffre", password), { message: "VAULT_REMOTE_FAILED" });
 });
 
 test("the suggested name tells the system and the browser", t => {
@@ -100,6 +113,9 @@ test("the suggested name tells the system and the browser", t => {
 test("another address cannot be reached through the name of a file", async () => {
     for (const name of ["../index.html", "https://example.test/a.enc", "a b.enc", ".enc"]) {
         await assert.rejects(write(name, "x", "coffre", password), { message: "VAULT_REMOTE_FAILED" });
+        await assert.rejects(remove(name, "coffre", password), { message: "VAULT_REMOTE_FAILED" });
     }
+    // The folder itself
+    await assert.rejects(remove("", "coffre", password), { message: "VAULT_REMOTE_FAILED" });
     assert.equal(requests.length, 0);
 });

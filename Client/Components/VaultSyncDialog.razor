@@ -1,7 +1,7 @@
 ﻿@using Vault.Client.Services
 @inherits LgComponentBase
 
-<LgModal Visible="true" Title="#vaultSyncTitle" IconName="@IconNames.All.ArrowRepeat" Centered="true" OnClose="OnClose">
+<LgModal Visible="true" CssClass="vault-sync-dialog" Title="#vaultSyncTitle" IconName="@IconNames.All.ArrowRepeat" Centered="true" OnClose="OnClose">
 	<ChildContent>
 		@if (IsFormShown)
 		{
@@ -45,16 +45,6 @@
 		{
 			<div class="vault-stack">
 				<LgLabel Text="@VaultSyncStatus.GetText(Manager)" CssClass="vault-notice" />
-				@foreach (var problem in Manager.Problems)
-				{
-					<LgLabel @key="problem.FileName" Text="@VaultSyncStatus.GetProblemText(problem)" CssClass="vault-warning" />
-					@if (problem.Code == VaultErrorCode.DecryptionFailed)
-					{
-						<div class="vault-actions vault-actions-end">
-							<LgButton Text="#vaultSyncTypePassphrase" Kind="ButtonKind.Secondary" OnClick="@(() => _fileToOpen = problem.FileName)" />
-						</div>
-					}
-				}
 				@if (EntriesToCompare > 0)
 				{
 					<LgLabel Text="@("vaultSyncEntriesToCompare".Translate(EntriesToCompare))" />
@@ -66,6 +56,33 @@
 					<LgButton Text="#vaultSyncChangeAccount" Kind="ButtonKind.Secondary" OnClick="StartChange" />
 					<LgButton Text="#vaultSyncNow" IconName="@IconNames.All.ArrowRepeat" Disabled="@(Manager.State == VaultSyncState.Running)" OnClick="SynchronizeAsync" />
 				</div>
+				@if (Manager.Devices.Count > 0)
+				{
+					<LgLabel Text="#vaultSyncDevices" CssClass="vault-notice" />
+				}
+				@foreach (var device in Manager.Devices)
+				{
+					<div class="vault-device" @key="device.FileName">
+						<div class="vault-device-text">
+							<LgLabel Text="@device.FileName" />
+							@if (device.UpdatedAt is { } updatedAt)
+							{
+								<LgLabel Text="@("vaultSyncDeviceDate".Translate(updatedAt.ToLocalTime().ToString("d MMM yyyy HH:mm")))" CssClass="vault-hint" />
+							}
+							@if (device.Problem is { } problem)
+							{
+								<LgLabel Text="@VaultSyncStatus.GetProblemText(problem)" CssClass="vault-warning" />
+								@if (problem == VaultErrorCode.DecryptionFailed)
+								{
+									<LgButton Text="#vaultSyncTypePassphrase" Kind="ButtonKind.Secondary" OnClick="@(() => _fileToOpen = device.FileName)" />
+								}
+							}
+						</div>
+						<LgButton IconName="@IconNames.Delete" Kind="ButtonKind.Secondary" Disabled="@_busy" OnClick="@(args => RemoveDeviceAsync(device, args))"
+								  ConfirmationMessage="@((device.Problem is null ? "vaultSyncConfirmRemove" : "vaultSyncConfirmRemoveUnread").Translate(device.FileName))"
+								  Tooltip="@("vaultSyncRemove".Translate())" AriaLabel="@("vaultSyncRemove".Translate())" />
+					</div>
+				}
 			</div>
 		}
 	</ChildContent>

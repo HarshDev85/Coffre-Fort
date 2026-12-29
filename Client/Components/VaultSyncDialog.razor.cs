@@ -161,6 +161,29 @@ public partial class VaultSyncDialog : LgComponentBase
         }
     }
 
+    /// <summary>
+    /// Remove a device that is no longer used, once confirmed.
+    /// </summary>
+    /// <param name="device">The device.</param>
+    /// <param name="args">The action arguments.</param>
+    private async Task RemoveDeviceAsync(VaultSyncDevice device, ActionEventArgs args)
+    {
+        _busy = true;
+        try
+        {
+            await Manager.RemoveDeviceAsync(device, args.CancellationToken);
+            ShowSuccess("#vaultSyncRemoved");
+        }
+        catch (Exception ex)
+        {
+            ShowError(VaultErrors.GetMessage(ex));
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
     private Task SynchronizeAsync(ActionEventArgs args)
     {
         return Manager.SynchronizeAsync();
