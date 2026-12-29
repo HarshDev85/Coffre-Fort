@@ -299,7 +299,9 @@ Measured on its built-in WebDAV server: `If-Match` and `If-None-Match` are ignor
 - [x] Merge and local changes do not run at the same time (see 5.2).
 - [x] Show the versions of an entry and let the user choose the one to keep (2026-12-29, `VaultVersionsPanel`, `VaultService.KeepVersionAsync`): only the fields that differ are shown, the entries to compare come first in the list and are counted in the synchronisation window. The choice is a new change: different choices on two devices are both kept, and so is a version received after the display. No separate removal: choosing a version removes the others.
 - [x] Device clocks may differ: the clocks only decide which simultaneous version is shown first, the other one is kept.
-- [ ] A device no longer used: how its file and the old tombstones are removed.
+- [x] A device no longer used (2026-12-29): the synchronisation window lists the other devices with the date of their last save, and removes the file of one of them after a confirmation. The file is read and merged a last time first; an unreadable one is only removed when the user accepts the loss. A device still in use comes back with its next exchange.
+- [x] Decision: the tombstones are kept for good. Removing one too early would bring a deleted entry back from a device that was away, and each one only holds an identifier and dates.
+- [x] Correction (2026-12-29): the confirmations opened behind the synchronisation window (same `z-index`), so "Désactiver" could not be confirmed.
 - [x] Passphrase changed on another device (2026-12-29, `VaultSyncManager.AdoptPassphraseAsync`): its file is reported, and its passphrase can be typed in the synchronisation window. The entries of both are merged and stored at once with the new key; a wrong passphrase or a failure changes nothing. The WebDAV password is encrypted again without being asked. The files of the other devices are never overwritten. Also joins two vaults created separately.
 - [ ] Not planned here: the application has no "change my passphrase" action, only the import of a file that has another one.
 
