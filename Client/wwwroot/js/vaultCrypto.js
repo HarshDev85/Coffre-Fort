@@ -94,7 +94,7 @@ function validateEnvelope(envelope) {
     return { salt, iv, ciphertext };
 }
 
-async function deriveKey(password, salt, iterations) {
+async function deriveKey(password, salt, iterations, extractable = false) {
     const material = await crypto.subtle.importKey(
         "raw",
         encoder.encode(password),
@@ -105,7 +105,7 @@ async function deriveKey(password, salt, iterations) {
         { name: "PBKDF2", salt, iterations, hash: "SHA-256" },
         material,
         { name: "AES-GCM", length: 256 },
-        false,
+        extractable,
         ["encrypt", "decrypt"]);
 }
 
@@ -203,6 +203,36 @@ export async function open(encryptedFileJson, password, iterations) {
         key = await deriveKey(password, salt, keyIterations);
     }
     return { keyHandle: keepKey(key, envelope.salt, keyIterations), plaintextJson };
+}
+
+/**
+ * Check the passphrase of a file and get its key in a form that can be encrypted (see `vaultBiometrics.js`).
+ * For the other modules only: this key must never be given to the .NET layer, nor kept.
+ * @param {string} encryptedFileJson The encrypted file, as JSON.
+ * @param {string} password The passphrase of the file.
+ * @returns {Promise<{ key: CryptoKey, salt: string, iterations: number }>} The key and its parameters.
+ */
+export async function getExtractableKey(encryptedFileJson, password) {
+    ensureCrypto();
+    const file = parseEnvelope(encryptedFileJson);
+    const { salt, iterations } = file.envelope;
+    validateKeyParameters(password, iterations);
+    const key = await deriveKey(password, file.salt, iterations, true);
+    await decryptEnvelope(key, file);
+    return { key, salt, iterations };
+}
+
+/**
+ * Open a file with its key instead of its passphrase, and keep this key.
+ * @param {string} encryptedFileJson The encrypted file, as JSON.
+ * @param {CryptoKey} key The key, not extractable.
+ * @returns {Promise<{ keyHandle: string, plaintextJson: string }>} Same as `open`.
+ */
+export async function openWithKey(encryptedFileJson, key) {
+    ensureCrypto();
+    const file = parseEnvelope(encryptedFileJson);
+    const plaintextJson = await decryptEnvelope(key, file);
+    return { keyHandle: keepKey(key, file.envelope.salt, file.envelope.iterations), plaintextJson };
 }
 
 /**

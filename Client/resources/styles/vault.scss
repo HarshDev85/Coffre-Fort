@@ -118,6 +118,25 @@
     }
 }
 
+// A large fingerprint above its text, easy to reach with the thumb
+.vault-biometrics.btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    align-self: center;
+    gap: .5rem;
+    margin: .5rem auto;
+    padding: .75rem 1.5rem;
+    border-color: transparent;
+    border-radius: 1rem;
+
+    .bi {
+        width: 3.5rem;
+        height: 3.5rem;
+        margin: 0;
+    }
+}
+
 .vault-lock-form {
     padding: 0 1rem;
 
@@ -210,6 +229,21 @@ body:has(.vault-sync-dialog) .modal.show:not(.vault-sync-dialog, :has(.vault-syn
     background-color: rgba(#000, .5);
 }
 
+// The arrows of the header turn during an exchange
+.vault-sync-running .bi {
+    animation: vault-turn 1.2s linear infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+        animation: none;
+    }
+}
+
+@keyframes vault-turn {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
 // Phone: the actions of the header stay on the line of the title, which is shortened when the screen is too narrow
 @media (max-width: 767.98px) {
     header .navbar {
@@ -232,6 +266,13 @@ body:has(.vault-sync-dialog) .modal.show:not(.vault-sync-dialog, :has(.vault-syn
             padding-right: 0;
             padding-left: 0;
         }
+    }
+}
+
+// Narrow screen: the icons of the menu are listed under the menu button, where there is room for their text
+@media (max-width: 991.98px) {
+    header .navbar-nav:not(.flex-row) > .hrlt > .nav-link > .nav-item-lbl {
+        display: block;
     }
 }
 

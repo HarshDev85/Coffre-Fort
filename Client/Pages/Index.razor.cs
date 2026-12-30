@@ -28,6 +28,8 @@ public partial class Index : LgPage
     private VaultUser? _unknownUser;
     // The lock screen waits for the storage check: otherwise the creation form flashes before the unlock form
     private bool _vaultChecked;
+    // What biometrics can do for the typed name
+    private VaultBiometricsState _biometricsState;
     private bool _busy;
     private bool _editing;
     private bool _sharing;
@@ -107,6 +109,18 @@ public partial class Index : LgPage
     /// </summary>
     [Inject]
     public VaultAutoLock AutoLock { get; set; } = default!;
+
+    /// <summary>
+    /// The opening with the biometrics of the device.
+    /// </summary>
+    [Inject]
+    public VaultBiometrics Biometrics { get; set; } = default!;
+
+    /// <summary>
+    /// The settings of the biometrics, for the delay shown on the lock screen.
+    /// </summary>
+    [Inject]
+    public VaultBiometricsOptions BiometricsOptions { get; set; } = default!;
 
     /// <summary>
     /// The storage of the encrypted vaults and of the last name typed.
@@ -199,6 +213,7 @@ public partial class Index : LgPage
         {
             _unlockForm.UserName = await VaultStorage.LoadLastUserNameAsync(e.CancellationToken) ?? string.Empty;
             await RefreshUsersAsync();
+            await RefreshBiometricsAsync();
         }
         catch (Exception ex)
         {
@@ -258,6 +273,7 @@ public partial class Index : LgPage
             else
             {
                 await VaultService.UnlockAsync(user, _unlockForm.MasterPassword, CancellationToken.None);
+                await ConfirmPassphraseAsync(user);
             }
 
             _selectedEntry = null;
@@ -271,6 +287,75 @@ public partial class Index : LgPage
         finally
         {
             _busy = false;
+        }
+    }
+
+    /// <summary>
+    /// Unlock the vault of the typed user after a biometric check of the device.
+    /// </summary>
+    /// <param name="args">The action arguments.</param>
+    private async Task UnlockWithBiometricsAsync(ActionEventArgs args)
+    {
+        if (_busy || TypedUser is not { } user)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            await Biometrics.UnlockAsync(user);
+            _selectedEntry = null;
+            await OnOpenedAsync();
+            ShowSuccess("#vaultUnlocked");
+        }
+        catch (Exception ex)
+        {
+            ShowVaultError(ex);
+            await RefreshBiometricsAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ConfirmPassphraseAsync(VaultUser user)
+    {
+        try
+        {
+            await Biometrics.ConfirmPassphraseAsync(user);
+        }
+        catch (VaultException)
+        {
+            // The vault is open: the passphrase will only be asked again sooner
+        }
+    }
+
+    /// <summary>
+    /// Read what biometrics can do for the typed name; on failure, only the passphrase is offered.
+    /// </summary>
+    private async Task RefreshBiometricsAsync()
+    {
+        var user = TypedUser;
+        var state = VaultBiometricsState.Disabled;
+        try
+        {
+            if (user is not null && IsKnown(user))
+            {
+                state = await Biometrics.GetStateAsync(user);
+            }
+        }
+        catch (VaultException)
+        {
+            // The passphrase still opens the vault
+        }
+
+        if (user == TypedUser)
+        {
+            // Otherwise another name was typed in the meantime
+            _biometricsState = state;
+            StateHasChanged();
         }
     }
 
@@ -332,11 +417,12 @@ public partial class Index : LgPage
         return user is not null && _userIds.Contains(user.Id);
     }
 
-    private void OnUserNameChanged(ChangeEventArgs args)
+    private Task OnUserNameChanged(ChangeEventArgs args)
     {
         _unknownUser = null;
         // The name of an existing vault is typed: open it instead of creating one
         _creating = _creating && !IsKnown(TypedUser);
+        return RefreshBiometricsAsync();
     }
 
     private void StartCreation(ActionEventArgs args)
@@ -360,6 +446,9 @@ public partial class Index : LgPage
         if (!VaultService.IsUnlocked)
         {
             ClearUnlockedState();
+            // Enabled, disabled or made useless by a new passphrase while the vault was open. The former state is shown
+            // until then: the passphrase must not take the focus, and open the keyboard of a phone, when it is not needed
+            _ = RefreshBiometricsAsync();
         }
         else
         {

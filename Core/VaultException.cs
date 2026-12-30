@@ -47,6 +47,12 @@ public enum VaultErrorCode
     /// <summary>The entry is too long to be sent to another user.</summary>
     ShareTooLarge,
 
+    /// <summary>The biometric check was refused, cancelled or too long.</summary>
+    BiometricsCancelled,
+
+    /// <summary>The device or the browser cannot open the vault with biometrics, or no longer can.</summary>
+    BiometricsUnavailable,
+
     /// <summary>The browser cryptography API is unavailable (non-secure context).</summary>
     CryptoUnavailable,
 

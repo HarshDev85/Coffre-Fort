@@ -4,10 +4,10 @@ using Vault.Client.Services;
 namespace Vault.Client;
 
 /// <summary>
-/// Stores the encrypted vaults and the synchronisation settings in the IndexedDB database of the browser (<c>wwwroot/js/vaultStorage.js</c>).
+/// Stores the encrypted vaults, the synchronisation settings and the keys for biometrics in the IndexedDB database of the browser (<c>wwwroot/js/vaultStorage.js</c>).
 /// </summary>
 /// <param name="jsRuntime">The JavaScript runtime.</param>
-public sealed class IndexedDbVaultStorage(IJSRuntime jsRuntime) : IVaultStorage, IVaultSyncSettingsStorage, IAsyncDisposable
+public sealed class IndexedDbVaultStorage(IJSRuntime jsRuntime) : IVaultStorage, IVaultSyncSettingsStorage, IBiometricStorage, IAsyncDisposable
 {
     private IJSObjectReference? _module;
 
@@ -91,6 +91,18 @@ public sealed class IndexedDbVaultStorage(IJSRuntime jsRuntime) : IVaultStorage,
     public Task SaveSettingsAsync(VaultUser user, VaultSyncSettings? settings, CancellationToken cancellationToken = default)
     {
         return InvokeAsync<object?>("saveSyncSettings", cancellationToken, user.Id, settings);
+    }
+
+    /// <inheritdoc/>
+    public Task<BiometricRecord?> LoadBiometricsAsync(VaultUser user, CancellationToken cancellationToken = default)
+    {
+        return InvokeAsync<BiometricRecord?>("loadBiometrics", cancellationToken, user.Id);
+    }
+
+    /// <inheritdoc/>
+    public Task SaveBiometricsAsync(VaultUser user, BiometricRecord? record, CancellationToken cancellationToken = default)
+    {
+        return InvokeAsync<object?>("saveBiometrics", cancellationToken, user.Id, record);
     }
 
     /// <summary>
