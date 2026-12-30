@@ -37,6 +37,16 @@ public static class Registry
             ClearDelay = TimeSpan.FromSeconds(GetDelay(configuration["VaultClipboard:ClearSeconds"], VaultClipboardOptions.DefaultClearSeconds))
         });
         services.AddScoped<VaultClipboard>();
+        services.AddSingleton(new PasswordGeneratorOptions
+        {
+            Length = int.TryParse(configuration["VaultPasswordGenerator:Length"], out var length) ? length : PasswordGeneratorOptions.DefaultLength,
+            Lowercase = GetSwitch(configuration["VaultPasswordGenerator:Lowercase"]),
+            Uppercase = GetSwitch(configuration["VaultPasswordGenerator:Uppercase"]),
+            Digits = GetSwitch(configuration["VaultPasswordGenerator:Digits"]),
+            Symbols = configuration["VaultPasswordGenerator:Symbols"] ?? PasswordGeneratorOptions.DefaultSymbols,
+            AvoidSimilarCharacters = GetSwitch(configuration["VaultPasswordGenerator:AvoidSimilarCharacters"])
+        });
+        services.AddSingleton<PasswordGenerator>();
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<VaultAutoLock>();
         services.AddScoped<VaultActivityMonitor>();
@@ -51,6 +61,16 @@ public static class Registry
     private static int GetDelay(string? value, int defaultValue)
     {
         return int.TryParse(value, out var delay) && delay >= 0 ? delay : defaultValue;
+    }
+
+    /// <summary>
+    /// Read a rule of the settings that is on by default; only <c>false</c> turns it off.
+    /// </summary>
+    /// <param name="value">The value of the settings.</param>
+    /// <returns><c>true</c> when the rule applies.</returns>
+    private static bool GetSwitch(string? value)
+    {
+        return !bool.TryParse(value, out var isOn) || isOn;
     }
 
 }
