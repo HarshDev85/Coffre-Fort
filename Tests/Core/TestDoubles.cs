@@ -265,6 +265,17 @@ internal sealed class MemoryVaultRemote : IVaultRemote
         return Task.CompletedTask;
     }
 
+    public Task DeleteEmptyFolderAsync(string folder, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
+    {
+        Answer(credentials);
+        if (GetFolder(folder).Count == 0)
+        {
+            Folders.Remove(folder);
+        }
+
+        return Task.CompletedTask;
+    }
+
     private SortedDictionary<string, string> GetFolder(string folder)
     {
         if (!Folders.TryGetValue(folder, out var files))

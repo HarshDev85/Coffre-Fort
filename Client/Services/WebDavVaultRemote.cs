@@ -46,6 +46,14 @@ public sealed class WebDavVaultRemote(IJSRuntime jsRuntime) : IVaultRemote, IAsy
         await InvokeAsync<object?>("remove", cancellationToken, folder, fileName, credentials.User, credentials.Password);
     }
 
+    /// <inheritdoc/>
+    public async Task DeleteEmptyFolderAsync(string folder, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        ArgumentNullException.ThrowIfNull(credentials);
+        await InvokeAsync<object?>("removeEmptyFolder", cancellationToken, folder, credentials.User, credentials.Password);
+    }
+
     /// <summary>
     /// Suggest a name for this device, e.g. <c>Windows-Edge</c>.
     /// </summary>

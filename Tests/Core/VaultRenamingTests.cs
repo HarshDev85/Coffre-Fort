@@ -45,7 +45,7 @@ public sealed class VaultRenamingTests
 
         Assert.Equal(VaultSyncState.Synchronized, pc.Manager.State);
         Assert.Equal([pc.FileName], _remote.Folders["camille"].Keys);
-        Assert.Empty(_remote.Folders["elodie"]);
+        Assert.False(_remote.Folders.ContainsKey("elodie"));
         Assert.Contains("Camille", TestCryptoService.Unseal(_remote.Folders["camille"][pc.FileName], NewPassphrase), StringComparison.Ordinal);
         Assert.Empty(pc.Settings[_camille]!.FormerFolders!);
     }
@@ -98,7 +98,7 @@ public sealed class VaultRenamingTests
     }
 
     [Fact]
-    public async Task Device_that_was_away_follows_and_the_former_folder_ends_up_empty()
+    public async Task Device_that_was_away_follows_and_the_former_folder_is_deleted()
     {
         var pc = await NewDeviceAsync("PC");
         var phone = await NewDeviceAsync("Phone", pc);
@@ -114,18 +114,32 @@ public sealed class VaultRenamingTests
         var late = Assert.Single(pc.Manager.Devices);
         Assert.Equal("elodie", late.FormerFolder);
         Assert.Equal(["elodie"], pc.Settings[_camille]!.FormerFolders!);
+        // The phone still has to read the new name there
+        Assert.Equal(2, _remote.Folders["elodie"].Count);
 
         await SynchronizeAsync(phone, pc, phone);
 
         Assert.Equal("Camille", phone.Vault.User!.Name);
         Assert.Equal(["From the PC", "From the phone"], Labels(pc));
         Assert.Equal(["From the PC", "From the phone"], Labels(phone));
-        Assert.Empty(_remote.Folders["elodie"]);
+        Assert.False(_remote.Folders.ContainsKey("elodie"));
         Assert.Equal(2, _remote.Folders["camille"].Count);
         Assert.Null(Assert.Single(pc.Manager.Devices).FormerFolder);
         Assert.Empty(pc.Settings[_camille]!.FormerFolders!);
         Assert.Empty(phone.Settings[_camille]!.FormerFolders!);
         Assert.False(phone.Settings.ContainsKey(_elodie));
+    }
+
+    [Fact]
+    public async Task Former_folder_that_holds_something_else_is_kept()
+    {
+        var pc = await NewDeviceAsync("PC");
+        _remote.Folders["elodie"]["notes.txt"] = "not a vault";
+
+        await pc.Manager.ChangeAsync(TestCryptoService.Passphrase, _camille, null, Token);
+        await SynchronizeAsync(pc);
+
+        Assert.True(_remote.Folders["elodie"].ContainsKey("notes.txt"));
     }
 
     [Fact]
@@ -144,8 +158,8 @@ public sealed class VaultRenamingTests
         await SynchronizeAsync(phone, tablet, pc, phone, tablet, pc);
 
         Assert.All([pc, tablet, phone], device => Assert.Equal("Marc", device.Vault.User!.Name));
-        Assert.Empty(_remote.Folders["elodie"]);
-        Assert.Empty(_remote.Folders["camille"]);
+        Assert.False(_remote.Folders.ContainsKey("elodie"));
+        Assert.False(_remote.Folders.ContainsKey("camille"));
         Assert.Equal(3, _remote.Folders["marc"].Count);
     }
 
@@ -163,7 +177,7 @@ public sealed class VaultRenamingTests
         Assert.Equal(_elodie, pc.Vault.User);
         Assert.Equal(_elodie, phone.Vault.User);
         Assert.Equal(2, _remote.Folders["elodie"].Count);
-        Assert.Empty(_remote.Folders["camille"]);
+        Assert.False(_remote.Folders.ContainsKey("camille"));
     }
 
     [Fact]
@@ -180,8 +194,8 @@ public sealed class VaultRenamingTests
 
         Assert.Equal(_marc, pc.Vault.User);
         Assert.Equal(_marc, phone.Vault.User);
-        Assert.Empty(_remote.Folders["elodie"]);
-        Assert.Empty(_remote.Folders["camille"]);
+        Assert.False(_remote.Folders.ContainsKey("elodie"));
+        Assert.False(_remote.Folders.ContainsKey("camille"));
         Assert.Equal(2, _remote.Folders["marc"].Count);
     }
 
@@ -200,7 +214,7 @@ public sealed class VaultRenamingTests
 
         Assert.Equal(_camille, phone.Vault.User);
         Assert.Equal(VaultSyncState.Synchronized, phone.Manager.State);
-        Assert.Empty(_remote.Folders["elodie"]);
+        Assert.False(_remote.Folders.ContainsKey("elodie"));
         Assert.Null(Assert.Single(pc.Manager.Devices).Problem);
     }
 
@@ -238,7 +252,7 @@ public sealed class VaultRenamingTests
         await SynchronizeAsync(pc);
 
         Assert.Empty(pc.Manager.Devices);
-        Assert.Empty(_remote.Folders["elodie"]);
+        Assert.False(_remote.Folders.ContainsKey("elodie"));
         Assert.Empty(pc.Settings[_camille]!.FormerFolders!);
     }
 

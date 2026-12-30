@@ -76,6 +76,14 @@ export function suggestDeviceName() {
 }
 
 /**
+ * Read the names in the answer of a folder: the folder itself, then what it holds.
+ * The addresses are those of the WebDAV server, not the relayed ones: only the last part is used.
+ */
+function readNames(text) {
+    return [...text.matchAll(/<(?:[\w-]+:)?href[^>]*>([^<]*)</gi)].map(match => match[1].trim().split("/").pop());
+}
+
+/**
  * List the encrypted files of a folder, created when it does not exist yet; any other file is ignored.
  * @param {string} folder The simplified name of the user, whose folder it is; empty for the main folder.
  * @param {string} user The WebDAV account.
@@ -94,9 +102,7 @@ export async function list(folder, user, password) {
         throw fail(errorCodes.remoteFailed);
     }
 
-    // The addresses are those of the WebDAV server, not the relayed ones: only the last part is used
-    const names = [...text.matchAll(/<(?:[\w-]+:)?href[^>]*>([^<]*)</gi)].map(match => match[1].trim().split("/").pop());
-    return [...new Set(names.filter(name => filePattern.test(name)))];
+    return [...new Set(readNames(text).filter(name => filePattern.test(name)))];
 }
 
 /**
@@ -134,6 +140,25 @@ export async function remove(folder, fileName, user, password) {
     const { status } = await send("DELETE", folder, fileName, user, password);
     if (status !== 404 && (status < 200 || status > 299)) {
         throw fail(errorCodes.remoteFailed);
+    }
+}
+
+/**
+ * Delete the folder of a user when it holds nothing at all: deleting a folder also deletes its content.
+ * Only tidies up: a folder that the router refuses to delete is left there.
+ * @param {string} folder The simplified name of the user, whose folder it is; never the main folder.
+ * @param {string} user The WebDAV account.
+ * @param {string} password The password of the account.
+ */
+export async function removeEmptyFolder(folder, user, password) {
+    if (folder === "") {
+        throw fail(errorCodes.remoteFailed);
+    }
+
+    const { status, text } = await send("PROPFIND", folder, "", user, password);
+    // A single name is the folder itself; any other file or folder counts, encrypted or not
+    if (status === 207 && readNames(text).length === 1) {
+        await send("DELETE", folder, "", user, password);
     }
 }
 

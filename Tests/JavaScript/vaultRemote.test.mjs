@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { after, beforeEach, test } from "node:test";
 
-const { list, read, remove, suggestDeviceName, write } = await import("../../Client/wwwroot/js/vaultRemote.js");
+const { list, read, remove, removeEmptyFolder, suggestDeviceName, write } = await import("../../Client/wwwroot/js/vaultRemote.js");
 
 const password = "exemple-é-🔑";
 const files = new Map();
@@ -32,7 +32,7 @@ const server = createServer(async (request, response) => {
         return response.writeHead(created ? 201 : 204).end();
     }
     if (request.method === "DELETE") {
-        return response.writeHead(files.delete(name) ? 204 : 404).end();
+        return response.writeHead((name === "" ? folders.delete(folder) : files.delete(name)) ? 204 : 404).end();
     }
     return files.has(name) ? response.writeHead(200).end(files.get(name)) : response.writeHead(404).end();
 });
@@ -89,6 +89,26 @@ test("only the named file is deleted, and a missing one is not an error", async 
     await remove("elodie", "Old-3c4d.enc", "coffre", password);
 
     assert.deepEqual([...files.keys()], ["PC-1a2b.enc"]);
+});
+
+test("a folder is deleted only when it holds nothing at all", async () => {
+    folders.add("elodie/");
+    files.set("notes.txt", "not a vault");
+    await removeEmptyFolder("elodie", "coffre", password);
+    assert.ok(folders.has("elodie/"));
+
+    files.clear();
+    await removeEmptyFolder("elodie", "coffre", password);
+    await removeEmptyFolder("elodie", "coffre", password);
+    assert.ok(!folders.has("elodie/"));
+    assert.deepEqual(requests.map(({ method }) => method), ["PROPFIND", "PROPFIND", "DELETE", "PROPFIND"]);
+});
+
+test("a router that refuses to delete a folder does not stop the synchronisation", async () => {
+    answer = response => requests.at(-1).method === "DELETE" ? response.writeHead(405).end() : response.writeHead(207).end("<D:href>/disk/Data/elodie/</D:href>");
+
+    await removeEmptyFolder("elodie", "coffre", password);
+    assert.equal(requests.at(-1).method, "DELETE");
 });
 
 test("a wrong password is told apart, without appearing in the error nor in the address", async () => {
@@ -149,6 +169,9 @@ test("another address cannot be reached through the name of a file or of a folde
         await assert.rejects(list(folder, "coffre", password), { message: "VAULT_REMOTE_FAILED" });
         await assert.rejects(remove(folder, "a.enc", "coffre", password), { message: "VAULT_REMOTE_FAILED" });
     }
+    // The main folder holds the ones of everybody
+    await assert.rejects(removeEmptyFolder("", "coffre", password), { message: "VAULT_REMOTE_FAILED" });
+    await assert.rejects(removeEmptyFolder("..", "coffre", password), { message: "VAULT_REMOTE_FAILED" });
     // The folder itself
     await assert.rejects(remove("elodie", "", "coffre", password), { message: "VAULT_REMOTE_FAILED" });
     assert.equal(requests.length, 0);

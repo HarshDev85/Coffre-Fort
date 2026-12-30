@@ -78,6 +78,15 @@ public interface IVaultRemote
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="VaultException">The folder is unreachable, or refuses the account.</exception>
     Task DeleteAsync(string folder, string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Delete the folder of a user when it holds nothing at all; otherwise, or when it is already gone, nothing happens.
+    /// </summary>
+    /// <param name="folder">The simplified name of the user, whose folder it is; never the main folder.</param>
+    /// <param name="credentials">The account.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <exception cref="VaultException">The folder is unreachable, or refuses the account.</exception>
+    Task DeleteEmptyFolderAsync(string folder, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -178,7 +187,7 @@ public sealed partial class VaultSynchronizer(VaultService vault, IVaultRemote r
     /// </summary>
     /// <remarks>
     /// While another device still has its only file in a former folder, the file of this device is kept up to date there: the
-    /// other one reads the new name in it. The folders themselves are never deleted.
+    /// other one reads the new name in it. The last device that leaves a former folder deletes it, unless it holds something else.
     /// </remarks>
     /// <param name="user">The user whose vault is open.</param>
     /// <param name="formerFolders">The former folders (see <see cref="VaultSyncSettings.FormerFolders"/>).</param>
@@ -217,6 +226,10 @@ public sealed partial class VaultSynchronizer(VaultService vault, IVaultRemote r
                 }
 
                 await UpdateFormerFileAsync(user, folder, fileName, isUsed, credentials, cancellationToken);
+                if (!isUsed && folder.Length > 0 && folder != user.Id)
+                {
+                    await remote.DeleteEmptyFolderAsync(folder, credentials, cancellationToken);
+                }
             }
 
             return devices;
