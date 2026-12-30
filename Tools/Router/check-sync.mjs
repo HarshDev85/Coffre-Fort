@@ -3,7 +3,8 @@
 // Only works on new files of its own, removed at the end. The password is neither shown nor kept.
 //
 // Usage:
-//   node check-sync.mjs <address ending with /sync/> <account>
+//   node check-sync.mjs <address ending with /sync/ or /sync/<user>/> <account>
+// The folder of a user is created when it does not exist, and stays.
 //   node check-sync.mjs <address> <account> <application folder through WebDAV> <SHA-256 fingerprint of the router's certificate> <same folder through the Windows share>
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -87,6 +88,7 @@ async function checkApplicationFolder() {
 const created = [];
 try {
   authorization = "Basic " + Buffer.from(`${user}:${await askPassword()}`, "utf8").toString("base64");
+  if ((await send("PROPFIND", "", { Depth: "1" })).status === 404) await send("MKCOL", "");
   const contents = [randomBytes(150000).toString("base64"), randomBytes(3000).toString("base64")];
   for (const [i, name] of names.entries()) {
     const put = await send("PUT", name, {}, contents[i]);

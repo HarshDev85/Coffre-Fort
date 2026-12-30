@@ -70,16 +70,22 @@ server {
     add_header Referrer-Policy "no-referrer" always;
     add_header Cache-Control "no-cache" always;
 
-    # Encrypted files of the devices: only the folder itself and "name.enc", and only the useful methods.
-    # Named capture: the test of the method would clear a numbered one.
-    location ~ "^/sync/(?<vaultfile>[A-Za-z0-9_-]+\.enc)?\$" {
-        if (\$request_method !~ "^(?:GET|HEAD|PUT|DELETE|PROPFIND)\$") { return 405; }
-        client_max_body_size 20m;
+    # Encrypted files of the devices, relayed to the WebDAV server
+    client_max_body_size 20m;
+    proxy_set_header Host $data_host;
+    proxy_set_header Depth 1;
+    # Without this the browser would open its own password window
+    proxy_hide_header WWW-Authenticate;
+    # Only "name.enc", in the folder of a user or in the main one, and only the useful methods.
+    # Named captures: the test of the method would clear the numbered ones.
+    location ~ "^/sync/(?<vaultfile>(?:[a-z0-9_-]+/)?[A-Za-z0-9_-]+\.enc)\$" {
+        if (\$request_method !~ "^(?:GET|HEAD|PUT|DELETE)\$") { return 405; }
         proxy_pass $DATA/\$vaultfile;
-        proxy_set_header Host $data_host;
-        proxy_set_header Depth 1;
-        # Without this the browser would open its own password window
-        proxy_hide_header WWW-Authenticate;
+    }
+    # A folder can be listed or created, never deleted: its files would be deleted too
+    location ~ "^/sync/(?<vaultfolder>(?:[a-z0-9_-]+/)?)\$" {
+        if (\$request_method !~ "^(?:PROPFIND|MKCOL)\$") { return 405; }
+        proxy_pass $DATA/\$vaultfolder;
     }
     location ~ "^/sync" { return 404; }
 
@@ -101,6 +107,10 @@ code() { get -o /dev/null -w '%{http_code}' "$@"; }
 echo "OK    /sync/ mene au dossier et demande un mot de passe"
 get -D - -o /dev/null -X PROPFIND "https://$SITE/sync/" | grep -qi '^WWW-Authenticate' && undo "la fenetre de mot de passe du navigateur se serait ouverte."
 [ "$(code -X MOVE "https://$SITE/sync/a.enc")" = 405 ] || undo "une commande inutile etait acceptee."
+for path in "" essai-absent/; do
+  [ "$(code -X DELETE "https://$SITE/sync/$path")" = 405 ] || undo "un dossier pouvait etre supprime."
+done
+[ "$(code -X PROPFIND "https://$SITE/sync/essai-absent/")" = 401 ] || undo "les dossiers des utilisateurs ne repondaient pas."
 [ "$(code "https://$SITE/sync/autre.txt")" = 404 ] || undo "un autre type de fichier etait accepte."
 echo "OK    Seuls les fichiers .enc et les commandes utiles passent"
 grep -qxF "$CONF" "$KEEP" || echo "$CONF" >> "$KEEP"
