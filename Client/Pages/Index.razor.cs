@@ -399,10 +399,10 @@ public partial class Index : LgPage
         OpenNewEntry(string.Empty);
     }
 
-    // Enter in the search box opens a new entry named after the searched text
+    // Enter in the search box opens a new entry named after the searched text; nothing happens when the box is empty
     private void SearchKeyUp(KeyboardEventArgs args)
     {
-        if (args.Key is "Enter" or "NumpadEnter")
+        if (args.Key is "Enter" or "NumpadEnter" && !string.IsNullOrWhiteSpace(_query))
         {
             OpenNewEntry(_query.Trim());
         }
