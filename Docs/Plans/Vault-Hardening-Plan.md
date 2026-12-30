@@ -391,7 +391,62 @@ Asked by the user on 2026-12-30.
 - [x] New entry from another one: "Nouvelle" button after "Modifier", every field copied except the password. Cancelling shows the first entry again.
 - [x] List sorted by name (case ignored), then by date of the last change, the latest first; the entries with several versions to compare stay before them.
 - [x] Checked on a computer and a phone screen (isolated browsers, development build).
-- [ ] Deliver it with the next version.
+- [x] Delivered with version 1.4.0 (2026-12-30): the 162 files served by the router are the published ones; update from 1.3.2 checked in an isolated browser, vault kept.
+
+---
+
+## Phase 8 — Share an entry with another user
+
+Asked by the user on 2026-12-30, who chose to send a copy rather than to keep a common entry up to date. Design validated by the user on the same day.
+
+Principle: the "Partager" button of an entry encrypts a copy that only the chosen user can open, and leaves it on the router. The recipient accepts it into their vault or refuses it. No passphrase is exchanged. An accepted copy cannot be taken back.
+
+### 8.1 Keys of a user
+
+- [x] Two P-256 key pairs per user, created with the Web Crypto API: ECDH to receive, ECDSA to sign. Created after a successful exchange, so that a second device takes the existing ones.
+- [x] Private keys in the encrypted content of the vault: they follow the user on every device. Content version 5 (`VaultPayload`); an older application refuses it instead of losing the keys, so every device must be updated. Update `Tools/recover-vault.mjs` and the format document.
+- [x] Two devices that created keys at the same time keep the oldest ones, whatever the order of the merge; the other device publishes them again.
+- [x] Public keys and displayed first name in `share--keys/<name>.enc`, in clear (the names of the folders already are).
+
+### 8.2 Trust
+
+The WebDAV account is common: anyone who has it could replace a public key and receive the copies meant for somebody else.
+
+- [x] Code of a user: 16 digits derived from both public keys (PBKDF2, to slow down a search of similar keys). It is shown to its owner in the synchronisation window as a disabled field.
+- [x] First exchange with a person: nothing is asked, their keys are kept in the vault (choice of the user on 2026-12-30, instead of a comparison of the codes). Accepted limit: keys replaced on the router before the first exchange are not noticed.
+- [x] Keys different from the known ones: clear warning, and comparison of the code before sending or accepting. The same comparison is asked when known keys come back under another first name: otherwise, somebody known could pass for somebody else.
+
+### 8.3 Send
+
+- [x] "Partager" button in the toolbar of the entry, shown when the synchronisation is enabled. Window: recipient, chosen among the published keys, and "Inclure la description", unticked (notes may be personal).
+- [x] An entry with several versions to compare must be settled first.
+- [x] Encryption: one-time ECDH key, HKDF-SHA-256, AES-256-GCM, random salt and IV. The sender signs the content first (sender, recipient, identifier, date and entry), then everything is encrypted: the sender cannot be read on the router. The content is padded to hide the length of the password.
+- [x] File `share--<recipient>/<random identifier>.enc`. The simplified first names never hold two hyphens in a row: these folders cannot be the one of a user, and the relay of the router already accepts them.
+- [x] The router must answer: nothing is sent later without the user knowing.
+
+### 8.4 Receive
+
+- [x] After each exchange, read `share--<user>/` (and the one of the former names). Files too large, damaged, badly signed or meant for somebody else are never opened as an entry.
+- [x] Notice above the list: who shares, and the name of the entry. "Voir" opens the copy without its password, with "Ajouter à mon coffre" and "Refuser". Unreadable files are counted and can be deleted.
+- [x] Accept: the entry is stored first, then the file deleted. The entry takes the identifier of the copy: an interruption, a second device or an old file put back never adds it twice, even once deleted.
+- [x] Refuse: the file is deleted. The sender is not told, in either case.
+- [x] The entry keeps its origin (sender and source entry). When the same entry is shared again, for example after a change of password, the application offers "Mettre à jour ma fiche" (its name is kept, and its description when none was sent) or "Garder les deux". Of several waiting copies of the same entry, only the latest is shown.
+
+### 8.5 Renaming
+
+- [x] The renamed user publishes the keys under the new name and removes the former ones; the copies waiting under the former name are moved to the new folder.
+
+### 8.6 Tests and delivery
+
+- [x] Unit tests: keys merged between devices, content version 4 to 5, wrong recipient, forged signature, altered file, copy accepted twice, copy put back after a deletion, renaming.
+- [x] JavaScript tests of the encryption, with an independent implementation as for the vault file.
+- [x] Two users in isolated browsers, computer and phone screens.
+- [x] Readme and format document.
+- [ ] Delivery of version 1.5.0, then the real router with two test names. Every device must be updated: an older application refuses the vaults saved by this one.
+
+A failure of the sharing does not make the synchronisation of the vault fail; it is shown in its window.
+
+Not included: common entry kept up to date, list and cancellation of the copies sent, sending to somebody who has no vault on this router.
 
 ---
 
@@ -406,6 +461,7 @@ Asked by the user on 2026-12-30.
 
 ## Decisions log
 
+- 2026-12-30 — Sharing: a copy sent to another user (Phase 8), rather than a common entry (simultaneous changes, deletions and removal of a person to handle). A common vault with its own first name and passphrase already covers the few passwords used by everybody.
 - 2026-12-22 — Phase 0: base href set to `/` as in the `lgn-pwa` template (was `./`). For a sub-path host (e.g. GitHub Pages `/repo/`), publish with `-p:StandaloneBaseHref=/repo/`.
 - 2026-12-22 — Phase 0: `App.EnvironmentName` / `EnvironmentColor` not set: a personal production app should not show a permanent "DEV" badge.
 - 2026-12-22 — Phase 0: `Vault.Web` / `Vault.Core` names kept (template uses `Client`): `Vault.Core` is the UI-agnostic library required by the spec; the solution stays a `.sln`.
