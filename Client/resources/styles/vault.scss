@@ -67,11 +67,11 @@
     color: #bd362f;
 }
 
-// Lock screen: centered column
+// Lock screen: the vault above the form, with the same width; on a computer, a blue panel over the left half
+// of the screen and the form in the other half
 .vault-lock {
     max-width: 640px;
-    margin: 2rem auto;
-    padding: 0 1rem;
+    margin: 1rem auto;
 
     .frameRoot + .frameRoot {
         margin-top: 1rem;
@@ -79,6 +79,57 @@
 
     .vault-stack > .vault-actions {
         margin-bottom: 0;
+    }
+
+    @media (min-width: 992px) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        max-width: none;
+        // Covers the padding of the page, up to its edges
+        height: calc(100% + 2rem);
+        margin: -1rem;
+    }
+}
+
+// Same gradient as the background of the application icon
+.vault-lock-panel {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: clamp(8rem, 28vh, 16rem);
+    margin: 0 1rem 1rem;
+    border-radius: 1rem;
+    background: linear-gradient(135deg, #24468F, #0B1A3A);
+
+    > img {
+        max-width: 70%;
+        height: 80%;
+    }
+
+    @media (min-width: 992px) {
+        height: auto;
+        margin: 1rem;
+
+        > img {
+            width: 70%;
+            height: auto;
+            max-height: 70%;
+        }
+    }
+}
+
+.vault-lock-form {
+    padding: 0 1rem;
+
+    // Scrolls alone when the import is open: the panel stays in place
+    @media (min-width: 992px) {
+        overflow-y: auto;
+        padding: 3rem 2rem;
+
+        > .frameRoot {
+            max-width: 640px;
+            margin-inline: auto;
+        }
     }
 }
 
@@ -390,6 +441,13 @@ body:has(.vault-sync-dialog) .modal.show:not(.vault-sync-dialog, :has(.vault-syn
     // Every block uses the page side padding only, so all edges line up
     .vault-lock {
         margin: 0 auto;
+    }
+
+    .vault-lock-panel {
+        margin-inline: 0;
+    }
+
+    .vault-lock-form {
         padding: 0;
     }
 

@@ -12,7 +12,6 @@
   <!-- Application -->
   <string key="pageHomeTitle" fr="Coffre personnel" />
   <string key="vaultBrowserSaveHint" fr="Si le navigateur propose d’enregistrer votre phrase secrète, choisissez « Jamais » : elle donne accès à tout le coffre." />
-  <string key="vaultSecureContextHint" fr="Web Crypto nécessite HTTPS (localhost est accepté). Exportez régulièrement une sauvegarde chiffrée." />
 
   <!-- Lock screen: create, unlock, import -->
   <string key="vaultCreateHeading" fr="Créer votre coffre" />
@@ -94,6 +93,7 @@
   <string key="vaultTabManual" fr="Manuel (.enc)" />
   <string key="vaultExportTitle" fr="Exporter une sauvegarde" />
   <string key="vaultExportDescription" fr="Enregistre tout le coffre dans un fichier chiffré, à garder hors du routeur. Il s’ouvre avec la phrase secrète actuelle." />
+  <string key="vaultExportHint" fr="Exportez régulièrement, même avec la synchronisation : une suppression s’y propage à tous vos appareils." />
   <string key="vaultImportSyncHint" fr="La synchronisation est activée : après l’import, elle ramènera les changements plus récents de vos autres appareils." />
   <string key="vaultExport" fr="Exporter .enc" />
   <string key="vaultChooseFile" fr="Sélectionner un fichier .enc" />
