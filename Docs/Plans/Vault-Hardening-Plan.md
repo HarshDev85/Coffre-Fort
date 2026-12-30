@@ -266,7 +266,7 @@ Measured on its built-in WebDAV server: `If-Match` and `If-None-Match` are ignor
 - [x] Only the user's own account may write in the folder of the application: anyone able to change it could capture the passphrase. The WebDAV account must not reach it. Anonymous access off, one account with write access, WebDAV account limited to its own data folder (settings checked by the user 2026-12-29). Tested with the WebDAV account: it can read the folder of the application (not secret) but cannot add, replace or delete a file there (405).
 - [x] Keep the router scripts in the repository (`Tools/Router`, 2026-12-29), with the personal settings in an ignored file and a Readme section. They were regrouped (certificate, site, check): all cases tried with stand-in programs, and the web server configuration they produce is identical to the installed one. Not run on the router in this regrouped form.
 - [x] One command to install everything again, for instance on a reset router (2026-12-30, user request): `Tools/Router/deploy.ps1` publishes in `publish`, then runs `certificate.sh`, `application.sh` (new, replaces the application on the SD card) and `site.sh`. It publishes the last commit that changed `<Version>`, never the files being edited, so that an unfinished phase is not delivered. All cases tried with a stand-in router.
-- [ ] Run `deploy.ps1` on the real router.
+- [x] Run `deploy.ps1` on the real router (2026-12-30, version 1.3.1).
 - Decided 2026-12-30: the solution stays on the router as it is. A Docker kit for other environments and a WebDAV address typed in the application were considered and set aside.
 - Router web server limits: reduced Nginx 1.26.1 without `allow`/`deny`, basic authentication, compression on the fly or Brotli; `proxy_pass`, `gzip_static` and `rewrite` are available. Its service has no working reload: use `nginx -s reload`. Our file is `conf.d/zz-coffre.conf`, so that the router's own site stays the default one.
 - [x] Relay the WebDAV folder under the origin of the application (`/sync/`, router Nginx, 2026-12-29): the WebDAV server answers 401 to an unauthenticated `OPTIONS`, so a cross-origin call would fail. Only `name.enc` files (20 MB at most) and GET, HEAD, PUT, DELETE, PROPFIND pass; `Depth` is forced to 1 and `WWW-Authenticate` is hidden so that the browser does not open its own password window. Checked with the real account: list, read, replace, delete.
@@ -321,7 +321,7 @@ Files: `Core/VaultContracts.cs`, `Core/VaultService.cs`, new `Client/Services/We
 
 ## Phase 6 — One vault per user
 
-Asked by the user on 2026-12-29. Storage, lock screen, synchronisation per user and renaming done on 2026-12-30, not delivered. Several people can use the same application, each one with their own vault, their own passphrase and their own folder on the router.
+Asked by the user on 2026-12-29. Storage, lock screen, synchronisation per user and renaming done and delivered on 2026-12-30 (version 1.3.1). Several people can use the same application, each one with their own vault, their own passphrase and their own folder on the router.
 
 Decided by the user:
 - A user is a first name, typed on the lock screen with the passphrase. It is kept in clear in the browser so that it is not typed again, and can be changed.
@@ -337,7 +337,8 @@ Consequences:
 
 ### 6.1 Router
 - [x] Check with the real account, directly on the WebDAV server of the router (2026-12-30, 9 of 9): a sub-folder can be created (`MKCOL` 201), listed, written, read and emptied. Creating it again answers 405 and keeps its content; a missing folder answers 404. The application can therefore create the folders.
-- [x] Relay (`Tools/Router/site.sh`, 2026-12-30): files (`GET`, `HEAD`, `PUT`, `DELETE`) in the main folder or in the one of a user; folders (`PROPFIND`, `MKCOL`), never `DELETE`, which would also delete their files. Checked by the script itself on the router, which puts the previous configuration back otherwise. Tried with stand-in programs only: the new rules have not been read by a real Nginx yet.
+- [x] Relay (`Tools/Router/site.sh`, 2026-12-30): files (`GET`, `HEAD`, `PUT`, `DELETE`) in the main folder or in the one of a user; folders (`PROPFIND`, `MKCOL`), never `DELETE`, which would also delete their files. Checked by the script itself on the router, which puts the previous configuration back otherwise. Installed on the router with version 1.3.1.
+- For a folder that does not exist, the WebDAV server of the router answers 200 without content nor password request (404 with the right account). Nothing is revealed, but the first installation (1.3.0) was refused by a check that expected 401; the application now creates the folder in this case too, so that a wrong account is reported as such.
 - [x] `check-sync.mjs` also accepts the address of the folder of a user, created if needed.
 
 ### 6.2 Storage in the browser
@@ -372,9 +373,10 @@ Consequences:
 - Checked with two isolated browsers created by version 1.2.0: refusals, renaming while the phone is locked, late device shown, phone that follows at its next opening, former name unknown afterwards.
 
 ### 6.6 Tests and delivery
-- [ ] Two users on one browser and two devices per user: no entry, setting nor file passes from one to the other. Renaming with a device that was away. Update from version 1.2.0 with its real storage.
-- [ ] Readme.
-- [ ] Delivered together with the passphrase change and the new window (version 1.3.0): one update of the router and of the devices.
+- [x] Two users on one browser and two devices per user: no entry, setting nor file passes from one to the other. Renaming with a device that was away. Update from version 1.2.0 with its real storage (2026-12-30, isolated browsers).
+- [x] Readme.
+- [x] Site and relay installed together with `deploy.ps1` (2026-12-30, version 1.3.1), with the passphrase change and the new window. The served files are the published ones.
+- [x] PC and phone of the user updated and synchronised (2026-12-30, confirmed by the user).
 
 ---
 
