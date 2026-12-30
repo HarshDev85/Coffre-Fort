@@ -460,6 +460,40 @@ Not included: common entry kept up to date, list and cancellation of the copies 
 4. Phase 3.2, then Phase 4.
 5. Phase 5 (synchronisation) once 3.1 is done (the payload version is needed for tombstones) and 2.1 is settled (how the key is kept in memory also drives re-encryption for the upload).
 
+## Phase 9 — Open the vault with biometrics
+
+Asked by the user on 2026-12-30. Branch: `feature/biometric-unlock` (from `develop`). Tried first with a page apart: Windows Hello and Firefox give the needed secret on the PC of the user.
+
+Principle: a passkey of the device (WebAuthn, `prf` extension) gives a secret after a fingerprint, a face or the code of the device. This secret encrypts a copy of the key of the vault, kept on this device only. The passphrase is not stored, and still opens the vault.
+
+### 9.1 Encryption and storage
+
+- [x] `vaultBiometrics.js`: create the passkey, get its secret, wrap and unwrap the key of the vault (HKDF-SHA-256, AES-256-GCM). The passphrase is checked before the passkey is created.
+- [x] Record `biometrics/<user>` in IndexedDB: neither in the vault, nor in its backups, nor on the router. It follows a renaming.
+- [x] A new passphrase (changed here or taken from another device) makes the record useless: it is deleted, biometrics must be enabled again.
+
+### 9.2 Rules (`Core/VaultBiometrics.cs`)
+
+- [x] Off by default, for each device and each user; the passphrase is asked to enable it.
+- [x] The passphrase is asked again after 14 days (`VaultBiometrics:PassphraseDays`, `0` to never ask), so that it is not forgotten.
+
+### 9.3 Screens
+
+- [x] Header button, shown on a compatible device: window to enable or disable.
+- [x] Button on the lock screen when it is enabled for the typed name: a large fingerprint (`fingerprint.svg`, drawn for the application: Lagoon has none).
+- [x] Header, asked by the user: the settings of the vault are beside the page name (in the menu button on a narrow screen, with their text), the lock is the last icon on the right.
+
+### 9.4 Tests and delivery
+
+- [x] Unit tests and JavaScript tests with a simulated authenticator.
+- [x] Isolated browser with a virtual authenticator, computer and phone screens: enabling, opening, refusal, 14 days, renaming, new passphrase, disabling, device without `prf`.
+- [x] Readme.
+- [ ] Real devices: PC (Windows Hello) and phone (fingerprint), also without network.
+
+Accepted limit: the code of the device can replace the fingerprint, so whoever knows it can open the vault.
+
+---
+
 ## Decisions log
 
 - 2026-12-30 — Lock screen, version 1.5.1 (same vault format as 1.5.0; the 164 files served by the router are the published ones): the vault is drawn on a blue panel (left half on a computer, above the form under 992 px) with `images/vault.svg`, the application icon without its background. The Web Crypto note is removed and the backup advice moves next to the export.
