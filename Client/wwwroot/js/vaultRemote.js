@@ -84,7 +84,8 @@ export function suggestDeviceName() {
  */
 export async function list(folder, user, password) {
     let { status, text } = await send("PROPFIND", folder, "", user, password);
-    if (status === 404 && folder !== "") {
+    // The router answers 200, without content, when the folder is missing and the account is wrong: the creation then refuses it
+    if ((status === 404 || status === 200) && folder !== "") {
         // The answer of the creation is not enough: another device may have created the folder at the same time
         await send("MKCOL", folder, "", user, password);
         ({ status, text } = await send("PROPFIND", folder, "", user, password));

@@ -68,6 +68,13 @@ test("the folder of a user is created once, the main one never", async () => {
         ["PROPFIND /sync/elodie/", "MKCOL /sync/elodie/", "PROPFIND /sync/elodie/", "PROPFIND /sync/elodie/", "PROPFIND /sync/"]);
 });
 
+test("a wrong account is reported even when the folder does not exist yet", async () => {
+    // Answers seen on the router
+    answer = response => response.writeHead(requests.at(-1).method === "MKCOL" ? 401 : 200).end();
+
+    await assert.rejects(list("elodie", "coffre", "wrong"), { message: "VAULT_REMOTE_UNAUTHORIZED" });
+});
+
 test("a folder that cannot be created is an error, not an empty one", async () => {
     answer = response => response.writeHead(requests.at(-1).method === "MKCOL" ? 405 : 404).end();
 
