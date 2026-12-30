@@ -489,7 +489,7 @@ Principle: a passkey of the device (WebAuthn, `prf` extension) gives a secret af
 - [x] Isolated browser with a virtual authenticator, computer and phone screens: enabling, opening, refusal, 14 days, renaming, new passphrase, disabling, device without `prf`.
 - [x] Readme.
 - [x] Real phone, with version 1.6.0 on the router (confirmed by the user on 2026-12-30).
-- [ ] PC with Windows Hello at the address of the router, and both devices without network.
+- [x] PC with Windows Hello and Firefox, also in airplane mode (confirmed by the user on 2026-12-30).
 
 Accepted limit: the code of the device can replace the fingerprint, so whoever knows it can open the vault.
 
