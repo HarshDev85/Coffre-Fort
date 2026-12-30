@@ -88,37 +88,51 @@ public interface ICryptoService
 }
 
 /// <summary>
-/// Local storage of the encrypted vault: it never receives decrypted data.
+/// Local storage of the encrypted vaults, one per user: it never receives decrypted data.
 /// </summary>
 public interface IVaultStorage
 {
     /// <summary>
-    /// Read the stored vault.
+    /// Read the stored vault of a user.
     /// </summary>
+    /// <param name="user">The user of the vault.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The encrypted vault; <c>null</c> when none is stored.</returns>
-    Task<string?> LoadAsync(CancellationToken cancellationToken = default);
+    Task<string?> LoadAsync(VaultUser user, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Store a vault, whatever is already stored (see <see cref="ReplaceAsync"/> to detect a concurrent change).
     /// </summary>
+    /// <param name="user">The user of the vault.</param>
     /// <param name="encryptedFileJson">The encrypted vault.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    Task SaveAsync(string encryptedFileJson, CancellationToken cancellationToken = default);
+    Task SaveAsync(VaultUser user, string encryptedFileJson, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Store a vault only if the stored vault is still the expected one, checked and written atomically
     /// (another tab of the same browser may have changed it).
     /// </summary>
+    /// <param name="user">The user of the vault.</param>
     /// <param name="expectedFileJson">The stored vault this instance last read or wrote; <c>null</c> when none is stored.</param>
     /// <param name="encryptedFileJson">The new encrypted vault.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns><c>false</c>, and nothing written, when the stored vault is not the expected one.</returns>
-    Task<bool> ReplaceAsync(string? expectedFileJson, string encryptedFileJson, CancellationToken cancellationToken = default);
+    Task<bool> ReplaceAsync(VaultUser user, string? expectedFileJson, string encryptedFileJson, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Delete the stored vault.
+    /// Read the vault stored by a version of the application that had a single vault, without user.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
-    Task ClearAsync(CancellationToken cancellationToken = default);
+    /// <returns>The encrypted vault; <c>null</c> when there is none, or when it already has a user.</returns>
+    Task<string?> LoadUnnamedAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Give the vault without user, and its synchronisation settings, to a user who has none. Everything is done, or nothing.
+    /// </summary>
+    /// <param name="user">The user.</param>
+    /// <param name="expectedFileJson">The vault without user, as last read.</param>
+    /// <param name="encryptedFileJson">The vault to store for the user: the same one, or a backup that replaces it.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns><c>false</c>, and nothing written, when the vault without user is not the expected one or the user already has a vault.</returns>
+    Task<bool> AssignUnnamedAsync(VaultUser user, string expectedFileJson, string encryptedFileJson, CancellationToken cancellationToken = default);
 }

@@ -56,7 +56,7 @@ La sortie se termine par deux lignes de `Tools/PrepareStaticSite.cs` (`index.htm
 - Le site doit être servi en **HTTPS** (ou sur `localhost`) : Web Crypto et le service worker l'exigent. Ouvrir `index.html` directement en `file://` ne fonctionne pas.
 - N'importe quel serveur de fichiers statiques convient (NAS, Caddy, Nginx, IIS…).
 - Le premier chargement doit être en ligne pour remplir le cache ; ensuite l'application démarre hors ligne, et peut être installée depuis Chrome ou Edge (« Installer l'application »).
-- Il y a **un coffre par origine et par navigateur** (base IndexedDB `coffre-vault`). Le même site ouvert dans un autre navigateur, un autre profil ou sur un autre appareil a son propre coffre : passer de l'un à l'autre par export / import d'un fichier `.enc`, ou par la [synchronisation](#synchronisation-entre-appareils).
+- Il y a **un coffre par prénom, par origine et par navigateur** (base IndexedDB `coffre-vault`). Le prénom choisit le coffre sur la page d'accueil et reste enregistré en clair dans le navigateur ; seule la phrase secrète protège le coffre. Majuscules et accents ne comptent pas (`Élodie` = `elodie`). Le même site ouvert dans un autre navigateur, un autre profil ou sur un autre appareil a son propre coffre : passer de l'un à l'autre par export / import d'un fichier `.enc`, ou par la [synchronisation](#synchronisation-entre-appareils).
 - Effacer les données du navigateur sans sauvegarde détruit le coffre local : exporter régulièrement un fichier `.enc` vers une sauvegarde indépendante.
 
 ### En-têtes recommandés

@@ -17,7 +17,14 @@ public partial class Index : LgPage
     /// Placeholder displayed instead of a hidden password (its length is not revealed).
     /// </summary>
     private const string PASSWORD_MASK = "••••••••••••";
-    private bool _hasExistingVault;
+    // Identifiers of the users who have a vault on this device
+    private string[] _userIds = [];
+    // A vault stored before the application had users waits for the name of its user
+    private bool _hasUnnamedVault;
+    // The user asked to create a vault, on a device that already has some
+    private bool _creating;
+    // The name submitted has no vault on this device
+    private VaultUser? _unknownUser;
     // The lock screen waits for the storage check: otherwise the creation form flashes before the unlock form
     private bool _vaultChecked;
     private bool _busy;
@@ -46,6 +53,21 @@ public partial class Index : LgPage
     /// Gets the CSS classes of the unlocked view (list / detail split).
     /// </summary>
     private string UnlockedCssClass => IsDetailShown ? "vault-unlocked vault-show-detail" : "vault-unlocked";
+
+    private bool HasVaults => _hasUnnamedVault || _userIds.Length > 0;
+
+    /// <summary>
+    /// Gets whether the lock screen creates a vault instead of opening one.
+    /// </summary>
+    private bool IsCreating => _creating || !HasVaults;
+
+    private VaultUser? TypedUser => VaultUser.Parse(_unlockForm.UserName);
+
+    /// <summary>
+    /// Gets the title of the list, with the user of the open vault (the list replaces {0} by the number of entries).
+    /// </summary>
+    private string EntriesTitle => $"{"vaultEntriesTitle".Translate()} – {VaultService.User?.Name.Replace("{", "{{").Replace("}", "}}")}";
+
     /// <summary>
     /// Gets the entries that match the search; the ones with several versions to compare come first.
     /// </summary>
@@ -75,10 +97,10 @@ public partial class Index : LgPage
     public VaultAutoLock AutoLock { get; set; } = default!;
 
     /// <summary>
-    /// The storage of the encrypted vault.
+    /// The storage of the encrypted vaults and of the last name typed.
     /// </summary>
     [Inject]
-    public IVaultStorage VaultStorage { get; set; } = default!;
+    public IndexedDbVaultStorage VaultStorage { get; set; } = default!;
 
     /// <summary>
     /// The clearing of the clipboard after the copy of a password.
@@ -155,7 +177,8 @@ public partial class Index : LgPage
         await SetTitleAsync(Link());
         try
         {
-            _hasExistingVault = await VaultStorage.LoadAsync(e.CancellationToken) is not null;
+            _unlockForm.UserName = await VaultStorage.LoadLastUserNameAsync(e.CancellationToken) ?? string.Empty;
+            await RefreshUsersAsync();
         }
         catch (Exception ex)
         {
@@ -168,7 +191,7 @@ public partial class Index : LgPage
     }
 
     /// <summary>
-    /// Unlock (or create) the vault with the master passphrase; also submitted by the Enter key.
+    /// Unlock (or create) the vault of the typed user with the master passphrase; also submitted by the Enter key.
     /// </summary>
     /// <param name="editContext">The unlock form context.</param>
     private async Task UnlockAsync(EditContext editContext)
@@ -178,33 +201,47 @@ public partial class Index : LgPage
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(_unlockForm.MasterPassword))
+        if (TypedUser is not { } user)
         {
-            ShowWarning("#vaultPassphraseRequired");
-            return;
-        }
-
-        var creating = !_hasExistingVault;
-        if (creating && !VaultPassphrasePolicy.IsLongEnough(_unlockForm.MasterPassword))
-        {
-            ShowWarning("vaultErrorPassphraseTooShort".Translate(VaultPassphrasePolicy.MinimumLength));
-            return;
-        }
-
-        if (creating && _unlockForm.MasterPassword != _unlockForm.Confirmation)
-        {
-            ShowWarning("#vaultPassphraseMismatch");
+            ShowWarning("#vaultUserRequired");
             return;
         }
 
         _busy = true;
         try
         {
-            await VaultService.UnlockAsync(_unlockForm.MasterPassword, CancellationToken.None);
-            _unlockForm.MasterPassword = string.Empty;
-            _unlockForm.Confirmation = string.Empty;
-            _hasExistingVault = true;
+            // Another tab may have stored a vault since the page was opened
+            var creating = IsCreating;
+            await RefreshUsersAsync();
+            if (creating != IsCreating)
+            {
+                ShowWarning("#vaultErrorModifiedElsewhereLocked");
+                return;
+            }
+
+            if (!creating && !_hasUnnamedVault && !IsKnown(user))
+            {
+                // Never an empty vault because of a typing error: the user decides
+                _unknownUser = user;
+                return;
+            }
+
+            if (!CheckPassphrase(creating))
+            {
+                return;
+            }
+
+            if (creating)
+            {
+                await VaultService.CreateAsync(user, _unlockForm.MasterPassword, CancellationToken.None);
+            }
+            else
+            {
+                await VaultService.UnlockAsync(user, _unlockForm.MasterPassword, CancellationToken.None);
+            }
+
             _selectedEntry = null;
+            await OnOpenedAsync();
             ShowSuccess(creating ? "#vaultCreated" : "#vaultUnlocked");
         }
         catch (Exception ex)
@@ -215,6 +252,84 @@ public partial class Index : LgPage
         {
             _busy = false;
         }
+    }
+
+    private bool CheckPassphrase(bool creating)
+    {
+        if (string.IsNullOrWhiteSpace(_unlockForm.MasterPassword))
+        {
+            ShowWarning("#vaultPassphraseRequired");
+            return false;
+        }
+
+        if (creating && !VaultPassphrasePolicy.IsLongEnough(_unlockForm.MasterPassword))
+        {
+            ShowWarning("vaultErrorPassphraseTooShort".Translate(VaultPassphrasePolicy.MinimumLength));
+            return false;
+        }
+
+        if (creating && _unlockForm.MasterPassword != _unlockForm.Confirmation)
+        {
+            ShowWarning("#vaultPassphraseMismatch");
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// The vault was opened, created or imported: empty the form and keep the name of its user for the next time.
+    /// </summary>
+    private async Task OnOpenedAsync()
+    {
+        _unlockForm.MasterPassword = string.Empty;
+        _unlockForm.Confirmation = string.Empty;
+        _creating = false;
+        _unknownUser = null;
+        try
+        {
+            await RefreshUsersAsync();
+            if (TypedUser is { } user)
+            {
+                _unlockForm.UserName = user.Name;
+                await VaultStorage.SaveLastUserNameAsync(user.Name);
+            }
+        }
+        catch (VaultException)
+        {
+            // The vault is open: its name will only have to be typed again
+        }
+    }
+
+    private async Task RefreshUsersAsync()
+    {
+        _userIds = await VaultStorage.ListUserIdsAsync();
+        _hasUnnamedVault = await VaultStorage.LoadUnnamedAsync() is not null;
+    }
+
+    private bool IsKnown(VaultUser? user)
+    {
+        return user is not null && _userIds.Contains(user.Id);
+    }
+
+    private void OnUserNameChanged(ChangeEventArgs args)
+    {
+        _unknownUser = null;
+        // The name of an existing vault is typed: open it instead of creating one
+        _creating = _creating && !IsKnown(TypedUser);
+    }
+
+    private void StartCreation(ActionEventArgs args)
+    {
+        _unknownUser = null;
+        _creating = true;
+    }
+
+    private void CancelCreation(ActionEventArgs args)
+    {
+        _creating = false;
+        _unlockForm.MasterPassword = string.Empty;
+        _unlockForm.Confirmation = string.Empty;
     }
 
     /// <summary>
@@ -440,15 +555,13 @@ public partial class Index : LgPage
     /// <summary>
     /// A backup was imported: the vault is stored and unlocked, with the entries of the backup.
     /// </summary>
-    private void OnImported()
+    private Task OnImportedAsync()
     {
-        _hasExistingVault = true;
         _query = string.Empty;
         _selectedEntry = null;
         _editing = false;
         _detailRequested = false;
-        _unlockForm.MasterPassword = string.Empty;
-        _unlockForm.Confirmation = string.Empty;
+        return OnOpenedAsync();
     }
 
     private void CancelEdit(ActionEventArgs args)
@@ -494,7 +607,6 @@ public partial class Index : LgPage
         if (exception is VaultException { Code: VaultErrorCode.ModifiedElsewhere })
         {
             // Another tab stored a vault: this page now shows it, or the unlock form when it was locked
-            _hasExistingVault = true;
             ShowError(VaultService.IsUnlocked ? "#vaultErrorModifiedElsewhere" : "#vaultErrorModifiedElsewhereLocked");
             return;
         }
@@ -522,6 +634,11 @@ public partial class Index : LgPage
     /// </summary>
     private sealed class UnlockForm
     {
+        /// <summary>
+        /// Gets or sets the first name typed by the user.
+        /// </summary>
+        public string UserName { get; set; } = string.Empty;
+
         /// <summary>
         /// Gets or sets the master passphrase typed by the user.
         /// </summary>

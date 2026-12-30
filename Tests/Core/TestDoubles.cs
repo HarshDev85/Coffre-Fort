@@ -8,44 +8,115 @@ namespace Vault.Tests.Core;
 /// </summary>
 internal sealed class MemoryVaultStorage : IVaultStorage
 {
-    private string? _value;
+    public Dictionary<VaultUser, string> Files { get; } = [];
+
+    /// <summary>The vault stored before the application had users.</summary>
+    public string? Unnamed { get; set; }
 
     public bool FailWrites { get; set; }
 
     public Action? OnReplaced { get; set; }
 
-    public Task<string?> LoadAsync(CancellationToken cancellationToken = default)
+    public Task<string?> LoadAsync(VaultUser user, CancellationToken cancellationToken = default)
     {
-        return Task.FromResult(_value);
+        return Task.FromResult(Files.GetValueOrDefault(user));
     }
 
-    public Task SaveAsync(string encryptedFileJson, CancellationToken cancellationToken = default)
+    public Task SaveAsync(VaultUser user, string encryptedFileJson, CancellationToken cancellationToken = default)
     {
-        _value = encryptedFileJson;
+        Files[user] = encryptedFileJson;
         return Task.CompletedTask;
     }
 
-    public Task<bool> ReplaceAsync(string? expectedFileJson, string encryptedFileJson, CancellationToken cancellationToken = default)
+    public Task<bool> ReplaceAsync(VaultUser user, string? expectedFileJson, string encryptedFileJson, CancellationToken cancellationToken = default)
+    {
+        CheckWrites();
+        if (Files.GetValueOrDefault(user) != expectedFileJson)
+        {
+            return Task.FromResult(false);
+        }
+
+        Files[user] = encryptedFileJson;
+        OnReplaced?.Invoke();
+        return Task.FromResult(true);
+    }
+
+    public Task<string?> LoadUnnamedAsync(CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(Unnamed);
+    }
+
+    public Task<bool> AssignUnnamedAsync(VaultUser user, string expectedFileJson, string encryptedFileJson, CancellationToken cancellationToken = default)
+    {
+        CheckWrites();
+        if (Unnamed != expectedFileJson || !Files.TryAdd(user, encryptedFileJson))
+        {
+            return Task.FromResult(false);
+        }
+
+        Unnamed = null;
+        return Task.FromResult(true);
+    }
+
+    private void CheckWrites()
     {
         if (FailWrites)
         {
             throw new VaultException(VaultErrorCode.StorageFailed);
         }
+    }
+}
 
-        if (_value != expectedFileJson)
-        {
-            return Task.FromResult(false);
-        }
+/// <summary>
+/// Shortcuts for the tests that only need one user.
+/// </summary>
+internal static class SingleUser
+{
+    public static VaultUser User { get; } = VaultUser.Parse("Test")!;
 
-        _value = encryptedFileJson;
-        OnReplaced?.Invoke();
-        return Task.FromResult(true);
+    public static Task<string?> LoadAsync(this MemoryVaultStorage storage, CancellationToken cancellationToken = default)
+    {
+        return storage.LoadAsync(User, cancellationToken);
     }
 
-    public Task ClearAsync(CancellationToken cancellationToken = default)
+    public static Task SaveAsync(this MemoryVaultStorage storage, string file, CancellationToken cancellationToken = default)
     {
-        _value = null;
-        return Task.CompletedTask;
+        return storage.SaveAsync(User, file, cancellationToken);
+    }
+
+    /// <summary>
+    /// Unlock the vault, or create it when there is none.
+    /// </summary>
+    public static async Task UnlockAsync(this VaultService vault, string password, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await vault.UnlockAsync(User, password, cancellationToken);
+        }
+        catch (VaultException ex) when (ex.Code == VaultErrorCode.VaultNotFound)
+        {
+            await vault.CreateAsync(User, password, cancellationToken);
+        }
+    }
+
+    public static Task ImportAsync(this VaultService vault, string file, string password, CancellationToken cancellationToken = default)
+    {
+        return vault.ImportAsync(User, file, password, cancellationToken);
+    }
+
+    public static Task<bool> MergeAsync(this VaultService vault, string file, CancellationToken cancellationToken = default)
+    {
+        return vault.MergeAsync(User, file, cancellationToken);
+    }
+
+    public static string GetStoredFile(this VaultService vault)
+    {
+        return vault.GetStoredFile(User);
+    }
+
+    public static Task<IReadOnlyList<VaultSyncDevice>> SynchronizeAsync(this VaultSynchronizer synchronizer, string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
+    {
+        return synchronizer.SynchronizeAsync(User, fileName, credentials, cancellationToken);
     }
 }
 

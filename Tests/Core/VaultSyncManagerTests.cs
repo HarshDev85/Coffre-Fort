@@ -335,6 +335,44 @@ public sealed class VaultSyncManagerTests
         Assert.True(VaultSynchronizer.IsValidFileName(fileName));
     }
 
+    [Fact]
+    public async Task Exchange_stops_when_another_user_opens_a_vault()
+    {
+        // Same passphrase on purpose: the two test vaults then have the same key
+        var marc = VaultUser.Parse("Marc")!;
+        await _vault.CreateAsync(marc, TestCryptoService.Passphrase, Token);
+        await _vault.AddAsync(NewEntry("Marc entry"), Token);
+        _vault.Lock();
+        await AddPhoneAsync("Phone entry", TestCryptoService.Passphrase);
+        await EnableAsync();
+        Assert.Single(_manager.Devices);
+        await _vault.AddAsync(NewEntry("Own entry"), Token);
+        await _manager.SynchronizeAsync();
+        var files = _remote.Files.ToList();
+
+        _remote.OnListed = () =>
+        {
+            _remote.OnListed = null;
+            _vault.Lock();
+            _vault.UnlockAsync(marc, TestCryptoService.Passphrase, Token).GetAwaiter().GetResult();
+        };
+        await _manager.SynchronizeAsync();
+        await _manager.SynchronizeAsync();
+
+        Assert.Equal(["Marc entry"], Labels(_vault));
+        Assert.Equal(files, _remote.Files);
+        Assert.Null(_manager.Settings);
+        Assert.Empty(_manager.Devices);
+        Assert.Null(_manager.LastSuccess);
+        Assert.Equal(VaultSyncState.Disabled, _manager.State);
+
+        _vault.Lock();
+        await UnlockAsync();
+        await _manager.SynchronizeAsync();
+        Assert.NotNull(_manager.Settings);
+        Assert.Equal(["Own entry", "Phone entry"], Labels(_vault));
+    }
+
     /// <summary>
     /// Add the file of another device, whose vault has another passphrase by default.
     /// </summary>
@@ -382,23 +420,29 @@ public sealed class VaultSyncManagerTests
 
     private sealed class MemorySettingsStorage : IVaultSyncSettingsStorage
     {
-        public VaultSyncSettings? Value { get; set; }
+        public Dictionary<VaultUser, VaultSyncSettings?> Values { get; } = [];
+
+        public VaultSyncSettings? Value
+        {
+            get => Values.GetValueOrDefault(SingleUser.User);
+            set => Values[SingleUser.User] = value;
+        }
 
         public bool FailWrites { get; set; }
 
-        public Task<VaultSyncSettings?> LoadSettingsAsync(CancellationToken cancellationToken = default)
+        public Task<VaultSyncSettings?> LoadSettingsAsync(VaultUser user, CancellationToken cancellationToken = default)
         {
-            return Task.FromResult(Value);
+            return Task.FromResult(Values.GetValueOrDefault(user));
         }
 
-        public Task SaveSettingsAsync(VaultSyncSettings? settings, CancellationToken cancellationToken = default)
+        public Task SaveSettingsAsync(VaultUser user, VaultSyncSettings? settings, CancellationToken cancellationToken = default)
         {
             if (FailWrites)
             {
                 throw new VaultException(VaultErrorCode.StorageFailed);
             }
 
-            Value = settings;
+            Values[user] = settings;
             return Task.CompletedTask;
         }
     }

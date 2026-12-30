@@ -36,6 +36,8 @@ public sealed class VaultSyncManager
     private readonly IVaultSyncSettingsStorage _storage;
     private readonly TimeProvider _timeProvider;
     private bool _wasUnlocked;
+    // The user whose settings, devices and dates are shown
+    private VaultUser? _user;
     // An exchange was asked for since the start of the one in progress
     private bool _requested;
     // The key of the vault is being replaced: the exchanges wait for the password encrypted with the new one
@@ -98,13 +100,16 @@ public sealed class VaultSyncManager
     /// <exception cref="VaultException">The folder is unreachable or refuses the account, or the vault is locked: nothing is changed.</exception>
     public async Task EnableAsync(string deviceName, string user, string password, CancellationToken cancellationToken = default)
     {
+        var vaultUser = GetUser();
         await _remote.ListAsync(new VaultRemoteCredentials(user, password), cancellationToken);
-        var current = await _storage.LoadSettingsAsync(cancellationToken);
+        var current = await _storage.LoadSettingsAsync(vaultUser, cancellationToken);
+        EnsureOpen(vaultUser);
         var settings = new VaultSyncSettings(
             current?.FileName ?? VaultSyncSettings.CreateFileName(deviceName),
             user,
             await _vault.ProtectAsync(password, cancellationToken));
-        await _storage.SaveSettingsAsync(settings, cancellationToken);
+        await _storage.SaveSettingsAsync(vaultUser, settings, cancellationToken);
+        EnsureOpen(vaultUser);
         Settings = settings;
         Request();
     }
@@ -119,11 +124,11 @@ public sealed class VaultSyncManager
     public Task AdoptPassphraseAsync(string fileName, string passphrase, CancellationToken cancellationToken = default)
     {
         return ChangeKeyAsync(
-            async credentials =>
+            async (user, credentials) =>
             {
                 var file = await _remote.ReadAsync(fileName, credentials ?? throw new VaultException(VaultErrorCode.DecryptionFailed), cancellationToken)
                     ?? throw new VaultException(VaultErrorCode.RemoteFailed);
-                await _vault.MergeAndAdoptPassphraseAsync(file, passphrase, cancellationToken);
+                await _vault.MergeAndAdoptPassphraseAsync(user, file, passphrase, cancellationToken);
             },
             cancellationToken);
     }
@@ -138,7 +143,7 @@ public sealed class VaultSyncManager
     /// <exception cref="VaultException">The current passphrase is wrong, the new one is too short or the vault cannot be stored: nothing is changed.</exception>
     public Task ChangePassphraseAsync(string currentPassphrase, string newPassphrase, CancellationToken cancellationToken = default)
     {
-        return ChangeKeyAsync(_ => _vault.ChangePassphraseAsync(currentPassphrase, newPassphrase, cancellationToken), cancellationToken);
+        return ChangeKeyAsync((_, _) => _vault.ChangePassphraseAsync(currentPassphrase, newPassphrase, cancellationToken), cancellationToken);
     }
 
     /// <summary>
@@ -150,13 +155,14 @@ public sealed class VaultSyncManager
     public async Task RemoveDeviceAsync(VaultSyncDevice device, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(device);
-        var (settings, credentials) = await OpenSettingsAsync(cancellationToken);
+        var user = GetUser();
+        var (settings, credentials) = await OpenSettingsAsync(user, cancellationToken);
         if (string.Equals(device.FileName, settings.FileName, StringComparison.OrdinalIgnoreCase))
         {
             throw new ArgumentException("The file of this device cannot be removed.", nameof(device));
         }
 
-        await _synchronizer.RemoveAsync(device.FileName, device.Problem is not null, credentials, cancellationToken);
+        await _synchronizer.RemoveAsync(user, device.FileName, device.Problem is not null, credentials, cancellationToken);
         Devices = [.. Devices.Where(other => other.FileName != device.FileName)];
         Request();
     }
@@ -167,7 +173,7 @@ public sealed class VaultSyncManager
     /// <param name="cancellationToken">The cancellation token.</param>
     public async Task DisableAsync(CancellationToken cancellationToken = default)
     {
-        await _storage.SaveSettingsAsync(null, cancellationToken);
+        await _storage.SaveSettingsAsync(GetUser(), null, cancellationToken);
         Settings = null;
         Devices = [];
         LastSuccess = null;
@@ -187,15 +193,16 @@ public sealed class VaultSyncManager
     /// <summary>
     /// Replace the key of the vault between two exchanges, then encrypt the password of the account with the new one.
     /// </summary>
-    /// <param name="change">The change; it receives the account, or <c>null</c> when there is none that can be read.</param>
+    /// <param name="change">The change; it receives the user of the vault and the account, or <c>null</c> when there is none that can be read.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    private async Task ChangeKeyAsync(Func<VaultRemoteCredentials?, Task> change, CancellationToken cancellationToken)
+    private async Task ChangeKeyAsync(Func<VaultUser, VaultRemoteCredentials?, Task> change, CancellationToken cancellationToken)
     {
         _isKeyChanging = true;
         try
         {
+            var user = GetUser();
             await _exchange;
-            var settings = await _storage.LoadSettingsAsync(cancellationToken);
+            var settings = await _storage.LoadSettingsAsync(user, cancellationToken);
             VaultRemoteCredentials? credentials = null;
             if (settings is not null)
             {
@@ -209,10 +216,11 @@ public sealed class VaultSyncManager
                 }
             }
 
-            await change(credentials);
+            EnsureOpen(user);
+            await change(user, credentials);
             if (settings is not null && credentials is not null)
             {
-                await KeepPasswordAsync(settings, credentials.Password);
+                await KeepPasswordAsync(user, settings, credentials.Password);
             }
         }
         finally
@@ -226,12 +234,14 @@ public sealed class VaultSyncManager
     /// Encrypt the password of the account with the new key. The passphrase is already changed: a failure is not reported
     /// as one of the change, the password only has to be typed again (see <see cref="VaultSyncState.PasswordRequired"/>).
     /// </summary>
-    private async Task KeepPasswordAsync(VaultSyncSettings settings, string password)
+    private async Task KeepPasswordAsync(VaultUser user, VaultSyncSettings settings, string password)
     {
         try
         {
+            EnsureOpen(user);
             settings = settings with { ProtectedPassword = await _vault.ProtectAsync(password) };
-            await _storage.SaveSettingsAsync(settings);
+            await _storage.SaveSettingsAsync(user, settings);
+            EnsureOpen(user);
             Settings = settings;
         }
         catch (VaultException)
@@ -243,9 +253,9 @@ public sealed class VaultSyncManager
     /// <summary>
     /// Read the settings and decrypt the account they hold.
     /// </summary>
-    private async Task<(VaultSyncSettings Settings, VaultRemoteCredentials Credentials)> OpenSettingsAsync(CancellationToken cancellationToken)
+    private async Task<(VaultSyncSettings Settings, VaultRemoteCredentials Credentials)> OpenSettingsAsync(VaultUser user, CancellationToken cancellationToken)
     {
-        var settings = await _storage.LoadSettingsAsync(cancellationToken) ?? throw new InvalidOperationException("The synchronisation is disabled.");
+        var settings = await _storage.LoadSettingsAsync(user, cancellationToken) ?? throw new InvalidOperationException("The synchronisation is disabled.");
         var password = await _vault.UnprotectAsync(settings.ProtectedPassword, cancellationToken);
         return (settings, new VaultRemoteCredentials(settings.User, password));
     }
@@ -256,6 +266,17 @@ public sealed class VaultSyncManager
         var unlocked = _vault.IsUnlocked;
         if (unlocked && !_wasUnlocked)
         {
+            if (_vault.User != _user)
+            {
+                // Nothing of the previous user must be shown
+                _user = _vault.User;
+                Settings = null;
+                Devices = [];
+                LastSuccess = null;
+                LastError = null;
+                SetState(VaultSyncState.Disabled);
+            }
+
             Request();
         }
 
@@ -293,7 +314,10 @@ public sealed class VaultSyncManager
 
     private async Task ExchangeAsync()
     {
-        Settings = await _storage.LoadSettingsAsync();
+        var user = GetUser();
+        var storedSettings = await _storage.LoadSettingsAsync(user);
+        EnsureOpen(user);
+        Settings = storedSettings;
         if (Settings is not { } settings)
         {
             SetState(VaultSyncState.Disabled);
@@ -312,7 +336,8 @@ public sealed class VaultSyncManager
             return;
         }
 
-        var devices = await _synchronizer.SynchronizeAsync(settings.FileName, new VaultRemoteCredentials(settings.User, password));
+        var devices = await _synchronizer.SynchronizeAsync(user, settings.FileName, new VaultRemoteCredentials(settings.User, password));
+        EnsureOpen(user);
         if (Settings is null)
         {
             // Disabled during the exchange
@@ -322,6 +347,22 @@ public sealed class VaultSyncManager
         Devices = devices;
         LastSuccess = _timeProvider.GetUtcNow();
         SetState(VaultSyncState.Synchronized);
+    }
+
+    private VaultUser GetUser()
+    {
+        return _vault.User ?? throw new VaultException(VaultErrorCode.Locked);
+    }
+
+    /// <summary>
+    /// Check that the vault of a user is still open: another one may have been opened during an exchange.
+    /// </summary>
+    private void EnsureOpen(VaultUser user)
+    {
+        if (_vault.User != user)
+        {
+            throw new VaultException(VaultErrorCode.Locked);
+        }
     }
 
     private void SetState(VaultSyncState state)

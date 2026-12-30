@@ -19,6 +19,8 @@ public partial class VaultImportPanel : LgComponentBase
     private bool _busy;
     // The file was opened with the passphrase: the replacement waits for the confirmation
     private bool _confirming;
+    // The replacement is only confirmed for the vault of this user
+    private VaultUser? _confirmedUser;
     private int _entryCount;
     private int _fileInputKey;
     private string? _fileJson;
@@ -35,7 +37,13 @@ public partial class VaultImportPanel : LgComponentBase
     public VaultService VaultService { get; set; } = default!;
 
     /// <summary>
-    /// Gets or sets whether a vault is stored on this device: the import then replaces it, after a confirmation.
+    /// Gets or sets the user whose vault receives the backup; <c>null</c> when no valid name is typed yet.
+    /// </summary>
+    [Parameter]
+    public VaultUser? User { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether the user has a vault on this device: the import then replaces it, after a confirmation.
     /// </summary>
     [Parameter]
     public bool ReplacesVault { get; set; }
@@ -51,6 +59,18 @@ public partial class VaultImportPanel : LgComponentBase
     #endregion
 
     #region methods
+
+    /// <summary>
+    /// Ask to confirm again when another name is typed.
+    /// </summary>
+    protected override void OnParametersSet()
+    {
+        base.OnParametersSet();
+        if (_confirming && User != _confirmedUser)
+        {
+            _confirming = false;
+        }
+    }
 
     private async Task ReadFileAsync(IFileListEntry[] files)
     {
@@ -84,7 +104,7 @@ public partial class VaultImportPanel : LgComponentBase
     /// <param name="args">The action arguments.</param>
     private async Task VerifyAsync(ActionEventArgs args)
     {
-        if (!HasPassphrase())
+        if (!HasUser() || !HasPassphrase())
         {
             return;
         }
@@ -93,6 +113,7 @@ public partial class VaultImportPanel : LgComponentBase
         try
         {
             _entryCount = await VaultService.VerifyImportAsync(_fileJson!, _password, args.CancellationToken);
+            _confirmedUser = User;
             _confirming = true;
         }
         catch (Exception ex)
@@ -111,7 +132,7 @@ public partial class VaultImportPanel : LgComponentBase
     /// <param name="args">The action arguments.</param>
     private async Task ImportAsync(ActionEventArgs args)
     {
-        if ((ReplacesVault && !_confirming) || !HasPassphrase())
+        if ((ReplacesVault && !_confirming) || !HasUser() || !HasPassphrase())
         {
             return;
         }
@@ -120,7 +141,7 @@ public partial class VaultImportPanel : LgComponentBase
         _busy = true;
         try
         {
-            await VaultService.ImportAsync(_fileJson!, _password, args.CancellationToken);
+            await VaultService.ImportAsync(User!, _fileJson!, _password, args.CancellationToken);
             Clear();
             ShowSuccess(replaced ? "#vaultReplaced" : "#vaultImported");
             await OnImported.InvokeAsync();
@@ -138,6 +159,17 @@ public partial class VaultImportPanel : LgComponentBase
     private void Cancel(ActionEventArgs args)
     {
         Clear();
+    }
+
+    private bool HasUser()
+    {
+        if (User is not null)
+        {
+            return true;
+        }
+
+        ShowWarning("#vaultUserRequired");
+        return false;
     }
 
     private bool HasPassphrase()

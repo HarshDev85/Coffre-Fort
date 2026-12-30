@@ -70,6 +70,7 @@ public static class VaultErrors
             {
                 VaultErrorCode.Locked => "#vaultErrorLocked",
                 VaultErrorCode.PassphraseTooShort => "#vaultErrorPassphraseTooShort",
+                VaultErrorCode.VaultNotFound => "#vaultErrorVaultNotFound",
                 VaultErrorCode.InvalidFile => "#vaultErrorInvalidFile",
                 VaultErrorCode.UnsupportedFormat => "#vaultErrorUnsupportedFormat",
                 VaultErrorCode.DecryptionFailed => "#vaultErrorDecryptionFailed",

@@ -103,6 +103,7 @@ public sealed partial class VaultSynchronizer(VaultService vault, IVaultRemote r
     /// Nothing is lost when it stops halfway: the vault of this device is complete and stored after each file, and the
     /// next call carries on.
     /// </remarks>
+    /// <param name="user">The user whose vault is exchanged: nothing more is done once another one is open.</param>
     /// <param name="fileName">The name of the file of this device.</param>
     /// <param name="credentials">The account of the remote folder.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -111,7 +112,7 @@ public sealed partial class VaultSynchronizer(VaultService vault, IVaultRemote r
     /// The vault is locked, the folder is unreachable or refuses the account; or the file of this device was written by a newer
     /// application (<see cref="VaultErrorCode.NewerContent"/>): it is not replaced.
     /// </exception>
-    public async Task<IReadOnlyList<VaultSyncDevice>> SynchronizeAsync(string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<VaultSyncDevice>> SynchronizeAsync(VaultUser user, string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(credentials);
         if (!IsValidFileName(fileName))
@@ -139,7 +140,7 @@ public sealed partial class VaultSynchronizer(VaultService vault, IVaultRemote r
                     continue;
                 }
 
-                var problem = await MergeAsync(file, cancellationToken);
+                var problem = await MergeAsync(user, file, cancellationToken);
                 if (!isOwn)
                 {
                     devices.Add(new VaultSyncDevice(name, ReadDate(file), problem));
@@ -151,7 +152,7 @@ public sealed partial class VaultSynchronizer(VaultService vault, IVaultRemote r
                 }
             }
 
-            var storedFile = vault.GetStoredFile();
+            var storedFile = vault.GetStoredFile(user);
             if (storedFile != ownFile)
             {
                 await remote.WriteAsync(fileName, storedFile, credentials, cancellationToken);
@@ -168,18 +169,19 @@ public sealed partial class VaultSynchronizer(VaultService vault, IVaultRemote r
     /// <summary>
     /// Delete the file of a device that is no longer used, after a last merge. When the device is still used, its file comes back with its next exchange.
     /// </summary>
+    /// <param name="user">The user whose vault is open.</param>
     /// <param name="fileName">The name of the file, not the one of this device.</param>
     /// <param name="acceptsLoss">Indicates whether the user accepts to lose what a file that cannot be read holds.</param>
     /// <param name="credentials">The account of the remote folder.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="VaultException">The file cannot be read and <paramref name="acceptsLoss"/> is <c>false</c>, or the folder is unreachable: the file is kept.</exception>
-    public async Task RemoveAsync(string fileName, bool acceptsLoss, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
+    public async Task RemoveAsync(VaultUser user, string fileName, bool acceptsLoss, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
     {
         await _turn.WaitAsync(cancellationToken);
         try
         {
             if (await remote.ReadAsync(fileName, credentials, cancellationToken) is { } file &&
-                await MergeAsync(file, cancellationToken) is { } problem && !acceptsLoss)
+                await MergeAsync(user, file, cancellationToken) is { } problem && !acceptsLoss)
             {
                 throw new VaultException(problem);
             }
@@ -216,13 +218,13 @@ public sealed partial class VaultSynchronizer(VaultService vault, IVaultRemote r
     /// Merge a file; when the vault was changed in another tab, it was reloaded: the merge is done again.
     /// </summary>
     /// <returns>The reason why the file cannot be read; <c>null</c> when it is merged.</returns>
-    private async Task<VaultErrorCode?> MergeAsync(string file, CancellationToken cancellationToken)
+    private async Task<VaultErrorCode?> MergeAsync(VaultUser user, string file, CancellationToken cancellationToken)
     {
         for (var attempt = 1; ; attempt++)
         {
             try
             {
-                await vault.MergeAsync(file, cancellationToken);
+                await vault.MergeAsync(user, file, cancellationToken);
                 return null;
             }
             catch (VaultException ex) when (ex.Code is VaultErrorCode.InvalidFile or VaultErrorCode.UnsupportedFormat

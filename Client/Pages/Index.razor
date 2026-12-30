@@ -4,30 +4,52 @@
 @if (!VaultService.IsUnlocked && _vaultChecked)
 {
 	<div class="vault-lock">
-		<LgFrame Title="@(_hasExistingVault ? "#vaultUnlockHeading" : "#vaultCreateHeading")" IconName="@IconNames.All.ShieldLock">
+		<LgFrame Title="@(IsCreating ? "#vaultCreateHeading" : "#vaultUnlockHeading")" IconName="@IconNames.All.ShieldLock">
 			@* The form lets the Enter key submit the master passphrase *@
 			<LgEditForm Model="_unlockForm" OnSubmit="UnlockAsync" IgnoreFormTracking="true" CssClass="vault-stack">
 				@if (AutoLock.LockedAutomatically)
 				{
 					<LgLabel Text="#vaultLockedAutomatically" CssClass="vault-notice" />
 				}
-				<LgLabel Text="@(_hasExistingVault ? "#vaultUnlockDescription" : "vaultCreateDescription".Translate(VaultPassphrasePolicy.MinimumLength))" />
-				@if (_hasExistingVault)
+				@if (_hasUnnamedVault)
+				{
+					<LgLabel Text="#vaultNameExistingVault" CssClass="vault-notice" />
+				}
+				else
+				{
+					<LgLabel Text="@(IsCreating ? "vaultCreateDescription".Translate(VaultPassphrasePolicy.MinimumLength) : "#vaultUnlockDescription")" />
+				}
+				<LgTextBox Label="#vaultUserName" @bind-Value="_unlockForm.UserName" OnChange="OnUserNameChanged"
+						   MaxLength="VaultUser.MaximumNameLength" AutoFocus="@(_unlockForm.UserName.Length == 0)" />
+				@if (_unknownUser is not null)
+				{
+					<LgLabel Text="@("vaultUserUnknown".Translate(_unknownUser.Name))" CssClass="vault-warning" />
+					<div class="vault-actions vault-actions-end">
+						<LgButton Text="#vaultCreateForUser" IconName="@IconNames.Add" Kind="ButtonKind.Secondary" OnClick="StartCreation" />
+					</div>
+				}
+				@if (!IsCreating)
 				{
 					<div class="vault-field">
-						<LgPasswordBox Label="#vaultMasterPassword" @bind-Value="_unlockForm.MasterPassword" AutoFocus="true" />
+						<LgPasswordBox Label="#vaultMasterPassword" @bind-Value="_unlockForm.MasterPassword" AutoFocus="@(_unlockForm.UserName.Length > 0)" />
 						<LgButton Text="@(_busy ? "#vaultOpening" : "#vaultUnlock")" IconName="@IconNames.All.Unlock" Disabled="@_busy" IsSubmit="true" />
 					</div>
 				}
 				else
 				{
 					@* New vault: the passphrase is typed twice and its strength is shown (minimum length enforced by Vault.Core) *@
-					<LgPasswordBox Label="#vaultMasterPassword" @bind-Value="_unlockForm.MasterPassword" AutoFocus="true" />
+					<LgPasswordBox Label="#vaultMasterPassword" @bind-Value="_unlockForm.MasterPassword" AutoFocus="@(_unlockForm.UserName.Length > 0)" />
 					<VaultPassphraseStrength Passphrase="@_unlockForm.MasterPassword" />
 					<div class="vault-field">
 						<LgPasswordBox Label="#vaultConfirmMasterPassword" @bind-Value="_unlockForm.Confirmation" />
 						<LgButton Text="@(_busy ? "#vaultOpening" : "#vaultCreate")" IconName="@IconNames.All.Unlock" Disabled="@_busy" IsSubmit="true" />
 					</div>
+					@if (HasVaults)
+					{
+						<div class="vault-actions vault-actions-end">
+							<LgButton Text="#vaultCancel" IconName="@IconNames.Cancel" Kind="ButtonKind.Secondary" OnClick="CancelCreation" />
+						</div>
+					}
 				}
 				@* No autocomplete value prevents a browser from offering to save a password field: warn the user instead *@
 				<LgLabel Text="#vaultBrowserSaveHint" CssClass="vault-hint" />
@@ -36,7 +58,7 @@
 		</LgFrame>
 
 		<LgFrame Title="#vaultImportTitle" IconName="@IconNames.All.Hdd" Collapsable="true" DefaultCollapsed="true" ChildCssClass="vault-stack">
-			<VaultImportPanel ReplacesVault="@_hasExistingVault" OnImported="OnImported" />
+			<VaultImportPanel User="@TypedUser" ReplacesVault="@(_hasUnnamedVault || IsKnown(TypedUser))" OnImported="OnImportedAsync" />
 		</LgFrame>
 	</div>
 }
@@ -50,7 +72,7 @@ else if (VaultService.IsUnlocked)
 					<LgTextBox Placeholder="#vaultSearch" AriaLabel="@("vaultSearch".Translate())" OnInput="UpdateSearch" OnKeyUp="SearchKeyUp" Value="@_query" AutoFocus="true" />
 					<LgButton Text="#vaultNewEntry" IconName="@IconNames.Add" OnClick="StartNewEntry" />
 				</div>
-				<LgListView TItem="PasswordEntry" Items="VisibleEntries" Title="#vaultEntriesTitle" IconName="@IconNames.All.Key"
+				<LgListView TItem="PasswordEntry" Items="VisibleEntries" Title="@EntriesTitle" IconName="@IconNames.All.Key"
 							StateId="vault-entry-list" KeyField="Id" ItemMinWidth="100%" AllowPaging="false" ActiveItem="_selectedEntry" ActiveItemChanged="SelectEntry"
 							NoDataTitle="@(_query.Length == 0 ? "#vaultEmptyList" : "#vaultNoSearchResults")"
 							NoDataDescription="@(_query.Length == 0 ? "#vaultEmptyListHint" : string.Empty)">

@@ -14,6 +14,9 @@ public enum VaultErrorCode
     /// <summary>The master passphrase of a new vault is shorter than <see cref="VaultPassphrasePolicy.MinimumLength"/>.</summary>
     PassphraseTooShort,
 
+    /// <summary>The user has no vault on this device.</summary>
+    VaultNotFound,
+
     /// <summary>The file is not a valid encrypted vault file.</summary>
     InvalidFile,
 

@@ -33,8 +33,9 @@ public partial class VaultBackupPanel : LgComponentBase
         _busy = true;
         try
         {
+            var userId = VaultService.User?.Id;
             var encryptedFile = await VaultService.ExportAsync(args.CancellationToken);
-            await Storage.DownloadAsync(encryptedFile, $"coffre-{DateTime.UtcNow:yyyyMMdd}.enc", args.CancellationToken);
+            await Storage.DownloadAsync(encryptedFile, $"coffre-{userId}-{DateTime.UtcNow:yyyyMMdd}.enc", args.CancellationToken);
             ShowSuccess("#vaultExported");
         }
         catch (OperationCanceledException)

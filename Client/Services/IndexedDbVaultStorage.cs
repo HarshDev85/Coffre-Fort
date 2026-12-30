@@ -4,97 +4,86 @@ using Vault.Client.Services;
 namespace Vault.Client;
 
 /// <summary>
-/// Stores the encrypted vault and the synchronisation settings in the IndexedDB database of the browser (<c>wwwroot/js/vaultStorage.js</c>).
+/// Stores the encrypted vaults and the synchronisation settings in the IndexedDB database of the browser (<c>wwwroot/js/vaultStorage.js</c>).
 /// </summary>
 /// <param name="jsRuntime">The JavaScript runtime.</param>
 public sealed class IndexedDbVaultStorage(IJSRuntime jsRuntime) : IVaultStorage, IVaultSyncSettingsStorage, IAsyncDisposable
 {
     private IJSObjectReference? _module;
 
-    /// <inheritdoc/>
-    public async Task<string?> LoadAsync(CancellationToken cancellationToken = default)
+    /// <summary>
+    /// List the users who have a vault on this device.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Their identifiers (see <see cref="VaultUser.Id"/>).</returns>
+    public Task<string[]> ListUserIdsAsync(CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var module = await GetModuleAsync();
-            return await module.InvokeAsync<string?>("load", cancellationToken);
-        }
-        catch (JSException ex)
-        {
-            throw VaultErrors.FromJs(ex, VaultErrorCode.StorageFailed);
-        }
+        return InvokeAsync<string[]>("listUsers", cancellationToken);
+    }
+
+    /// <summary>
+    /// Read the last name typed to open a vault.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The name, if any.</returns>
+    public Task<string?> LoadLastUserNameAsync(CancellationToken cancellationToken = default)
+    {
+        return InvokeAsync<string?>("loadLastUser", cancellationToken);
+    }
+
+    /// <summary>
+    /// Keep the last name typed to open a vault, in clear.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    public Task SaveLastUserNameAsync(string name, CancellationToken cancellationToken = default)
+    {
+        return InvokeAsync<object?>("saveLastUser", cancellationToken, name);
     }
 
     /// <inheritdoc/>
-    public async Task SaveAsync(string encryptedFileJson, CancellationToken cancellationToken = default)
+    public Task<string?> LoadAsync(VaultUser user, CancellationToken cancellationToken = default)
+    {
+        return InvokeAsync<string?>("load", cancellationToken, user.Id);
+    }
+
+    /// <inheritdoc/>
+    public Task SaveAsync(VaultUser user, string encryptedFileJson, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(encryptedFileJson);
-        try
-        {
-            var module = await GetModuleAsync();
-            await module.InvokeVoidAsync("save", cancellationToken, encryptedFileJson);
-        }
-        catch (JSException ex)
-        {
-            throw VaultErrors.FromJs(ex, VaultErrorCode.StorageFailed);
-        }
+        return InvokeAsync<object?>("save", cancellationToken, user.Id, encryptedFileJson);
     }
 
     /// <inheritdoc/>
-    public async Task<bool> ReplaceAsync(string? expectedFileJson, string encryptedFileJson, CancellationToken cancellationToken = default)
+    public Task<bool> ReplaceAsync(VaultUser user, string? expectedFileJson, string encryptedFileJson, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(encryptedFileJson);
-        try
-        {
-            var module = await GetModuleAsync();
-            return await module.InvokeAsync<bool>("replace", cancellationToken, expectedFileJson, encryptedFileJson);
-        }
-        catch (JSException ex)
-        {
-            throw VaultErrors.FromJs(ex, VaultErrorCode.StorageFailed);
-        }
+        return InvokeAsync<bool>("replace", cancellationToken, user.Id, expectedFileJson, encryptedFileJson);
     }
 
     /// <inheritdoc/>
-    public async Task ClearAsync(CancellationToken cancellationToken = default)
+    public Task<string?> LoadUnnamedAsync(CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var module = await GetModuleAsync();
-            await module.InvokeVoidAsync("clear", cancellationToken);
-        }
-        catch (JSException ex)
-        {
-            throw VaultErrors.FromJs(ex, VaultErrorCode.StorageFailed);
-        }
+        return InvokeAsync<string?>("loadUnnamed", cancellationToken);
     }
 
     /// <inheritdoc/>
-    public async Task<VaultSyncSettings?> LoadSettingsAsync(CancellationToken cancellationToken = default)
+    public Task<bool> AssignUnnamedAsync(VaultUser user, string expectedFileJson, string encryptedFileJson, CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var module = await GetModuleAsync();
-            return await module.InvokeAsync<VaultSyncSettings?>("loadSyncSettings", cancellationToken);
-        }
-        catch (JSException ex)
-        {
-            throw VaultErrors.FromJs(ex, VaultErrorCode.StorageFailed);
-        }
+        ArgumentException.ThrowIfNullOrWhiteSpace(encryptedFileJson);
+        return InvokeAsync<bool>("assignUnnamed", cancellationToken, user.Id, expectedFileJson, encryptedFileJson);
     }
 
     /// <inheritdoc/>
-    public async Task SaveSettingsAsync(VaultSyncSettings? settings, CancellationToken cancellationToken = default)
+    public Task<VaultSyncSettings?> LoadSettingsAsync(VaultUser user, CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var module = await GetModuleAsync();
-            await module.InvokeVoidAsync("saveSyncSettings", cancellationToken, settings);
-        }
-        catch (JSException ex)
-        {
-            throw VaultErrors.FromJs(ex, VaultErrorCode.StorageFailed);
-        }
+        return InvokeAsync<VaultSyncSettings?>("loadSyncSettings", cancellationToken, user.Id);
+    }
+
+    /// <inheritdoc/>
+    public Task SaveSettingsAsync(VaultUser user, VaultSyncSettings? settings, CancellationToken cancellationToken = default)
+    {
+        return InvokeAsync<object?>("saveSyncSettings", cancellationToken, user.Id, settings);
     }
 
     /// <summary>
@@ -117,6 +106,22 @@ public sealed class IndexedDbVaultStorage(IJSRuntime jsRuntime) : IVaultStorage,
         if (_module is not null)
         {
             await _module.DisposeAsync();
+        }
+    }
+
+    /// <summary>
+    /// Call a function of the storage module.
+    /// </summary>
+    private async Task<TResult> InvokeAsync<TResult>(string function, CancellationToken cancellationToken, params object?[] arguments)
+    {
+        try
+        {
+            var module = await GetModuleAsync();
+            return await module.InvokeAsync<TResult>(function, cancellationToken, arguments);
+        }
+        catch (JSException ex)
+        {
+            throw VaultErrors.FromJs(ex, VaultErrorCode.StorageFailed);
         }
     }
 

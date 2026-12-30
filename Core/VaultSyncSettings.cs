@@ -1,11 +1,9 @@
-﻿using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
+﻿using System.Security.Cryptography;
 
 namespace Vault.Core;
 
 /// <summary>
-/// The synchronisation settings of this device. They stay on it: neither the vault nor its backups hold them.
+/// The synchronisation settings of a user on this device. They stay on it: neither the vault nor its backups hold them.
 /// </summary>
 /// <param name="FileName">The name of the file of this device in the remote folder; it never changes.</param>
 /// <param name="User">The account of the remote folder.</param>
@@ -23,21 +21,8 @@ public sealed record VaultSyncSettings(string FileName, string User, string Prot
     public static string CreateFileName(string deviceName)
     {
         ArgumentNullException.ThrowIfNull(deviceName);
-        var name = new StringBuilder();
-        foreach (var character in deviceName.Normalize(NormalizationForm.FormD))
-        {
-            if (char.IsAsciiLetterOrDigit(character) || character == '_')
-            {
-                name.Append(character);
-            }
-            else if (CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark && name.Length > 0 && name[^1] != '-')
-            {
-                name.Append('-');
-            }
-        }
-
-        name.Length = Math.Min(name.Length, MaximumNameLength);
-        var simpleName = name.ToString().Trim('-');
+        var simpleName = SimpleName.Create(deviceName);
+        simpleName = simpleName[..Math.Min(simpleName.Length, MaximumNameLength)].Trim('-');
         return $"{(simpleName.Length == 0 ? "Appareil" : simpleName)}-{RandomNumberGenerator.GetHexString(4, lowercase: true)}.enc";
     }
 }
@@ -50,14 +35,16 @@ public interface IVaultSyncSettingsStorage
     /// <summary>
     /// Read the settings.
     /// </summary>
+    /// <param name="user">The user of the vault.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The settings; <c>null</c> when the synchronisation is disabled on this device.</returns>
-    Task<VaultSyncSettings?> LoadSettingsAsync(CancellationToken cancellationToken = default);
+    Task<VaultSyncSettings?> LoadSettingsAsync(VaultUser user, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Store the settings.
     /// </summary>
+    /// <param name="user">The user of the vault.</param>
     /// <param name="settings">The settings; <c>null</c> to disable the synchronisation.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    Task SaveSettingsAsync(VaultSyncSettings? settings, CancellationToken cancellationToken = default);
+    Task SaveSettingsAsync(VaultUser user, VaultSyncSettings? settings, CancellationToken cancellationToken = default);
 }

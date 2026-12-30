@@ -16,9 +16,14 @@
 
   <!-- Lock screen: create, unlock, import -->
   <string key="vaultCreateHeading" fr="Créer votre coffre" />
-  <string key="vaultCreateDescription" fr="Choisissez une phrase secrète longue et unique ({0} caractères minimum) et saisissez-la deux fois. Elle ne sera jamais enregistrée : si vous l'oubliez, le coffre ne pourra pas être ouvert." />
+  <string key="vaultCreateDescription" fr="Saisissez votre prénom, puis choisissez une phrase secrète longue et unique ({0} caractères minimum) et saisissez-la deux fois. Elle ne sera jamais enregistrée : si vous l'oubliez, le coffre ne pourra pas être ouvert." />
   <string key="vaultUnlockHeading" fr="Ouvrir votre coffre" />
-  <string key="vaultUnlockDescription" fr="Déverrouillez le coffre conservé sur cet appareil avec votre phrase secrète." />
+  <string key="vaultUnlockDescription" fr="Saisissez votre prénom et votre phrase secrète. Pour une nouvelle personne, saisissez son prénom : l’application proposera de créer son coffre." />
+  <string key="vaultUserName" fr="Prénom" />
+  <string key="vaultUserRequired" fr="Saisissez un prénom, avec au moins une lettre ou un chiffre." />
+  <string key="vaultUserUnknown" fr="Aucun coffre pour « {0} » sur cet appareil. Vérifiez le prénom, créez son coffre ou importez une sauvegarde." />
+  <string key="vaultCreateForUser" fr="Créer son coffre" />
+  <string key="vaultNameExistingVault" fr="Votre coffre est conservé. Saisissez votre prénom avec votre phrase secrète habituelle : le coffre portera ce prénom." />
   <string key="vaultMasterPassword" fr="Phrase secrète" />
   <string key="vaultConfirmMasterPassword" fr="Confirmez la phrase secrète" />
   <string key="vaultStrengthTooShort" fr="Trop courte ({0} caractères minimum)" />
@@ -165,6 +170,7 @@
   <string key="vaultReplaced" fr="Coffre remplacé par la sauvegarde importée." />
 
   <!-- Errors -->
+  <string key="vaultErrorVaultNotFound" fr="Aucun coffre pour ce prénom sur cet appareil." />
   <string key="vaultErrorPassphraseTooShort" fr="La phrase secrète doit contenir au moins {0} caractères." />
   <string key="vaultErrorLocked" fr="Le coffre est verrouillé. Déverrouillez-le pour continuer." />
   <string key="vaultErrorInvalidFile" fr="Ce fichier n’est pas un coffre chiffré valide." />

@@ -1,7 +1,11 @@
 const databaseName = "coffre-vault";
 const storeName = "encrypted-vault";
-const recordKey = "primary";
-const syncSettingsKey = "sync-settings";
+const vaultPrefix = "vault/";
+const syncSettingsPrefix = "sync-settings/";
+const lastUserKey = "last-user";
+// Records of the versions that had a single vault, without user
+const unnamedVaultKey = "primary";
+const unnamedSyncSettingsKey = "sync-settings";
 
 /**
  * Stable error codes, mapped to translated messages by the .NET layer (IndexedDbVaultStorage).
@@ -64,44 +68,77 @@ async function runTransaction(mode, action) {
 }
 
 /**
- * Read the stored vault.
+ * List the users who have a vault on this device.
+ * @returns {Promise<string[]>} Their simplified names.
+ */
+export async function listUsers() {
+    const keys = await runTransaction("readonly", store => store.getAllKeys());
+    return keys.filter(key => key.startsWith(vaultPrefix)).map(key => key.slice(vaultPrefix.length));
+}
+
+/**
+ * Read the last name typed to open a vault.
+ * @returns {Promise<string|undefined>} The name, if any.
+ */
+export function loadLastUser() {
+    return runTransaction("readonly", store => store.get(lastUserKey));
+}
+
+/**
+ * Keep the last name typed to open a vault.
+ * @param {string} name The name.
+ */
+export async function saveLastUser(name) {
+    await runTransaction("readwrite", store => store.put(name, lastUserKey));
+}
+
+/**
+ * Read the stored vault of a user.
+ * @param {string} userId The simplified name of the user.
  * @returns {Promise<string|undefined>} The encrypted vault, if any.
  */
-export function load() {
-    return runTransaction("readonly", store => store.get(recordKey));
+export function load(userId) {
+    return runTransaction("readonly", store => store.get(vaultPrefix + userId));
+}
+
+/**
+ * Read the vault stored before the application had users.
+ * @returns {Promise<string|undefined>} The encrypted vault, if any.
+ */
+export function loadUnnamed() {
+    return runTransaction("readonly", store => store.get(unnamedVaultKey));
 }
 
 /**
  * Store a vault, whatever is already stored.
+ * @param {string} userId The simplified name of the user.
  * @param {string} encryptedFileJson The encrypted vault.
  */
-export function save(encryptedFileJson) {
-    return runTransaction("readwrite", store => store.put(encryptedFileJson, recordKey));
+export async function save(userId, encryptedFileJson) {
+    await runTransaction("readwrite", store => store.put(encryptedFileJson, vaultPrefix + userId));
 }
 
 /**
- * Store a vault only if the stored vault is still the expected one. The read and the write share one read-write
- * transaction: IndexedDB runs such transactions on the same store one after the other, across tabs too.
- * @param {string|null} expectedFileJson The stored vault the caller last read or wrote (null: none stored).
- * @param {string} encryptedFileJson The new encrypted vault.
- * @returns {Promise<boolean>} false, and nothing written, when the stored vault was changed elsewhere.
+ * Check then write in one read-write transaction: IndexedDB runs such transactions on the same store one after the other,
+ * across tabs too.
+ * @param {string[]} keys The records to read.
+ * @param {(values: any[], store: IDBObjectStore) => boolean} change Checks the records and writes; false when nothing is written.
+ * @returns {Promise<boolean>} The answer of the change, once it is stored.
  */
-export async function replace(expectedFileJson, encryptedFileJson) {
+async function runCheckedChange(keys, change) {
     const database = await openDatabase();
     try {
         return await new Promise((resolve, reject) => {
-            let replaced = false;
+            let changed = false;
             try {
                 const transaction = database.transaction(storeName, "readwrite");
                 const store = transaction.objectStore(storeName);
-                const read = store.get(recordKey);
-                read.onsuccess = () => {
-                    if ((read.result ?? null) === (expectedFileJson ?? null)) {
-                        store.put(encryptedFileJson, recordKey);
-                        replaced = true;
-                    }
+                const reads = keys.map(key => store.get(key));
+                // The requests of a transaction end in order: the last one has all the records
+                reads.at(-1).onsuccess = () => {
+                    changed = change(reads.map(read => read.result), store);
                 };
-                transaction.oncomplete = () => resolve(replaced);
+                transaction.oncomplete = () => resolve(changed);
                 transaction.onerror = () => reject(fail(errorCodes.storageFailed));
                 transaction.onabort = () => reject(fail(errorCodes.storageFailed));
             } catch {
@@ -114,26 +151,63 @@ export async function replace(expectedFileJson, encryptedFileJson) {
 }
 
 /**
- * Delete the stored vault.
+ * Store a vault only if the stored vault is still the expected one.
+ * @param {string} userId The simplified name of the user.
+ * @param {string|null} expectedFileJson The stored vault the caller last read or wrote (null: none stored).
+ * @param {string} encryptedFileJson The new encrypted vault.
+ * @returns {Promise<boolean>} false, and nothing written, when the stored vault was changed elsewhere.
  */
-export function clear() {
-    return runTransaction("readwrite", store => store.delete(recordKey));
+export function replace(userId, expectedFileJson, encryptedFileJson) {
+    const key = vaultPrefix + userId;
+    return runCheckedChange([key], ([storedFile], store) => {
+        if ((storedFile ?? null) !== (expectedFileJson ?? null)) {
+            return false;
+        }
+        store.put(encryptedFileJson, key);
+        return true;
+    });
 }
 
 /**
- * Read the synchronisation settings of this device; the password they hold is encrypted.
+ * Give the vault without user, and its synchronisation settings, to a user who has no vault.
+ * @param {string} userId The simplified name of the user.
+ * @param {string} expectedFileJson The vault without user, as last read.
+ * @param {string} encryptedFileJson The vault to store for the user.
+ * @returns {Promise<boolean>} false, and nothing written, when the vaults were changed elsewhere.
+ */
+export function assignUnnamed(userId, expectedFileJson, encryptedFileJson) {
+    const key = vaultPrefix + userId;
+    return runCheckedChange([key, unnamedVaultKey, unnamedSyncSettingsKey], ([userFile, unnamedFile, settings], store) => {
+        if (userFile !== undefined || unnamedFile !== expectedFileJson) {
+            return false;
+        }
+        store.put(encryptedFileJson, key);
+        store.delete(unnamedVaultKey);
+        if (settings !== undefined) {
+            store.put(settings, syncSettingsPrefix + userId);
+            store.delete(unnamedSyncSettingsKey);
+        }
+        return true;
+    });
+}
+
+/**
+ * Read the synchronisation settings of a user on this device; the password they hold is encrypted.
+ * @param {string} userId The simplified name of the user.
  * @returns {Promise<object|undefined>} The settings, if any.
  */
-export function loadSyncSettings() {
-    return runTransaction("readonly", store => store.get(syncSettingsKey));
+export function loadSyncSettings(userId) {
+    return runTransaction("readonly", store => store.get(syncSettingsPrefix + userId));
 }
 
 /**
- * Store the synchronisation settings of this device.
+ * Store the synchronisation settings of a user on this device.
+ * @param {string} userId The simplified name of the user.
  * @param {object|null} settings The settings; null to delete them.
  */
-export async function saveSyncSettings(settings) {
-    await runTransaction("readwrite", store => settings === null ? store.delete(syncSettingsKey) : store.put(settings, syncSettingsKey));
+export async function saveSyncSettings(userId, settings) {
+    const key = syncSettingsPrefix + userId;
+    await runTransaction("readwrite", store => settings === null ? store.delete(key) : store.put(settings, key));
 }
 
 /**
