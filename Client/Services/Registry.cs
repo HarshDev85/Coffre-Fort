@@ -50,6 +50,13 @@ public static class Registry
         });
         services.AddSingleton<PasswordGenerator>();
         services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(new VaultBiometricsOptions
+        {
+            PassphraseInterval = TimeSpan.FromDays(GetDelay(configuration["VaultBiometrics:PassphraseDays"], VaultBiometricsOptions.DefaultPassphraseDays))
+        });
+        services.AddScoped<IBiometricStorage>(provider => provider.GetRequiredService<IndexedDbVaultStorage>());
+        services.AddScoped<IBiometricCrypto, WebBiometricCrypto>();
+        services.AddScoped<VaultBiometrics>();
         services.AddScoped<VaultAutoLock>();
         services.AddScoped<VaultActivityMonitor>();
     }

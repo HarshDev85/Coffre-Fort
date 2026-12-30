@@ -10,6 +10,8 @@ public partial class MenuConfiguration : LgComponentBase
 
     private bool _syncShown;
     private bool _passphraseShown;
+    private bool _biometricsShown;
+    private bool _biometricsAvailable;
 
     #region dependencies injections
 
@@ -37,6 +39,12 @@ public partial class MenuConfiguration : LgComponentBase
     [Inject]
     public VaultSyncManager SyncManager { get; set; } = default!;
 
+    /// <summary>
+    /// The opening with biometrics, only offered on a compatible device.
+    /// </summary>
+    [Inject]
+    public VaultBiometrics Biometrics { get; set; } = default!;
+
     #endregion
 
     private string SyncText => "vaultSyncMenu".Translate(VaultSyncStatus.GetText(SyncManager));
@@ -54,12 +62,13 @@ public partial class MenuConfiguration : LgComponentBase
     }
 
     /// <summary>
-    /// Start the activity monitor of the automatic lock.
+    /// Start the activity monitor of the automatic lock, and check what the device can do.
     /// </summary>
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
         await ActivityMonitor.StartAsync();
+        _biometricsAvailable = await Biometrics.IsAvailableAsync();
     }
 
     /// <summary>
@@ -84,6 +93,7 @@ public partial class MenuConfiguration : LgComponentBase
     {
         _syncShown &= VaultService.IsUnlocked;
         _passphraseShown &= VaultService.IsUnlocked;
+        _biometricsShown &= VaultService.IsUnlocked;
         StateHasChanged();
     }
 
@@ -114,6 +124,16 @@ public partial class MenuConfiguration : LgComponentBase
     private void ClosePassphrase()
     {
         _passphraseShown = false;
+    }
+
+    private void OpenBiometrics(ActionEventArgs args)
+    {
+        _biometricsShown = true;
+    }
+
+    private void CloseBiometrics()
+    {
+        _biometricsShown = false;
     }
 
     /// <summary>
