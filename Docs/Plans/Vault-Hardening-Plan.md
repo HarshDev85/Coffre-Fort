@@ -383,6 +383,18 @@ Consequences:
 
 ---
 
+## Phase 7 — Entry form
+
+Asked by the user on 2026-12-30.
+
+- [x] Generate a password (`Core/PasswordGenerator.cs`): icon button next to the password, on a new entry only. Rules in `VaultPasswordGenerator` of `appsettings.json`; the length chosen by the user is respected, from 4 to 128; a missing or unreadable rule takes its default.
+- [x] New entry from another one: "Nouvelle" button after "Modifier", every field copied except the password. Cancelling shows the first entry again.
+- [x] List sorted by name (case ignored), then by date of the last change, the latest first; the entries with several versions to compare stay before them.
+- [x] Checked on a computer and a phone screen (isolated browsers, development build).
+- [ ] Deliver it with the next version.
+
+---
+
 ## Order of work
 
 0. Phase 0 first: it restores the development loop needed for everything else (one commit per item, `build(...)` / `refactor(...)`).
