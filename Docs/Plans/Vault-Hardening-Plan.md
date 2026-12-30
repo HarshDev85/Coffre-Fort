@@ -481,7 +481,7 @@ Principle: a passkey of the device (WebAuthn, `prf` extension) gives a secret af
 
 - [x] Header button, shown on a compatible device: window to enable or disable.
 - [x] Button on the lock screen when it is enabled for the typed name: a large fingerprint (`fingerprint.svg`, drawn for the application: Lagoon has none).
-- [x] Header, asked by the user: the settings of the vault are beside the page name (in the menu button on a narrow screen, with their text), the lock is the last icon on the right.
+- [x] Header, asked by the user: the settings of the vault are beside the page name (in the menu button on a narrow screen, with their text). On the right: exchange now (when the synchronisation is enabled), hold of the automatic lock, and the lock as the last icon.
 
 ### 9.4 Tests and delivery
 

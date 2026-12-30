@@ -49,6 +49,8 @@ public partial class MenuConfiguration : LgComponentBase
 
     private string SyncText => "vaultSyncMenu".Translate(VaultSyncStatus.GetText(SyncManager));
 
+    private bool IsSynchronizing => SyncManager.State == VaultSyncState.Running;
+
     #region methods
 
     /// <summary>
@@ -104,6 +106,37 @@ public partial class MenuConfiguration : LgComponentBase
     private void ToggleAutoLock(ActionEventArgs args)
     {
         AutoLock.ToggleHold();
+    }
+
+    /// <summary>
+    /// Exchange the vault now, and tell the result; the window is opened when the password of the account must be typed again.
+    /// </summary>
+    /// <param name="args">The action arguments.</param>
+    private async Task SynchronizeAsync(ActionEventArgs args)
+    {
+        if (IsSynchronizing)
+        {
+            return;
+        }
+
+        await SyncManager.SynchronizeAsync();
+        if (!VaultService.IsUnlocked)
+        {
+            return;
+        }
+
+        switch (SyncManager.State)
+        {
+            case VaultSyncState.Synchronized:
+                ShowSuccess("#vaultSyncSuccess");
+                break;
+            case VaultSyncState.PasswordRequired:
+                _syncShown = true;
+                break;
+            case VaultSyncState.Failed:
+                ShowWarning(VaultSyncStatus.GetText(SyncManager));
+                break;
+        }
     }
 
     private void OpenSync(ActionEventArgs args)

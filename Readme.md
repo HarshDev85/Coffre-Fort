@@ -21,7 +21,7 @@ La solution `Vault.sln` contient :
 - **Synchronisation** (facultative) : les mêmes fiches sur plusieurs appareils, par un dossier WebDAV du réseau de la maison qui ne reçoit que des fichiers chiffrés. Voir [Synchronisation entre appareils](#synchronisation-entre-appareils).
 - **Partage d'une fiche** : le bouton « Partager » envoie une copie chiffrée à une autre personne qui a son coffre sur le même routeur. Voir [Partager une fiche](#partager-une-fiche).
 - **Changement de phrase secrète** : la clé de l'en-tête demande la phrase actuelle puis deux fois la nouvelle. Le coffre est chiffré à nouveau avec une nouvelle clé. Les fichiers `.enc` déjà exportés gardent l'ancienne phrase : en exporter un nouveau, et supprimer les anciens si l'ancienne phrase est connue de quelqu'un.
-- **Verrouillage automatique** : après 5 minutes d'inactivité ou 60 secondes page masquée (`VaultAutoLock` dans `Client/wwwroot/appsettings.json`, `0` pour désactiver une règle). Un bouton à côté du cadenas suspend les deux délais jusqu'au prochain verrouillage. Une fiche en cours de saisie non enregistrée est perdue au verrouillage.
+- **Verrouillage automatique** : après 5 minutes d'inactivité ou 60 secondes page masquée (`VaultAutoLock` dans `Client/wwwroot/appsettings.json`, `0` pour désactiver une règle). Le bouton pause, à droite de l'en-tête, suspend les deux délais jusqu'au prochain verrouillage. Une fiche en cours de saisie non enregistrée est perdue au verrouillage.
 - **Presse-papiers** : un mot de passe copié est effacé après 30 secondes (`VaultClipboard` dans `Client/wwwroot/appsettings.json`, `0` pour désactiver), ou au retour ou au clic suivant sur la page si le navigateur refuse l'accès avant. Si la lecture du presse-papiers est autorisée, un autre contenu copié entre-temps est conservé ; sinon il est effacé aussi. Rien n'est effacé si la page est fermée ou rechargée, et l'historique du presse-papiers de Windows (Windows + V) n'est pas concerné.
 - **Gestionnaire de mots de passe du navigateur** : le navigateur peut proposer d'enregistrer la phrase secrète ou le mot de passe d'une fiche, `autocomplete="off"` ne l'empêche pas. Choisir « Jamais » pour ce site, sinon une copie sort du coffre ; l'écran d'ouverture le rappelle.
 - **Plusieurs onglets** : un enregistrement est refusé si un autre onglet a modifié le coffre entre-temps ; l'onglet recharge alors le coffre et garde la saisie en cours.
@@ -159,7 +159,7 @@ Chaque prénom a son sous-dossier, créé par l'application à la première sync
 2. Exporter une sauvegarde `.enc`, puis l'importer sur les autres appareils : ils ont ainsi la même phrase secrète. Saisir le même prénom sur chacun. Des coffres créés séparément peuvent aussi être réunis (voir plus bas).
 3. Sur chaque appareil, coffre ouvert, cliquer sur le nuage de l'en-tête, choisir l'onglet « WebDAV », vérifier le nom de l'appareil, puis saisir le compte WebDAV et son mot de passe.
 
-L'échange se fait ensuite à l'ouverture du coffre, après chaque enregistrement et avec « Synchroniser ». Les changements d'un autre appareil n'arrivent donc pas tout seuls dans un coffre déjà ouvert. Loin de la maison, rien ne change : l'échange suivant rattrape tout.
+L'échange se fait ensuite à l'ouverture du coffre, après chaque enregistrement et avec les flèches à droite de l'en-tête (« Synchroniser maintenant »). Les changements d'un autre appareil n'arrivent donc pas tout seuls dans un coffre déjà ouvert. Loin de la maison, rien ne change : l'échange suivant rattrape tout.
 
 ### Cas particuliers
 

@@ -7,11 +7,6 @@
         <LgMenuItem Link="Pages.Index.Link()" />
         @if (VaultService.IsUnlocked)
         {
-            @if (AutoLock.IsEnabled)
-            {
-                <LgMenuItem Text="@(AutoLock.IsOnHold ? "#vaultResumeAutoLock" : "#vaultHoldAutoLock")" HideRootLevelText="true" ShowTextAsTooltip="true"
-                            IconName="@(AutoLock.IsOnHold ? IconNames.All.PlayCircleFill : IconNames.All.PauseCircleFill)" OnClick="ToggleAutoLock" />
-            }
             <LgMenuItem Text="@SyncText" HideRootLevelText="true" ShowTextAsTooltip="true"
                         IconName="@VaultSyncStatus.GetIconName(SyncManager)" OnClick="OpenSync" />
             <LgMenuItem Text="#vaultChangePassphrase" HideRootLevelText="true" ShowTextAsTooltip="true"
@@ -24,6 +19,19 @@
         }
     </Menu>
     <Toolbar>
+        @if (VaultService.IsUnlocked)
+        {
+            @if (SyncManager.State != VaultSyncState.Disabled)
+            {
+                <LgMenuItem Text="@(IsSynchronizing ? "#vaultSyncRunning" : "#vaultSyncNowMenu")" IconName="@IconNames.All.ArrowRepeat"
+                            CssClass="@(IsSynchronizing ? "vault-sync-running" : "")" OnClick="SynchronizeAsync" />
+            }
+            @if (AutoLock.IsEnabled)
+            {
+                <LgMenuItem Text="@(AutoLock.IsOnHold ? "#vaultResumeAutoLock" : "#vaultHoldAutoLock")" OnClick="ToggleAutoLock"
+                            IconName="@(AutoLock.IsOnHold ? IconNames.All.PlayCircleFill : IconNames.All.PauseCircleFill)" />
+            }
+        }
 @{
 #if DEBUG
 }

@@ -147,6 +147,8 @@
   <string key="vaultSyncEnabled" fr="Synchronisation activée sur cet appareil." />
   <string key="vaultSyncFile" fr="Fichier de cet appareil" />
   <string key="vaultSyncNow" fr="Synchroniser" />
+  <string key="vaultSyncNowMenu" fr="Synchroniser maintenant" />
+  <string key="vaultSyncSuccess" fr="Synchronisation terminée." />
   <string key="vaultSyncChangeAccount" fr="Changer le compte" />
   <string key="vaultSyncDisable" fr="Désactiver" />
   <string key="vaultSyncConfirmDisable" fr="Désactiver la synchronisation sur cet appareil ? Vos fiches y restent, ainsi que son fichier chiffré sur le routeur." />

@@ -229,6 +229,21 @@ body:has(.vault-sync-dialog) .modal.show:not(.vault-sync-dialog, :has(.vault-syn
     background-color: rgba(#000, .5);
 }
 
+// The arrows of the header turn during an exchange
+.vault-sync-running .bi {
+    animation: vault-turn 1.2s linear infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+        animation: none;
+    }
+}
+
+@keyframes vault-turn {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
 // Phone: the actions of the header stay on the line of the title, which is shortened when the screen is too narrow
 @media (max-width: 767.98px) {
     header .navbar {
