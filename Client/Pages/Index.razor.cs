@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
 using System.ComponentModel.DataAnnotations;
+using System.Diagnostics.CodeAnalysis;
 using Vault.Client.Services;
 
 namespace Vault.Client.Pages;
@@ -680,20 +681,25 @@ public partial class Index : LgPage
     /// </summary>
     private sealed class UnlockForm
     {
+        // An emptied Lagoon field gives null instead of an empty text
+
         /// <summary>
         /// Gets or sets the first name typed by the user.
         /// </summary>
-        public string UserName { get; set; } = string.Empty;
+        [AllowNull]
+        public string UserName { get; set => field = value ?? string.Empty; } = string.Empty;
 
         /// <summary>
         /// Gets or sets the master passphrase typed by the user.
         /// </summary>
-        public string MasterPassword { get; set; } = string.Empty;
+        [AllowNull]
+        public string MasterPassword { get; set => field = value ?? string.Empty; } = string.Empty;
 
         /// <summary>
         /// Gets or sets the master passphrase typed a second time, when a new vault is created.
         /// </summary>
-        public string Confirmation { get; set; } = string.Empty;
+        [AllowNull]
+        public string Confirmation { get; set => field = value ?? string.Empty; } = string.Empty;
     }
 
     private sealed class EntryDraft

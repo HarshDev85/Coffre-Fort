@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Components.Forms;
 using System.ComponentModel.DataAnnotations;
+using System.Diagnostics.CodeAnalysis;
 using Vault.Client.Services;
 
 namespace Vault.Client.Components;
@@ -101,12 +102,17 @@ public partial class VaultPassphraseDialog : LgComponentBase
 
     private sealed class PassphraseForm : IValidatableObject
     {
+        // An emptied Lagoon field gives null instead of an empty text
+
         public string CurrentUserName { get; set; } = string.Empty;
-        public string UserName { get; set; } = string.Empty;
+        [AllowNull]
+        public string UserName { get; set => field = value ?? string.Empty; } = string.Empty;
         [Required(ErrorMessage = "#vaultRequired")]
         public string Current { get; set; } = string.Empty;
-        public string Passphrase { get; set; } = string.Empty;
-        public string Confirmation { get; set; } = string.Empty;
+        [AllowNull]
+        public string Passphrase { get; set => field = value ?? string.Empty; } = string.Empty;
+        [AllowNull]
+        public string Confirmation { get; set => field = value ?? string.Empty; } = string.Empty;
 
         public bool IsRenamed => UserName.Trim() != CurrentUserName;
 
