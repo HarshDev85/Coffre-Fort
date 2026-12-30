@@ -12,7 +12,9 @@ La solution `Vault.sln` contient :
 
 - **Création du coffre** : phrase secrète saisie deux fois, d'au moins 6 caractères (`VaultPassphrasePolicy.MinimumLength`), avec un indicateur de robustesse.
 - **Déverrouillage** : le coffre déchiffré reste en mémoire ; un rechargement de la page ou le bouton cadenas du menu le verrouille.
-- **Fiches** : nom, adresse web, identifiant, mot de passe, description ; recherche instantanée ; « Ouvrir le site » ouvre l'adresse dans un nouvel onglet, sans accès à la page du coffre (`noopener`).
+- **Fiches** : nom, adresse web, identifiant, mot de passe, description ; recherche instantanée ; liste triée par nom, puis de la plus récente à la plus ancienne ; « Ouvrir le site » ouvre l'adresse dans un nouvel onglet, sans accès à la page du coffre (`noopener`).
+- **Générateur de mot de passe** : sur une nouvelle fiche, le dé à côté du mot de passe en tire un au hasard. L'œil du champ, maintenu appuyé, le montre. Les règles sont dans `VaultPasswordGenerator` (voir [Règles des mots de passe générés](#règles-des-mots-de-passe-générés)).
+- **Nouvelle fiche à partir d'une autre** : le bouton « Nouvelle » d'une fiche en ouvre une autre avec les mêmes champs, sauf le mot de passe.
 - **Sauvegarde** : export d'un fichier chiffré `.enc`. L'export et l'import sont dans la fenêtre « Sauvegarde et synchronisation » (le nuage de l'en-tête), onglet « Manuel (.enc) » ; l'import est aussi proposé sur l'écran d'ouverture.
 - **Import** : choix du fichier `.enc` puis de sa phrase secrète. Le fichier est déchiffré avant toute confirmation ; s'il existe déjà un coffre sur l'appareil, son remplacement est confirmé avec le nombre de fiches importées. Après l'import, la phrase secrète du fichier devient celle du coffre.
 - **Synchronisation** (facultative) : les mêmes fiches sur plusieurs appareils, par un dossier WebDAV du réseau de la maison qui ne reçoit que des fichiers chiffrés. Voir [Synchronisation entre appareils](#synchronisation-entre-appareils).
@@ -21,6 +23,19 @@ La solution `Vault.sln` contient :
 - **Presse-papiers** : un mot de passe copié est effacé après 30 secondes (`VaultClipboard` dans `Client/wwwroot/appsettings.json`, `0` pour désactiver), ou au retour ou au clic suivant sur la page si le navigateur refuse l'accès avant. Si la lecture du presse-papiers est autorisée, un autre contenu copié entre-temps est conservé ; sinon il est effacé aussi. Rien n'est effacé si la page est fermée ou rechargée, et l'historique du presse-papiers de Windows (Windows + V) n'est pas concerné.
 - **Gestionnaire de mots de passe du navigateur** : le navigateur peut proposer d'enregistrer la phrase secrète ou le mot de passe d'une fiche, `autocomplete="off"` ne l'empêche pas. Choisir « Jamais » pour ce site, sinon une copie sort du coffre ; l'écran d'ouverture le rappelle.
 - **Plusieurs onglets** : un enregistrement est refusé si un autre onglet a modifié le coffre entre-temps ; l'onglet recharge alors le coffre et garde la saisie en cours.
+
+### Règles des mots de passe générés
+
+Section `VaultPasswordGenerator` de `Client/wwwroot/appsettings.json` :
+
+| Réglage | Valeur par défaut | Rôle |
+|---|---|---|
+| `Length` | `20` | Nombre de caractères, de 4 à 128 ; au-delà, la limite la plus proche est utilisée. En dessous de 12, un mot de passe est facile à deviner par essais |
+| `Lowercase`, `Uppercase`, `Digits` | `true` | Minuscules, majuscules, chiffres |
+| `Symbols` | `!#$%&*+-=?@_` | Caractères spéciaux utilisés ; vide pour aucun |
+| `AvoidSimilarCharacters` | `true` | Écarte `I`, `l`, `1`, `O`, `o` et `0`, faciles à confondre |
+
+Chaque mot de passe contient au moins un caractère de chaque sorte choisie. Un réglage absent ou illisible prend sa valeur par défaut. Recharger la page après une modification. Ces règles ne concernent pas la phrase secrète du coffre.
 
 ## Prérequis
 

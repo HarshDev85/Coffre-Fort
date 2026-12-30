@@ -116,7 +116,18 @@ else if (VaultService.IsUnlocked)
 									<LgTextBox Label="#vaultUsername" MaxLength="320" @bind-Value="_draft.Username" />
 								</div>
 								<div class="col-lg-6">
-									<LgPasswordBox Label="#vaultPassword" @bind-Value="_draft.Password" AutoFocus="@_focusPassword" />
+									@if (_draft.Id is null)
+									{
+										<div class="vault-field">
+											<LgPasswordBox Label="#vaultPassword" @bind-Value="_draft.Password" AutoFocus="@_focusPassword" />
+											<LgButton IconName="@IconNames.All.Dice5" Kind="ButtonKind.Secondary" OnClick="@(() => GeneratePassword(context))"
+													  Tooltip="@("vaultGeneratePassword".Translate())" AriaLabel="@("vaultGeneratePassword".Translate())" />
+										</div>
+									}
+									else
+									{
+										<LgPasswordBox Label="#vaultPassword" @bind-Value="_draft.Password" AutoFocus="@_focusPassword" />
+									}
 								</div>
 							</div>
 							@* The description fills the remaining height of the frame *@
@@ -139,6 +150,8 @@ else if (VaultService.IsUnlocked)
 								<LgToolbarButton Text="#vaultDelete" IconName="@IconNames.Delete" Kind="ButtonKind.Error"
 												 ConfirmationMessage="#vaultConfirmDelete" OnClick="DeleteEntryAsync" />
 								<LgToolbarButton Text="#vaultEdit" IconName="@IconNames.Edit" OnClick="StartEdit" />
+								<LgToolbarButton Text="#vaultNewFromEntry" IconName="@IconNames.All.Files" OnClick="StartNewFromEntry"
+												 Tooltip="@("vaultNewFromEntryHint".Translate())" />
 							</LgToolbarGroup>
 						</Toolbar>
 						<ChildContent>

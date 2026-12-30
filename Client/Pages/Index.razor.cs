@@ -69,9 +69,13 @@ public partial class Index : LgPage
     private string EntriesTitle => $"{"vaultEntriesTitle".Translate()} – {VaultService.User?.Name.Replace("{", "{{").Replace("}", "}}")}";
 
     /// <summary>
-    /// Gets the entries that match the search; the ones with several versions to compare come first.
+    /// Gets the entries that match the search, by name then the last added or changed first; the ones with several versions to compare come before them.
     /// </summary>
-    private ICollection<PasswordEntry> VisibleEntries => VaultService.Search(_query).OrderBy(entry => entry.OtherVersions.Count == 0).ToList();
+    private ICollection<PasswordEntry> VisibleEntries => VaultService.Search(_query)
+        .OrderBy(entry => entry.OtherVersions.Count == 0)
+        .ThenBy(entry => entry.Label, StringComparer.CurrentCultureIgnoreCase)
+        .ThenByDescending(entry => entry.UpdatedAt)
+        .ToList();
 
     /// <summary>
     /// Gets the web address of the selected entry when it is a valid HTTP(S) URL; otherwise <c>null</c>.
@@ -107,6 +111,12 @@ public partial class Index : LgPage
     /// </summary>
     [Inject]
     public VaultClipboard Clipboard { get; set; } = default!;
+
+    /// <summary>
+    /// The generator of passwords, for a new entry.
+    /// </summary>
+    [Inject]
+    public PasswordGenerator PasswordGenerator { get; set; } = default!;
 
     #endregion
 
@@ -400,7 +410,7 @@ public partial class Index : LgPage
 
     private void StartNewEntry(ActionEventArgs args)
     {
-        OpenNewEntry(string.Empty);
+        OpenNewEntry(new EntryDraft());
     }
 
     // Enter in the search box opens a new entry named after the searched text; nothing happens when the box is empty
@@ -408,16 +418,38 @@ public partial class Index : LgPage
     {
         if (args.Key is "Enter" or "NumpadEnter" && !string.IsNullOrWhiteSpace(_query))
         {
-            OpenNewEntry(_query.Trim());
+            OpenNewEntry(new EntryDraft { Label = _query.Trim() });
         }
     }
 
-    private void OpenNewEntry(string label)
+    /// <summary>
+    /// Open a new entry filled with the selected one, except its password: each account must have its own.
+    /// </summary>
+    /// <param name="args">The action arguments.</param>
+    private void StartNewFromEntry(ActionEventArgs args)
+    {
+        if (_selectedEntry is null)
+        {
+            return;
+        }
+
+        OpenNewEntry(new EntryDraft
+        {
+            SourceId = _selectedEntry.Id,
+            Label = _selectedEntry.Label,
+            Username = _selectedEntry.Username ?? string.Empty,
+            Url = _selectedEntry.Url ?? string.Empty,
+            Description = _selectedEntry.Description ?? string.Empty
+        });
+    }
+
+    private void OpenNewEntry(EntryDraft draft)
     {
         _query = string.Empty;
-        _draft = new EntryDraft { Label = label };
-        _focusPassword = label.Length > 0;
+        _draft = draft;
+        _focusPassword = draft.Label.Length > 0;
         _selectedEntry = null;
+        _revealPassword = false;
         _editing = true;
         _detailRequested = true;
     }
@@ -441,6 +473,16 @@ public partial class Index : LgPage
             Description = _selectedEntry.Description ?? string.Empty
         };
         _editing = true;
+    }
+
+    /// <summary>
+    /// Fill the password of a new entry with a generated one.
+    /// </summary>
+    /// <param name="editContext">The form, told of the change: a message about the empty field must go away.</param>
+    private void GeneratePassword(EditContext editContext)
+    {
+        _draft.Password = PasswordGenerator.Generate();
+        editContext.NotifyFieldChanged(editContext.Field(nameof(EntryDraft.Password)));
     }
 
     private async Task SaveEntryAsync(EditContext editContext)
@@ -571,7 +613,7 @@ public partial class Index : LgPage
     private void CancelEdit(ActionEventArgs args)
     {
         _editing = false;
-        _selectedEntry = _draft.Id is Guid id ? VaultService.Find(id) : null;
+        _selectedEntry = (_draft.Id ?? _draft.SourceId) is Guid id ? VaultService.Find(id) : null;
         _focusSearch = true;
     }
 
@@ -657,6 +699,8 @@ public partial class Index : LgPage
     private sealed class EntryDraft
     {
         public Guid? Id { get; set; }
+        // The entry whose fields were copied into a new one, shown again when the creation is cancelled
+        public Guid? SourceId { get; set; }
         public bool WasDeleted { get; set; }
         public DateTimeOffset? EditedVersion { get; set; }
         [Required(ErrorMessage = "#vaultRequired")]
