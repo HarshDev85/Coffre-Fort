@@ -45,7 +45,7 @@
 						@* New vault: the passphrase is typed twice and its strength is shown (minimum length enforced by Vault.Core) *@
 						<LgPasswordBox Label="#vaultMasterPassword" @bind-Value="_unlockForm.MasterPassword" AutoFocus="@(_unlockForm.UserName.Length > 0)" />
 						<VaultPassphraseStrength Passphrase="@_unlockForm.MasterPassword" />
-						<div class="vault-field">
+						<div class="vault-field vault-field-stacked">
 							<LgPasswordBox Label="#vaultConfirmMasterPassword" @bind-Value="_unlockForm.Confirmation" />
 							<LgButton Text="@(_busy ? "#vaultOpening" : "#vaultCreate")" IconName="@IconNames.All.Unlock" Disabled="@_busy" IsSubmit="true" />
 						</div>

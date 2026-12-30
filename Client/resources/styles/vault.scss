@@ -451,6 +451,16 @@ body:has(.vault-sync-dialog) .modal.show:not(.vault-sync-dialog, :has(.vault-syn
         padding: 0;
     }
 
+    // The label of the field needs the whole width: the button goes below, in the same frame
+    .vault-field-stacked {
+        flex-direction: column;
+
+        > .btn {
+            min-height: 2.5rem;
+            border-left: 0;
+        }
+    }
+
     // The list (or the detail) fills the screen height
     .vault-split {
         flex-direction: column;
