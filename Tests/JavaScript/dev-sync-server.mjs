@@ -42,7 +42,7 @@ async function synchronise(request, response, pathname) {
     const file = filePattern.exec(pathname)?.[1];
     const folder = folderPattern.exec(pathname)?.[1];
     if (file === undefined && folder === undefined) return answer(404);
-    if (!(file === undefined ? ["PROPFIND", "MKCOL"] : ["GET", "HEAD", "PUT", "DELETE"]).includes(request.method)) return answer(405);
+    if (!(folder === "" ? ["PROPFIND"] : folder ? ["PROPFIND", "MKCOL", "DELETE"] : ["GET", "HEAD", "PUT", "DELETE"]).includes(request.method)) return answer(405);
     if (request.headers.authorization !== authorization) return answer(401);
     if (body === null) return answer(413);
 
@@ -64,7 +64,7 @@ async function synchronise(request, response, pathname) {
             return answer(found ? 204 : 201);
         case "DELETE":
             if (!found) return answer(404);
-            await rm(path);
+            await rm(path, { recursive: true });
             return answer(204);
         default:
             return found ? answer(200, await readFile(path)) : answer(404);

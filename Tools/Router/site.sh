@@ -73,7 +73,11 @@ server {
     # Encrypted files of the devices, relayed to the WebDAV server
     client_max_body_size 20m;
     proxy_set_header Host $data_host;
-    proxy_set_header Depth 1;
+    # A folder is only listed with its direct content, but can only be deleted whole
+    set \$vaultdepth 1;
+    set \$vaultrequest "\$request_method \$uri";
+    if (\$vaultrequest ~ "^DELETE .*/\$") { set \$vaultdepth infinity; }
+    proxy_set_header Depth \$vaultdepth;
     # Without this the browser would open its own password window
     proxy_hide_header WWW-Authenticate;
     # Only "name.enc", in the folder of a user or in the main one, and only the useful methods.
@@ -82,10 +86,15 @@ server {
         if (\$request_method !~ "^(?:GET|HEAD|PUT|DELETE)\$") { return 405; }
         proxy_pass $DATA/\$vaultfile;
     }
-    # A folder can be listed or created, never deleted: its files would be deleted too
-    location ~ "^/sync/(?<vaultfolder>(?:[a-z0-9_-]+/)?)\$" {
-        if (\$request_method !~ "^(?:PROPFIND|MKCOL)\$") { return 405; }
+    # The folder of a user can be listed, created and deleted: the application only deletes an empty one, after a renaming
+    location ~ "^/sync/(?<vaultfolder>[a-z0-9_-]+/)\$" {
+        if (\$request_method !~ "^(?:PROPFIND|MKCOL|DELETE)\$") { return 405; }
         proxy_pass $DATA/\$vaultfolder;
+    }
+    # The main folder can only be listed: deleting it would delete the files of everybody
+    location = /sync/ {
+        if (\$request_method != PROPFIND) { return 405; }
+        proxy_pass $DATA/;
     }
     location ~ "^/sync" { return 404; }
 
@@ -107,12 +116,11 @@ code() { get -o /dev/null -w '%{http_code}' "$@"; }
 echo "OK    /sync/ mene au dossier et demande un mot de passe"
 get -D - -o /dev/null -X PROPFIND "https://$SITE/sync/" | grep -qi '^WWW-Authenticate' && undo "la fenetre de mot de passe du navigateur se serait ouverte."
 [ "$(code -X MOVE "https://$SITE/sync/a.enc")" = 405 ] || undo "une commande inutile etait acceptee."
-for path in "" essai-absent/; do
-  [ "$(code -X DELETE "https://$SITE/sync/$path")" = 405 ] || undo "un dossier pouvait etre supprime."
-done
-# For a folder that does not exist, the WebDAV server of the router answers 200 without asking for a password
-expected=$(curl -sk -m 10 -X PROPFIND -H "Depth: 1" -o /dev/null -w '%{http_code}' "$DATA/essai-absent/")
-[ "$(code -X PROPFIND "https://$SITE/sync/essai-absent/")" = "$expected" ] || undo "les dossiers des utilisateurs ne repondaient pas."
+[ "$(code -X DELETE "https://$SITE/sync/")" = 405 ] || undo "le dossier principal pouvait etre supprime."
+# For a folder that does not exist, the WebDAV server of the router may answer without asking for a password
+direct() { curl -sk -m 10 -o /dev/null -w '%{http_code}' -X "$1" -H "Depth: $2" "$DATA/essai-absent/"; }
+[ "$(code -X PROPFIND "https://$SITE/sync/essai-absent/")" = "$(direct PROPFIND 1)" ] || undo "les dossiers des utilisateurs ne repondaient pas."
+[ "$(code -X DELETE "https://$SITE/sync/essai-absent/")" = "$(direct DELETE infinity)" ] || undo "un ancien dossier vide ne pouvait pas etre supprime."
 [ "$(code "https://$SITE/sync/autre.txt")" = 404 ] || undo "un autre type de fichier etait accepte."
 echo "OK    Seuls les fichiers .enc et les commandes utiles passent"
 grep -qxF "$CONF" "$KEEP" || echo "$CONF" >> "$KEEP"

@@ -4,7 +4,7 @@
 //
 // Usage:
 //   node check-sync.mjs <address ending with /sync/ or /sync/<user>/> <account>
-// The folder of a user is created when it does not exist, and stays.
+// The folder of a user is created when it does not exist; it is then deleted at the end, once empty.
 //   node check-sync.mjs <address> <account> <application folder through WebDAV> <SHA-256 fingerprint of the router's certificate> <same folder through the Windows share>
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -86,9 +86,10 @@ async function checkApplicationFolder() {
 }
 
 const created = [];
+let isFolderCreated = false;
 try {
   authorization = "Basic " + Buffer.from(`${user}:${await askPassword()}`, "utf8").toString("base64");
-  if ((await send("PROPFIND", "", { Depth: "1" })).status === 404) await send("MKCOL", "");
+  if ((await send("PROPFIND", "", { Depth: "1" })).status === 404) isFolderCreated = ok((await send("MKCOL", "")).status);
   const contents = [randomBytes(150000).toString("base64"), randomBytes(3000).toString("base64")];
   for (const [i, name] of names.entries()) {
     const put = await send("PUT", name, {}, contents[i]);
@@ -112,6 +113,14 @@ try {
   console.error("Arrêt : " + error.message); results.push(false);
 } finally {
   for (const name of created) { const d = await send("DELETE", name).catch(() => ({ status: 0 })); console.log(ok(d.status) ? "Fichier d'essai supprimé." : `À supprimer à la main : ${name}`); }
+  if (isFolderCreated) {
+    const content = await send("PROPFIND", "", { Depth: "1" }).catch(() => ({ text: "" }));
+    // A single address is the folder itself
+    if ([...content.text.matchAll(/<(?:[\w-]+:)?href[^>]*>/gi)].length === 1) {
+      const d = await send("DELETE", "", { Depth: "infinity" }).catch(() => ({ status: 0 }));
+      report("Supprime le dossier d'essai, vide", ok(d.status) && (await send("PROPFIND", "", { Depth: "1" })).status === 404, `réponse ${d.status}`);
+    }
+  }
 }
 console.log(`\nRésultat : ${results.filter(Boolean).length} sur ${results.length}.`);
 process.exitCode = results.every(Boolean) ? 0 : 1;
