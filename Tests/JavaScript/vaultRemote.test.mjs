@@ -6,6 +6,7 @@ const { list, read, remove, suggestDeviceName, write } = await import("../../Cli
 
 const password = "exemple-é-🔑";
 const files = new Map();
+const folders = new Set();
 const requests = [];
 let answer;
 
@@ -16,9 +17,13 @@ const server = createServer(async (request, response) => {
     requests.push({ method: request.method, url: request.url });
     if (answer) return answer(response);
     if (request.headers.authorization !== `Basic ${Buffer.from(`coffre:${password}`).toString("base64")}`) return response.writeHead(401).end();
-    const name = request.url.slice("/sync/".length);
+    const path = request.url.slice("/sync/".length), folder = path.slice(0, path.indexOf("/") + 1), name = path.slice(folder.length);
+    if (request.method === "MKCOL") {
+        return response.writeHead(folders.has(folder) ? 405 : folders.add(folder) && 201).end();
+    }
+    if (folder !== "" && !folders.has(folder)) return response.writeHead(404).end();
     if (request.method === "PROPFIND") {
-        const items = ["", ...files.keys()].map(file => `<D:response><D:href>https://192.168.8.1:6008/disk/Data/${file}</D:href></D:response>`);
+        const items = ["", ...files.keys()].map(file => `<D:response><D:href>https://192.168.8.1:6008/disk/Data/${folder}${file}</D:href></D:response>`);
         return response.writeHead(207).end(`<?xml version="1.0"?><D:multistatus xmlns:D="DAV:">${items.join("\n")}</D:multistatus>`);
     }
     if (request.method === "PUT") {
@@ -36,33 +41,51 @@ after(() => { server.closeAllConnections(); server.close(); });
 
 beforeEach(() => {
     files.clear();
+    folders.clear();
     requests.length = 0;
     answer = undefined;
     globalThis.document = { baseURI: `http://127.0.0.1:${server.address().port}/` };
 });
 
 test("a file is written, listed, read and replaced", async () => {
-    await write("PC-1a2b.enc", "première version, plus longue", "coffre", password);
-    await write("PC-1a2b.enc", "é🔑", "coffre", password);
+    assert.deepEqual(await list("elodie", "coffre", password), []);
+    await write("elodie", "PC-1a2b.enc", "première version, plus longue", "coffre", password);
+    await write("elodie", "PC-1a2b.enc", "é🔑", "coffre", password);
     files.set("notes.txt", "ignored");
 
-    assert.deepEqual(await list("coffre", password), ["PC-1a2b.enc"]);
-    assert.equal(await read("PC-1a2b.enc", "coffre", password), "é🔑");
-    assert.equal(await read("absent.enc", "coffre", password), null);
-    assert.ok(requests.every(request => request.url.startsWith("/sync/")));
+    assert.deepEqual(await list("elodie", "coffre", password), ["PC-1a2b.enc"]);
+    assert.equal(await read("elodie", "PC-1a2b.enc", "coffre", password), "é🔑");
+    assert.equal(await read("elodie", "absent.enc", "coffre", password), null);
+    assert.ok(requests.every(request => request.url.startsWith("/sync/elodie/")));
+});
+
+test("the folder of a user is created once, the main one never", async () => {
+    await list("elodie", "coffre", password);
+    await list("elodie", "coffre", password);
+    await list("", "coffre", password);
+
+    assert.deepEqual(requests.map(({ method, url }) => `${method} ${url}`),
+        ["PROPFIND /sync/elodie/", "MKCOL /sync/elodie/", "PROPFIND /sync/elodie/", "PROPFIND /sync/elodie/", "PROPFIND /sync/"]);
+});
+
+test("a folder that cannot be created is an error, not an empty one", async () => {
+    answer = response => response.writeHead(requests.at(-1).method === "MKCOL" ? 405 : 404).end();
+
+    await assert.rejects(list("elodie", "coffre", password), { message: "VAULT_REMOTE_FAILED" });
 });
 
 test("only the named file is deleted, and a missing one is not an error", async () => {
+    folders.add("elodie/");
     files.set("PC-1a2b.enc", "a").set("Old-3c4d.enc", "b");
 
-    await remove("Old-3c4d.enc", "coffre", password);
-    await remove("Old-3c4d.enc", "coffre", password);
+    await remove("elodie", "Old-3c4d.enc", "coffre", password);
+    await remove("elodie", "Old-3c4d.enc", "coffre", password);
 
     assert.deepEqual([...files.keys()], ["PC-1a2b.enc"]);
 });
 
 test("a wrong password is told apart, without appearing in the error nor in the address", async () => {
-    const error = await list("coffre", "wrong").catch(caught => caught);
+    const error = await list("elodie", "coffre", "wrong").catch(caught => caught);
 
     assert.equal(error.message, "VAULT_REMOTE_UNAUTHORIZED");
     assert.ok(!requests.some(request => /wrong|coffre/.test(request.url)));
@@ -71,11 +94,11 @@ test("a wrong password is told apart, without appearing in the error nor in the 
 test("a missing network gives one error, the service worker answers 418 in this case", async () => {
     for (const status of [418, 502, 503, 504]) {
         answer = response => response.writeHead(status).end();
-        await assert.rejects(read("PC.enc", "coffre", password), { message: "VAULT_REMOTE_UNREACHABLE" });
+        await assert.rejects(read("elodie", "PC.enc", "coffre", password), { message: "VAULT_REMOTE_UNREACHABLE" });
     }
 
     answer = response => response.destroy();
-    await assert.rejects(list("coffre", password), { message: "VAULT_REMOTE_UNREACHABLE" });
+    await assert.rejects(list("elodie", "coffre", password), { message: "VAULT_REMOTE_UNREACHABLE" });
 });
 
 test("a router that does not answer in time is unreachable", async t => {
@@ -83,17 +106,17 @@ test("a router that does not answer in time is unreachable", async t => {
     t.mock.method(AbortSignal, "timeout", () => timeout.call(AbortSignal, 50));
     answer = () => { };
 
-    await assert.rejects(list("coffre", password), { message: "VAULT_REMOTE_UNREACHABLE" });
+    await assert.rejects(list("elodie", "coffre", password), { message: "VAULT_REMOTE_UNREACHABLE" });
 });
 
 test("an unexpected answer is an error, not an empty folder nor a success", async () => {
     answer = response => response.writeHead(200).end("<html>");
-    await assert.rejects(list("coffre", password), { message: "VAULT_REMOTE_FAILED" });
+    await assert.rejects(list("elodie", "coffre", password), { message: "VAULT_REMOTE_FAILED" });
 
     answer = response => response.writeHead(500).end();
-    await assert.rejects(read("PC.enc", "coffre", password), { message: "VAULT_REMOTE_FAILED" });
-    await assert.rejects(write("PC.enc", "x", "coffre", password), { message: "VAULT_REMOTE_FAILED" });
-    await assert.rejects(remove("PC.enc", "coffre", password), { message: "VAULT_REMOTE_FAILED" });
+    await assert.rejects(read("elodie", "PC.enc", "coffre", password), { message: "VAULT_REMOTE_FAILED" });
+    await assert.rejects(write("elodie", "PC.enc", "x", "coffre", password), { message: "VAULT_REMOTE_FAILED" });
+    await assert.rejects(remove("elodie", "PC.enc", "coffre", password), { message: "VAULT_REMOTE_FAILED" });
 });
 
 test("the suggested name tells the system and the browser", t => {
@@ -110,12 +133,16 @@ test("the suggested name tells the system and the browser", t => {
     }
 });
 
-test("another address cannot be reached through the name of a file", async () => {
+test("another address cannot be reached through the name of a file or of a folder", async () => {
     for (const name of ["../index.html", "https://example.test/a.enc", "a b.enc", ".enc"]) {
-        await assert.rejects(write(name, "x", "coffre", password), { message: "VAULT_REMOTE_FAILED" });
-        await assert.rejects(remove(name, "coffre", password), { message: "VAULT_REMOTE_FAILED" });
+        await assert.rejects(write("elodie", name, "x", "coffre", password), { message: "VAULT_REMOTE_FAILED" });
+        await assert.rejects(remove("elodie", name, "coffre", password), { message: "VAULT_REMOTE_FAILED" });
+    }
+    for (const folder of ["..", "a/b", "Elodie", "https:"]) {
+        await assert.rejects(list(folder, "coffre", password), { message: "VAULT_REMOTE_FAILED" });
+        await assert.rejects(remove(folder, "a.enc", "coffre", password), { message: "VAULT_REMOTE_FAILED" });
     }
     // The folder itself
-    await assert.rejects(remove("", "coffre", password), { message: "VAULT_REMOTE_FAILED" });
+    await assert.rejects(remove("elodie", "", "coffre", password), { message: "VAULT_REMOTE_FAILED" });
     assert.equal(requests.length, 0);
 });

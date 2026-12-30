@@ -101,13 +101,13 @@ public sealed class VaultSyncManager
     public async Task EnableAsync(string deviceName, string user, string password, CancellationToken cancellationToken = default)
     {
         var vaultUser = GetUser();
-        await _remote.ListAsync(new VaultRemoteCredentials(user, password), cancellationToken);
+        await _remote.ListAsync(vaultUser.Id, new VaultRemoteCredentials(user, password), cancellationToken);
         var current = await _storage.LoadSettingsAsync(vaultUser, cancellationToken);
         EnsureOpen(vaultUser);
-        var settings = new VaultSyncSettings(
-            current?.FileName ?? VaultSyncSettings.CreateFileName(deviceName),
-            user,
-            await _vault.ProtectAsync(password, cancellationToken));
+        var protectedPassword = await _vault.ProtectAsync(password, cancellationToken);
+        var settings = current is null
+            ? new VaultSyncSettings(VaultSyncSettings.CreateFileName(deviceName), user, protectedPassword)
+            : current with { User = user, ProtectedPassword = protectedPassword };
         await _storage.SaveSettingsAsync(vaultUser, settings, cancellationToken);
         EnsureOpen(vaultUser);
         Settings = settings;
@@ -126,7 +126,7 @@ public sealed class VaultSyncManager
         return ChangeKeyAsync(
             async (user, credentials) =>
             {
-                var file = await _remote.ReadAsync(fileName, credentials ?? throw new VaultException(VaultErrorCode.DecryptionFailed), cancellationToken)
+                var file = await _remote.ReadAsync(user.Id, fileName, credentials ?? throw new VaultException(VaultErrorCode.DecryptionFailed), cancellationToken)
                     ?? throw new VaultException(VaultErrorCode.RemoteFailed);
                 await _vault.MergeAndAdoptPassphraseAsync(user, file, passphrase, cancellationToken);
             },
@@ -336,7 +336,13 @@ public sealed class VaultSyncManager
             return;
         }
 
-        var devices = await _synchronizer.SynchronizeAsync(user, settings.FileName, new VaultRemoteCredentials(settings.User, password));
+        var credentials = new VaultRemoteCredentials(settings.User, password);
+        var devices = await _synchronizer.SynchronizeAsync(user, settings.FileName, credentials);
+        if (settings.FormerFolder is { } formerFolder)
+        {
+            await LeaveFolderAsync(user, formerFolder, settings.FileName, credentials);
+        }
+
         EnsureOpen(user);
         if (Settings is null)
         {
@@ -347,6 +353,23 @@ public sealed class VaultSyncManager
         Devices = devices;
         LastSuccess = _timeProvider.GetUtcNow();
         SetState(VaultSyncState.Synchronized);
+    }
+
+    /// <summary>
+    /// Delete the file of this device in the folder it used before, then remember that it is done.
+    /// </summary>
+    private async Task LeaveFolderAsync(VaultUser user, string formerFolder, string fileName, VaultRemoteCredentials credentials)
+    {
+        await _synchronizer.LeaveFolderAsync(user, formerFolder, fileName, credentials);
+        EnsureOpen(user);
+        // Read again: the settings may have been changed or removed during the exchange
+        if (await _storage.LoadSettingsAsync(user) is { } settings && settings.FormerFolder == formerFolder)
+        {
+            settings = settings with { FormerFolder = null };
+            await _storage.SaveSettingsAsync(user, settings);
+            EnsureOpen(user);
+            Settings = settings;
+        }
     }
 
     private VaultUser GetUser()

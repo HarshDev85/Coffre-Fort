@@ -15,35 +15,35 @@ public sealed class WebDavVaultRemote(IJSRuntime jsRuntime) : IVaultRemote, IAsy
     private IJSObjectReference? _module;
 
     /// <inheritdoc/>
-    public Task<IReadOnlyList<string>> ListAsync(VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<string>> ListAsync(string folder, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(credentials);
-        return InvokeAsync<IReadOnlyList<string>>("list", cancellationToken, credentials.User, credentials.Password);
+        return InvokeAsync<IReadOnlyList<string>>("list", cancellationToken, folder, credentials.User, credentials.Password);
     }
 
     /// <inheritdoc/>
-    public Task<string?> ReadAsync(string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
+    public Task<string?> ReadAsync(string folder, string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
         ArgumentNullException.ThrowIfNull(credentials);
-        return InvokeAsync<string?>("read", cancellationToken, fileName, credentials.User, credentials.Password);
+        return InvokeAsync<string?>("read", cancellationToken, folder, fileName, credentials.User, credentials.Password);
     }
 
     /// <inheritdoc/>
-    public async Task WriteAsync(string fileName, string encryptedFileJson, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
+    public async Task WriteAsync(string folder, string fileName, string encryptedFileJson, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
         ArgumentException.ThrowIfNullOrWhiteSpace(encryptedFileJson);
         ArgumentNullException.ThrowIfNull(credentials);
-        await InvokeAsync<object?>("write", cancellationToken, fileName, encryptedFileJson, credentials.User, credentials.Password);
+        await InvokeAsync<object?>("write", cancellationToken, folder, fileName, encryptedFileJson, credentials.User, credentials.Password);
     }
 
     /// <inheritdoc/>
-    public async Task DeleteAsync(string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
+    public async Task DeleteAsync(string folder, string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
         ArgumentNullException.ThrowIfNull(credentials);
-        await InvokeAsync<object?>("remove", cancellationToken, fileName, credentials.User, credentials.Password);
+        await InvokeAsync<object?>("remove", cancellationToken, folder, fileName, credentials.User, credentials.Password);
     }
 
     /// <summary>

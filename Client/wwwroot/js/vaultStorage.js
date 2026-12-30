@@ -184,7 +184,8 @@ export function assignUnnamed(userId, expectedFileJson, encryptedFileJson) {
         store.put(encryptedFileJson, key);
         store.delete(unnamedVaultKey);
         if (settings !== undefined) {
-            store.put(settings, syncSettingsPrefix + userId);
+            // The file of this device must leave the main folder of the router
+            store.put({ ...settings, formerFolder: "" }, syncSettingsPrefix + userId);
             store.delete(unnamedSyncSettingsKey);
         }
         return true;

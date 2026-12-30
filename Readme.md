@@ -106,7 +106,7 @@ Ce script publie l'application dans `publish`, la copie sur la carte SD, obtient
 - Le dossier de l'application est entièrement remplacé ; celui des fichiers chiffrés n'est pas touché.
 - Le certificat est vérifié chaque nuit et renouvelé si besoin ; le résultat est dans `/etc/coffre/renouvellement.log`.
 - Après une mise à jour du routeur, vérifier que le site répond ; sinon, relancer `deploy.ps1`.
-- `Tools/Router/check-sync.mjs` vérifie le dossier des fichiers chiffrés (`/sync/`) avec le compte WebDAV, et que ce compte ne peut pas modifier l'application.
+- `Tools/Router/check-sync.mjs` vérifie le dossier des fichiers chiffrés (`/sync/`, ou `/sync/<prénom>/` pour celui d'une personne) avec le compte WebDAV, et que ce compte ne peut pas modifier l'application.
 - Pour tout retirer : supprimer `/etc/nginx/conf.d/zz-coffre.conf`, lancer `nginx -s reload`, enlever la ligne `acme.sh` avec `crontab -e`, puis supprimer `/etc/coffre`.
 
 #### Après une réinitialisation du routeur
@@ -124,12 +124,14 @@ Plus rapide encore : une sauvegarde de la configuration (étape 1 de la prépara
 
 ## Synchronisation entre appareils
 
-Chaque appareil garde son coffre complet et fonctionne sans réseau. À la maison, il dépose son fichier chiffré sur le routeur, lit ceux des autres appareils et réunit les fiches lui-même. L'installation du dossier est décrite dans [Sur un routeur GL.iNet](#sur-un-routeur-glinet). Un autre serveur convient s'il relaie un dossier WebDAV sous `/sync/`, à la même adresse que l'application.
+Chaque appareil garde son coffre complet et fonctionne sans réseau. À la maison, il dépose son fichier chiffré sur le routeur, lit ceux des autres appareils et réunit les fiches lui-même. L'installation du dossier est décrite dans [Sur un routeur GL.iNet](#sur-un-routeur-glinet). Un autre serveur convient s'il relaie un dossier WebDAV sous `/sync/`, à la même adresse que l'application, avec création de sous-dossiers (`MKCOL`).
+
+Chaque prénom a son sous-dossier, créé par l'application à la première synchronisation (`/sync/elodie/`). Seuls les appareils où l'on a saisi **le même prénom** échangent leurs fiches ; rien ne passe d'une personne à l'autre. Le compte WebDAV est commun à tous : une personne qui le connaît peut copier, supprimer ou remplacer les fichiers des autres, mais pas les lire.
 
 ### Activer
 
 1. Mettre **tous** les appareils à jour : une ancienne version refuse les fichiers écrits par une plus récente.
-2. Exporter une sauvegarde `.enc`, puis l'importer sur les autres appareils : ils ont ainsi la même phrase secrète. Des coffres créés séparément peuvent aussi être réunis (voir plus bas).
+2. Exporter une sauvegarde `.enc`, puis l'importer sur les autres appareils : ils ont ainsi la même phrase secrète. Saisir le même prénom sur chacun. Des coffres créés séparément peuvent aussi être réunis (voir plus bas).
 3. Sur chaque appareil, coffre ouvert, cliquer sur le nuage de l'en-tête, choisir l'onglet « WebDAV », vérifier le nom de l'appareil, puis saisir le compte WebDAV et son mot de passe.
 
 L'échange se fait ensuite à l'ouverture du coffre, après chaque enregistrement et avec « Synchroniser ». Les changements d'un autre appareil n'arrivent donc pas tout seuls dans un coffre déjà ouvert. Loin de la maison, rien ne change : l'échange suivant rattrape tout.
@@ -141,6 +143,7 @@ L'échange se fait ensuite à l'ouverture du coffre, après chaque enregistremen
 - **Phrase secrète différente** : la fenêtre de synchronisation signale le fichier et demande sa phrase. Les fiches sont réunies, et cette phrase devient celle du coffre de l'appareil où elle est saisie.
 - **Changer la phrase secrète** : la changer sur **un seul** appareil, coffre synchronisé. Sur chacun des autres, ouvrir le coffre avec l'ancienne phrase, puis saisir la nouvelle dans la fenêtre de synchronisation (« Saisir sa phrase secrète »). D'ici là, les deux appareils ne s'échangent plus leurs fiches, mais rien n'est perdu.
 - **Ancienne sauvegarde** : l'importer n'annule pas les changements récents, que la synchronisation ramène. Pour revenir réellement en arrière : désactiver la synchronisation sur tous les appareils, supprimer leurs fichiers du routeur, importer la sauvegarde partout, puis réactiver.
+- **Mise à jour depuis la version 1.2.0** : le premier prénom saisi avec la phrase secrète est donné au coffre existant. Saisir le même sur tous les appareils : chacun déplace alors son fichier dans le dossier de ce prénom. Entre-temps, un appareil à jour et un autre qui ne l'est pas ne s'échangent plus leurs fiches, mais rien n'est perdu.
 - **Appareil qui ne sert plus** : le retirer de la liste « Autres appareils » ; son fichier est fusionné une dernière fois, puis supprimé.
 
 ### Appareil perdu ou volé
@@ -155,7 +158,7 @@ Le retirer de la liste ne suffit pas : il garde son coffre chiffré et l'accès 
 
 | Le routeur voit | Le routeur ne voit pas |
 |---|---|
-| Le nom des fichiers, donc celui des appareils | Les fiches et leurs noms (la taille du fichier donne une idée de leur nombre) |
+| Le prénom des utilisateurs, le nom des fichiers, donc celui des appareils | Les fiches et leurs noms (la taille du fichier donne une idée de leur nombre) |
 | La taille des fichiers et les dates d'enregistrement | Les mots de passe enregistrés |
 | Les paramètres de chiffrement (`Docs/FORMAT.md`) | La phrase secrète et la clé du coffre |
 | Le compte WebDAV et son mot de passe, à chaque échange | |

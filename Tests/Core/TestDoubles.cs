@@ -204,7 +204,10 @@ internal sealed class TestCryptoService : ICryptoService
 /// </summary>
 internal sealed class MemoryVaultRemote : IVaultRemote
 {
-    public SortedDictionary<string, string> Files { get; } = new(StringComparer.Ordinal);
+    /// <summary>The files of the user of most tests, by name.</summary>
+    public SortedDictionary<string, string> Files => GetFolder(SingleUser.User.Id);
+
+    public Dictionary<string, SortedDictionary<string, string>> Folders { get; } = [];
 
     public List<string> Writes { get; } = [];
 
@@ -217,32 +220,42 @@ internal sealed class MemoryVaultRemote : IVaultRemote
 
     public int Requests { get; private set; }
 
-    public Task<IReadOnlyList<string>> ListAsync(VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<string>> ListAsync(string folder, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
     {
         Answer(credentials);
         OnListed?.Invoke();
-        return Task.FromResult<IReadOnlyList<string>>([.. Files.Keys]);
+        return Task.FromResult<IReadOnlyList<string>>([.. GetFolder(folder).Keys]);
     }
 
-    public Task<string?> ReadAsync(string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
+    public Task<string?> ReadAsync(string folder, string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
     {
         Answer(credentials);
-        return Task.FromResult(Files.GetValueOrDefault(fileName));
+        return Task.FromResult(GetFolder(folder).GetValueOrDefault(fileName));
     }
 
-    public Task WriteAsync(string fileName, string encryptedFileJson, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
+    public Task WriteAsync(string folder, string fileName, string encryptedFileJson, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
     {
         Answer(credentials);
-        Files[fileName] = encryptedFileJson;
+        GetFolder(folder)[fileName] = encryptedFileJson;
         Writes.Add(fileName);
         return Task.CompletedTask;
     }
 
-    public Task DeleteAsync(string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
+    public Task DeleteAsync(string folder, string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
     {
         Answer(credentials);
-        Files.Remove(fileName);
+        GetFolder(folder).Remove(fileName);
         return Task.CompletedTask;
+    }
+
+    private SortedDictionary<string, string> GetFolder(string folder)
+    {
+        if (!Folders.TryGetValue(folder, out var files))
+        {
+            Folders[folder] = files = new(StringComparer.Ordinal);
+        }
+
+        return files;
     }
 
     private void Answer(VaultRemoteCredentials credentials)

@@ -32,47 +32,51 @@ public sealed record VaultRemoteCredentials(string User, string Password)
 public sealed record VaultSyncDevice(string FileName, DateTimeOffset? UpdatedAt, VaultErrorCode? Problem);
 
 /// <summary>
-/// Remote folder shared by the devices: it holds one encrypted file per device.
+/// Remote storage shared by the devices: a folder per user holds one encrypted file per device.
 /// </summary>
 public interface IVaultRemote
 {
     /// <summary>
-    /// List the encrypted files.
+    /// List the encrypted files of a folder, created when it does not exist yet.
     /// </summary>
+    /// <param name="folder">The simplified name of the user, whose folder it is; empty for the main folder, used before the application had users.</param>
     /// <param name="credentials">The account.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The names of the files.</returns>
     /// <exception cref="VaultException">The folder is unreachable, or refuses the account.</exception>
-    Task<IReadOnlyList<string>> ListAsync(VaultRemoteCredentials credentials, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<string>> ListAsync(string folder, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Read an encrypted file.
     /// </summary>
+    /// <param name="folder">The simplified name of the user, whose folder it is; empty for the main folder, used before the application had users.</param>
     /// <param name="fileName">The name of the file.</param>
     /// <param name="credentials">The account.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The encrypted vault; <c>null</c> when the file is gone.</returns>
     /// <exception cref="VaultException">The folder is unreachable, or refuses the account.</exception>
-    Task<string?> ReadAsync(string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default);
+    Task<string?> ReadAsync(string folder, string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Write an encrypted file, replacing the previous one.
     /// </summary>
+    /// <param name="folder">The simplified name of the user, whose folder it is; empty for the main folder, used before the application had users.</param>
     /// <param name="fileName">The name of the file.</param>
     /// <param name="encryptedFileJson">The encrypted vault.</param>
     /// <param name="credentials">The account.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="VaultException">The folder is unreachable, or refuses the account.</exception>
-    Task WriteAsync(string fileName, string encryptedFileJson, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default);
+    Task WriteAsync(string folder, string fileName, string encryptedFileJson, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Delete an encrypted file; nothing happens when it is already gone.
     /// </summary>
+    /// <param name="folder">The simplified name of the user, whose folder it is; empty for the main folder, used before the application had users.</param>
     /// <param name="fileName">The name of the file.</param>
     /// <param name="credentials">The account.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="VaultException">The folder is unreachable, or refuses the account.</exception>
-    Task DeleteAsync(string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default);
+    Task DeleteAsync(string folder, string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -114,6 +118,7 @@ public sealed partial class VaultSynchronizer(VaultService vault, IVaultRemote r
     /// </exception>
     public async Task<IReadOnlyList<VaultSyncDevice>> SynchronizeAsync(VaultUser user, string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(credentials);
         if (!IsValidFileName(fileName))
         {
@@ -125,9 +130,9 @@ public sealed partial class VaultSynchronizer(VaultService vault, IVaultRemote r
         {
             var devices = new List<VaultSyncDevice>();
             string? ownFile = null;
-            foreach (var name in await remote.ListAsync(credentials, cancellationToken))
+            foreach (var name in await remote.ListAsync(user.Id, credentials, cancellationToken))
             {
-                var file = await remote.ReadAsync(name, credentials, cancellationToken);
+                var file = await remote.ReadAsync(user.Id, name, credentials, cancellationToken);
                 // The file of this device is merged too: it may hold more than a vault restored from an old backup
                 var isOwn = string.Equals(name, fileName, StringComparison.OrdinalIgnoreCase);
                 if (isOwn)
@@ -155,10 +160,43 @@ public sealed partial class VaultSynchronizer(VaultService vault, IVaultRemote r
             var storedFile = vault.GetStoredFile(user);
             if (storedFile != ownFile)
             {
-                await remote.WriteAsync(fileName, storedFile, credentials, cancellationToken);
+                await remote.WriteAsync(user.Id, fileName, storedFile, credentials, cancellationToken);
             }
 
             return devices;
+        }
+        finally
+        {
+            _turn.Release();
+        }
+    }
+
+    /// <summary>
+    /// Delete the file that this device wrote in a former folder, after a last merge. To be called once its file is in the folder of the user.
+    /// </summary>
+    /// <param name="user">The user whose vault is open.</param>
+    /// <param name="formerFolder">The former folder (see <see cref="IVaultRemote"/>).</param>
+    /// <param name="fileName">The name of the file of this device.</param>
+    /// <param name="credentials">The account of the remote folder.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <exception cref="VaultException">The folder is unreachable, or the file was written by a newer application: the file is kept.</exception>
+    public async Task LeaveFolderAsync(VaultUser user, string formerFolder, string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
+    {
+        await _turn.WaitAsync(cancellationToken);
+        try
+        {
+            if (await remote.ReadAsync(formerFolder, fileName, credentials, cancellationToken) is not { } file)
+            {
+                return;
+            }
+
+            // It may hold more than a vault restored from an old backup; any other unreadable file is only an old copy of this vault
+            if (await MergeAsync(user, file, cancellationToken) is VaultErrorCode.NewerContent)
+            {
+                throw new VaultException(VaultErrorCode.NewerContent);
+            }
+
+            await remote.DeleteAsync(formerFolder, fileName, credentials, cancellationToken);
         }
         finally
         {
@@ -180,13 +218,13 @@ public sealed partial class VaultSynchronizer(VaultService vault, IVaultRemote r
         await _turn.WaitAsync(cancellationToken);
         try
         {
-            if (await remote.ReadAsync(fileName, credentials, cancellationToken) is { } file &&
+            if (await remote.ReadAsync(user.Id, fileName, credentials, cancellationToken) is { } file &&
                 await MergeAsync(user, file, cancellationToken) is { } problem && !acceptsLoss)
             {
                 throw new VaultException(problem);
             }
 
-            await remote.DeleteAsync(fileName, credentials, cancellationToken);
+            await remote.DeleteAsync(user.Id, fileName, credentials, cancellationToken);
         }
         finally
         {

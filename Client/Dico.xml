@@ -23,7 +23,7 @@
   <string key="vaultUserRequired" fr="Saisissez un prénom, avec au moins une lettre ou un chiffre." />
   <string key="vaultUserUnknown" fr="Aucun coffre pour « {0} » sur cet appareil. Vérifiez le prénom, créez son coffre ou importez une sauvegarde." />
   <string key="vaultCreateForUser" fr="Créer son coffre" />
-  <string key="vaultNameExistingVault" fr="Votre coffre est conservé. Saisissez votre prénom avec votre phrase secrète habituelle : le coffre portera ce prénom." />
+  <string key="vaultNameExistingVault" fr="Votre coffre est conservé. Saisissez votre prénom avec votre phrase secrète habituelle : le coffre portera ce prénom. Utilisez le même sur tous vos appareils, sinon ils ne se synchroniseront plus." />
   <string key="vaultMasterPassword" fr="Phrase secrète" />
   <string key="vaultConfirmMasterPassword" fr="Confirmez la phrase secrète" />
   <string key="vaultStrengthTooShort" fr="Trop courte ({0} caractères minimum)" />
@@ -116,7 +116,7 @@
   <string key="vaultSyncTitle" fr="Sauvegarde et synchronisation" />
   <string key="vaultTabWebDav" fr="WebDAV" />
   <string key="vaultSyncMenu" fr="Sauvegarde et synchronisation – {0}" />
-  <string key="vaultSyncDescription" fr="Retrouvez les mêmes fiches sur vos appareils grâce au routeur de la maison. Seuls des fichiers chiffrés y sont déposés. Importez d’abord la même sauvegarde sur chaque appareil." />
+  <string key="vaultSyncDescription" fr="Retrouvez les mêmes fiches sur vos appareils grâce au routeur de la maison. Seuls des fichiers chiffrés y sont déposés. Utilisez le même prénom sur chaque appareil, et importez-y d’abord la même sauvegarde." />
   <string key="vaultSyncDeviceName" fr="Nom de cet appareil" />
   <string key="vaultSyncDeviceNameHint" fr="Il sera visible sur le routeur, suivi d’un code court, et ne pourra plus être changé." />
   <string key="vaultSyncUser" fr="Compte WebDAV" />

@@ -8,7 +8,11 @@ namespace Vault.Core;
 /// <param name="FileName">The name of the file of this device in the remote folder; it never changes.</param>
 /// <param name="User">The account of the remote folder.</param>
 /// <param name="ProtectedPassword">The password of the account, encrypted with the key of the vault (see <see cref="VaultService.ProtectAsync"/>).</param>
-public sealed record VaultSyncSettings(string FileName, string User, string ProtectedPassword)
+/// <param name="FormerFolder">
+/// The remote folder this device used before, where its file must still be deleted: empty for the main folder, used before
+/// the application had users; <c>null</c> when there is none.
+/// </param>
+public sealed record VaultSyncSettings(string FileName, string User, string ProtectedPassword, string? FormerFolder = null)
 {
     private const int MaximumNameLength = 40;
 

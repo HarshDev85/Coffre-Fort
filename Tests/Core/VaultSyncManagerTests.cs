@@ -336,6 +336,68 @@ public sealed class VaultSyncManagerTests
     }
 
     [Fact]
+    public async Task File_of_this_device_moves_from_the_main_folder_to_the_one_of_the_user()
+    {
+        await EnableAsync();
+        var fileName = _manager.Settings!.FileName;
+        // As left by the version without users; its file holds an entry that this vault lost with an old backup
+        await _vault.AddAsync(NewEntry("Kept entry"), Token);
+        var main = new SortedDictionary<string, string> { [fileName] = _vault.GetStoredFile(), ["Android-1a2b.enc"] = "file of a device not updated yet" };
+        _remote.Folders[""] = main;
+        var backup = TestCryptoService.Seal("""{"version":3,"entries":[],"deleted":[]}""");
+        _remote.Files.Clear();
+        await _vault.ImportAsync(backup, TestCryptoService.Passphrase, Token);
+        await _manager.SynchronizeAsync();
+        _remote.Files.Clear();
+        _settings.Value = _settings.Value! with { FormerFolder = "" };
+
+        await _manager.SynchronizeAsync();
+        await _manager.SynchronizeAsync();
+
+        Assert.Equal(["Kept entry"], Labels(_vault));
+        Assert.Equal(["Android-1a2b.enc"], main.Keys);
+        Assert.Equal([new(fileName, _vault.GetStoredFile())], _remote.Files);
+        Assert.Null(_settings.Value!.FormerFolder);
+        Assert.Null(_manager.Settings!.FormerFolder);
+    }
+
+    [Fact]
+    public async Task File_in_the_former_folder_is_kept_until_the_new_one_is_written()
+    {
+        await EnableAsync();
+        var fileName = _manager.Settings!.FileName;
+        _remote.Folders[""] = new() { [fileName] = _vault.GetStoredFile() };
+        _settings.Value = _settings.Value! with { FormerFolder = "" };
+        _remote.IsReachable = false;
+
+        await _manager.SynchronizeAsync();
+
+        Assert.Equal([fileName], _remote.Folders[""].Keys);
+        Assert.Equal("", _settings.Value!.FormerFolder);
+    }
+
+    [Fact]
+    public async Task Users_of_a_browser_only_exchange_the_files_of_their_own_folder()
+    {
+        await EnableAsync();
+        await _vault.AddAsync(NewEntry("First user"), Token);
+        await _manager.SynchronizeAsync();
+        var files = _remote.Files.ToList();
+        _vault.Lock();
+        var marc = VaultUser.Parse("Marc")!;
+        await _vault.CreateAsync(marc, TestCryptoService.Passphrase, Token);
+        await _vault.AddAsync(NewEntry("Second user"), Token);
+
+        await _manager.EnableAsync("PC", "coffre", Password, Token);
+        await _manager.SynchronizeAsync();
+
+        Assert.Empty(_manager.Devices);
+        Assert.Equal(["Second user"], Labels(_vault));
+        Assert.Equal(files, _remote.Files);
+        Assert.Equal([new(_manager.Settings!.FileName, _vault.GetStoredFile(marc))], _remote.Folders["marc"]);
+    }
+
+    [Fact]
     public async Task Exchange_stops_when_another_user_opens_a_vault()
     {
         // Same passphrase on purpose: the two test vaults then have the same key
