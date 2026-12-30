@@ -462,6 +462,7 @@ Not included: common entry kept up to date, list and cancellation of the copies 
 
 ## Decisions log
 
+- 2026-12-30 — Lock screen, version 1.5.1 (same vault format as 1.5.0; the 164 files served by the router are the published ones): the vault is drawn on a blue panel (left half on a computer, above the form under 992 px) with `images/vault.svg`, the application icon without its background. The Web Crypto note is removed and the backup advice moves next to the export.
 - 2026-12-30 — Sharing: a copy sent to another user (Phase 8), rather than a common entry (simultaneous changes, deletions and removal of a person to handle). A common vault with its own first name and passphrase already covers the few passwords used by everybody.
 - 2026-12-22 — Phase 0: base href set to `/` as in the `lgn-pwa` template (was `./`). For a sub-path host (e.g. GitHub Pages `/repo/`), publish with `-p:StandaloneBaseHref=/repo/`.
 - 2026-12-22 — Phase 0: `App.EnvironmentName` / `EnvironmentColor` not set: a personal production app should not show a permanent "DEV" badge.
