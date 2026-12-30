@@ -488,7 +488,8 @@ Principle: a passkey of the device (WebAuthn, `prf` extension) gives a secret af
 - [x] Unit tests and JavaScript tests with a simulated authenticator.
 - [x] Isolated browser with a virtual authenticator, computer and phone screens: enabling, opening, refusal, 14 days, renaming, new passphrase, disabling, device without `prf`.
 - [x] Readme.
-- [ ] Real devices: PC (Windows Hello) and phone (fingerprint), also without network.
+- [x] Real phone, with version 1.6.0 on the router (confirmed by the user on 2026-12-30).
+- [ ] PC with Windows Hello at the address of the router, and both devices without network.
 
 Accepted limit: the code of the device can replace the fingerprint, so whoever knows it can open the vault.
 
@@ -496,6 +497,7 @@ Accepted limit: the code of the device can replace the fingerprint, so whoever k
 
 ## Decisions log
 
+- 2026-12-30 — Opening with biometrics (phase 9), version 1.6.0 (same vault format as 1.5.1; the 165 files served by the router are the published ones). Checked on the published site: update from 1.5.1, and biometrics without network with a simulated reader.
 - 2026-12-30 — Lock screen, version 1.5.1 (same vault format as 1.5.0; the 164 files served by the router are the published ones): the vault is drawn on a blue panel (left half on a computer, above the form under 992 px) with `images/vault.svg`, the application icon without its background. The Web Crypto note is removed and the backup advice moves next to the export.
 - 2026-12-30 — Sharing: a copy sent to another user (Phase 8), rather than a common entry (simultaneous changes, deletions and removal of a person to handle). A common vault with its own first name and passphrase already covers the few passwords used by everybody.
 - 2026-12-22 — Phase 0: base href set to `/` as in the `lgn-pwa` template (was `./`). For a sub-path host (e.g. GitHub Pages `/repo/`), publish with `-p:StandaloneBaseHref=/repo/`.
