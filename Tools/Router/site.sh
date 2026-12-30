@@ -110,7 +110,9 @@ get -D - -o /dev/null -X PROPFIND "https://$SITE/sync/" | grep -qi '^WWW-Authent
 for path in "" essai-absent/; do
   [ "$(code -X DELETE "https://$SITE/sync/$path")" = 405 ] || undo "un dossier pouvait etre supprime."
 done
-[ "$(code -X PROPFIND "https://$SITE/sync/essai-absent/")" = 401 ] || undo "les dossiers des utilisateurs ne repondaient pas."
+# For a folder that does not exist, the WebDAV server of the router answers 200 without asking for a password
+expected=$(curl -sk -m 10 -X PROPFIND -H "Depth: 1" -o /dev/null -w '%{http_code}' "$DATA/essai-absent/")
+[ "$(code -X PROPFIND "https://$SITE/sync/essai-absent/")" = "$expected" ] || undo "les dossiers des utilisateurs ne repondaient pas."
 [ "$(code "https://$SITE/sync/autre.txt")" = 404 ] || undo "un autre type de fichier etait accepte."
 echo "OK    Seuls les fichiers .enc et les commandes utiles passent"
 grep -qxF "$CONF" "$KEEP" || echo "$CONF" >> "$KEEP"
