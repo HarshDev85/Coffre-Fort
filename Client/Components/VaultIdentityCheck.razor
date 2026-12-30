@@ -1,0 +1,13 @@
+﻿@inherits LgComponentBase
+
+@if (Trust is ShareTrust.Changed or ShareTrust.Renamed)
+{
+	<div class="vault-stack vault-identity">
+		<LgLabel Text="@((Trust == ShareTrust.Changed ? "vaultShareChanged" : "vaultShareRenamed").Translate(Identity.Name))" CssClass="vault-warning" />
+		<LgLabel Text="@("vaultShareCompareCode".Translate(Identity.Name))" />
+		<VaultShareCode Identity="Identity" />
+		<div class="vault-actions vault-actions-end">
+			<LgButton Text="#vaultShareSameCode" IconName="@IconNames.All.PersonCheck" Kind="ButtonKind.Secondary" Disabled="@_busy" OnClick="ConfirmAsync" />
+		</div>
+	</div>
+}

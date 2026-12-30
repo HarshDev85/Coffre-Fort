@@ -1,0 +1,10 @@
+﻿@inherits LgComponentBase
+
+@if (Label is null)
+{
+	<div class="vault-share-code">@(_code ?? "…")</div>
+}
+else
+{
+	<LgTextBox Label="@Label" Tooltip="@Tooltip" Disabled="true" Value="@(_code ?? "…")" />
+}

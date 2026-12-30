@@ -1,0 +1,16 @@
+﻿@inherits LgComponentBase
+
+<div class="vault-stack">
+	<LgLabel Text="#vaultExportTitle" CssClass="vault-notice" />
+	<LgLabel Text="#vaultExportDescription" />
+	<LgLabel Text="#vaultExportHint" CssClass="vault-hint" />
+	<div class="vault-actions vault-actions-end">
+		<LgButton Text="#vaultExport" IconName="@IconNames.All.Download" Disabled="@_busy" OnClick="ExportAsync" />
+	</div>
+	<LgLabel Text="#vaultImportTitle" CssClass="vault-notice" />
+	@if (SyncManager.Settings is not null)
+	{
+		<LgLabel Text="#vaultImportSyncHint" />
+	}
+	<VaultImportPanel User="@VaultService.User" ReplacesVault="true" />
+</div>

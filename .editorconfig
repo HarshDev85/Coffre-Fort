@@ -274,5 +274,9 @@ dotnet_diagnostic.CS0108.severity = error
 # IDE0044: Add readonly modifier
 dotnet_diagnostic.IDE0044.severity = none
 
+[Tests/**.cs]
+# Test names are sentences, run by xUnit and never called by code: no "Async" suffix
+dotnet_naming_rule.async_methods_end_in_async.severity = none
+
 [_Usings.cs]
 dotnet_diagnostic.IDE0005.severity = none

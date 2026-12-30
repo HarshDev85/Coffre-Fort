@@ -1,0 +1,40 @@
+﻿@inherits LgComponentBase
+
+<LgModal Visible="true" Title="@("vaultShareReceived".Translate(Share.Sender.Name))" IconName="@IconNames.All.Share" Centered="true" OnClose="OnClose">
+	<ChildContent>
+		<div class="vault-stack">
+			<LgTextBox Label="#vaultLabel" Disabled="true" Value="@Share.Label" />
+			@if (!string.IsNullOrEmpty(Share.Url))
+			{
+				<LgTextBox Label="#vaultUrl" Disabled="true" Value="@Share.Url" />
+			}
+			@if (!string.IsNullOrEmpty(Share.Username))
+			{
+				<LgTextBox Label="#vaultUsername" Disabled="true" Value="@Share.Username" />
+			}
+			@if (!string.IsNullOrEmpty(Share.Description))
+			{
+				<LgTextBox Label="#vaultDescription" Disabled="true" TextMode="TextBoxMode.Multiline" Rows="3" Value="@Share.Description" />
+			}
+			<LgLabel Text="@("vaultShareSentAt".Translate(Share.SentAt.ToLocalTime().ToString("d MMM yyyy HH:mm")))" CssClass="vault-hint" />
+			<VaultIdentityCheck Identity="Share.Sender" OnConfirmed="StateHasChanged" />
+			@if (Known is { } known)
+			{
+				<LgLabel Text="@("vaultShareKnown".Translate(known.Label))" CssClass="vault-notice" />
+			}
+			<div class="vault-actions vault-actions-end">
+				<LgButton Text="#vaultShareRefuse" IconName="@IconNames.Cancel" Kind="ButtonKind.Secondary" Disabled="@_busy"
+						  ConfirmationMessage="#vaultShareConfirmRefuse" OnClick="RefuseAsync" />
+				@if (Known is { } updated)
+				{
+					<LgButton Text="#vaultShareKeepBoth" Kind="ButtonKind.Secondary" Disabled="@(_busy || !CanAccept)" OnClick="@(() => AcceptAsync(null))" />
+					<LgButton Text="#vaultShareUpdate" IconName="@IconNames.Save" Disabled="@(_busy || !CanAccept)" OnClick="@(() => AcceptAsync(updated.Id))" />
+				}
+				else
+				{
+					<LgButton Text="#vaultShareAccept" IconName="@IconNames.Add" Disabled="@(_busy || !CanAccept)" OnClick="@(() => AcceptAsync(null))" />
+				}
+			</div>
+		</div>
+	</ChildContent>
+</LgModal>

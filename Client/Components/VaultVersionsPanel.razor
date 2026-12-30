@@ -1,0 +1,48 @@
+﻿@inherits LgComponentBase
+
+<div class="vault-versions vault-stack">
+	<LgLabel Text="@("vaultVersionsTitle".Translate(_versions.Count))" CssClass="vault-notice" />
+	<LgLabel Text="#vaultVersionsDescription" CssClass="vault-hint" />
+	<div class="row">
+		@foreach (var version in _versions)
+		{
+			<div class="col-lg-6" @key="version">
+				<div class="vault-version vault-stack">
+					<LgLabel Text="@GetTitle(version)" CssClass="vault-notice" />
+					@* Only the fields that tell the versions apart *@
+					@if (IsDifferent(item => item.Label))
+					{
+						<LgTextBox Label="#vaultLabel" Disabled="true" Value="@version.Label" />
+					}
+					@if (IsDifferent(item => item.Url))
+					{
+						<LgTextBox Label="#vaultUrl" Disabled="true" Value="@version.Url" />
+					}
+					@if (IsDifferent(item => item.Username))
+					{
+						<LgTextBox Label="#vaultUsername" Disabled="true" Value="@version.Username" />
+					}
+					@if (IsDifferent(item => item.Password))
+					{
+						<div class="vault-field">
+							<LgTextBox Label="#vaultPassword" Disabled="true" Value="@(_revealPasswords ? version.Password : PasswordMask)" />
+							<LgButton IconName="@(_revealPasswords ? IconNames.All.EyeSlash : IconNames.All.Eye)" Kind="ButtonKind.Secondary" OnClick="TogglePasswords"
+									  Tooltip="@((_revealPasswords ? "vaultHidePassword" : "vaultShowPassword").Translate())"
+									  AriaLabel="@((_revealPasswords ? "vaultHidePassword" : "vaultShowPassword").Translate())" />
+							<LgCopyButton Value="@version.Password" OnCopy="OnPasswordCopy" Text="" IconName="@IconNames.All.Clipboard" Kind="ButtonKind.Secondary"
+										  Tooltip="@("vaultCopyPassword".Translate())" AriaLabel="@("vaultCopyPassword".Translate())" />
+						</div>
+					}
+					@if (IsDifferent(item => item.Description))
+					{
+						<LgTextBox Label="#vaultDescription" Disabled="true" TextMode="TextBoxMode.Multiline" Rows="3" Value="@version.Description" />
+					}
+					<div class="vault-actions vault-actions-end">
+						<LgButton Text="#vaultKeepVersion" Kind="ButtonKind.Secondary" Disabled="@_busy" ConfirmationMessage="#vaultConfirmKeepVersion"
+								  OnClick="@(args => KeepAsync(version, args))" />
+					</div>
+				</div>
+			</div>
+		}
+	</div>
+</div>
