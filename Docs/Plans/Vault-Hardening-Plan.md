@@ -321,7 +321,7 @@ Files: `Core/VaultContracts.cs`, `Core/VaultService.cs`, new `Client/Services/We
 
 ## Phase 6 — One vault per user
 
-Asked by the user on 2026-12-29. Storage and lock screen done on 2026-12-30, not delivered. Several people can use the same application, each one with their own vault, their own passphrase and their own folder on the router.
+Asked by the user on 2026-12-29. Storage, lock screen and synchronisation per user done on 2026-12-30, not delivered. Several people can use the same application, each one with their own vault, their own passphrase and their own folder on the router.
 
 Decided by the user:
 - A user is a first name, typed on the lock screen with the passphrase. It is kept in clear in the browser so that it is not typed again, and can be changed.
@@ -337,8 +337,8 @@ Consequences:
 
 ### 6.1 Router
 - [x] Check with the real account, directly on the WebDAV server of the router (2026-12-30, 9 of 9): a sub-folder can be created (`MKCOL` 201), listed, written, read and emptied. Creating it again answers 405 and keeps its content; a missing folder answers 404. The application can therefore create the folders.
-- [ ] Relay (`Tools/Router/site.sh`): accept `/sync/<user>/<file>.enc`, and on a folder only `PROPFIND` and `MKCOL` (never `DELETE`). The files at the root stay accepted until every device is updated.
-- [ ] `check-sync.mjs` checks the sub-folder too.
+- [x] Relay (`Tools/Router/site.sh`, 2026-12-30): files (`GET`, `HEAD`, `PUT`, `DELETE`) in the main folder or in the one of a user; folders (`PROPFIND`, `MKCOL`), never `DELETE`, which would also delete their files. Checked by the script itself on the router, which puts the previous configuration back otherwise. Tried with stand-in programs only: the new rules have not been read by a real Nginx yet.
+- [x] `check-sync.mjs` also accepts the address of the folder of a user, created if needed.
 
 ### 6.2 Storage in the browser
 - [x] One vault and one set of synchronisation settings per user (2026-12-30): records `vault/<user>` and `sync-settings/<user>`, and the last name typed in `last-user`. `VaultUser` compares the names.
@@ -354,9 +354,10 @@ Consequences:
 - Checked in an isolated Chrome: vault created and synchronised by version 1.2.0, then opened with this one at the same address (wrong passphrase, right one, second user, return to the first one, reload). The previous scenarios (devices, versions, passphrase, export and import) still pass.
 
 ### 6.4 Synchronisation
-- Until this step is done, all the users would share the root of the folder: do not deliver before.
-- [ ] `vaultRemote.js` and `VaultSynchronizer` only list, read, write and delete in the folder of the user, created at the first exchange.
-- [ ] Each device writes its file in the folder after its update. Two devices not updated at the same time do not see each other meanwhile, and catch up afterwards. The files left at the root are then removed.
+- [x] `vaultRemote.js` and `VaultSynchronizer` only list, read, write and delete in the folder of the user, created at the first exchange (2026-12-30).
+- [x] Update from version 1.2.0: `FormerFolder` in the settings says that the file of this device is still in the main folder. Once written in the folder of the user, it is merged a last time and deleted there. Files of devices never updated stay in the main folder, to be deleted by hand.
+- [x] The upgrade screen and the synchronisation window ask for the same first name on every device: with two different ones they would silently no longer synchronise.
+- Checked with two isolated browsers created by version 1.2.0 and updated one after the other, then a second user on one of them. The stand-in router applies the rules read from `site.sh`.
 
 ### 6.5 Renaming a user
 - [ ] The window of the key changes the name, the passphrase or both, always with the current passphrase. Vault, settings and last name are changed in one transaction.
