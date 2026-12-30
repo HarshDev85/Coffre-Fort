@@ -60,13 +60,16 @@ try {
     const r = await evaluate(`(() => { const e = ${selectorExpr}; e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
     for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: r.x, y: r.y, button: "left", clickCount: 1 });
   };
-  const type = async (index, text) => {
-    await click(`document.querySelectorAll('input[type=password]')[${index}]`);
+  const type = async (index, text, inputs = "input[type=password]") => {
+    await click(`document.querySelectorAll('${inputs}')[${index}]`);
     await send("Input.insertText", { text });
     await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
     await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
     await sleep(300);
   };
+  // The first name; the versions before 1.3.0 do not ask for it
+  const nameInput = ".vault-lock input:not([type=password]):not([type=file])";
+  if (await evaluate(`!!document.querySelector('${nameInput}')`)) await type(0, "Test", nameInput);
   await type(0, "Offline-Test-Phrase-1");
   await type(1, "Offline-Test-Phrase-1");
   await click("[...document.querySelectorAll('button')].find(b => b.textContent.includes('Créer le coffre'))");
