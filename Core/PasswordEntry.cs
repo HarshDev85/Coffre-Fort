@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace Vault.Core;
 
@@ -43,6 +44,12 @@ public sealed record PasswordEntry
     /// Gets the versions changed on another device at the same time, the latest first. Set by the vault.
     /// </summary>
     public IReadOnlyList<PasswordEntryVersion> OtherVersions { get; init; } = [];
+
+    /// <summary>
+    /// Gets where the entry comes from when it was received from another user; <c>null</c> otherwise. Set by the vault.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ShareOrigin? Origin { get; init; }
 
     /// <summary>
     /// Get the current version, followed by the ones of the other devices.

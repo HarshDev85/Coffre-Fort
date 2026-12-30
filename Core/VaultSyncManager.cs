@@ -28,10 +28,11 @@ public enum VaultSyncState
 /// The password of the account is only decrypted for the time of an exchange. A failure never prevents from using the
 /// vault: it is kept in <see cref="State"/>, and the next change or unlocking tries again.
 /// </remarks>
-public sealed class VaultSyncManager
+public sealed partial class VaultSyncManager
 {
     private readonly VaultService _vault;
     private readonly VaultSynchronizer _synchronizer;
+    private readonly VaultSharing _sharing;
     private readonly IVaultRemote _remote;
     private readonly IVaultSyncSettingsStorage _storage;
     private readonly TimeProvider _timeProvider;
@@ -49,19 +50,22 @@ public sealed class VaultSyncManager
     /// </summary>
     /// <param name="vault">The vault of this device.</param>
     /// <param name="synchronizer">The exchange with the remote folder.</param>
+    /// <param name="sharing">The copies exchanged with the other users.</param>
     /// <param name="remote">The remote folder, to check an account.</param>
     /// <param name="storage">The storage of the settings.</param>
     /// <param name="timeProvider">The clock.</param>
-    public VaultSyncManager(VaultService vault, VaultSynchronizer synchronizer, IVaultRemote remote, IVaultSyncSettingsStorage storage, TimeProvider timeProvider)
+    public VaultSyncManager(VaultService vault, VaultSynchronizer synchronizer, VaultSharing sharing, IVaultRemote remote, IVaultSyncSettingsStorage storage, TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(synchronizer);
+        ArgumentNullException.ThrowIfNull(sharing);
         ArgumentNullException.ThrowIfNull(remote);
         ArgumentNullException.ThrowIfNull(storage);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _vault = vault;
         _synchronizer = synchronizer;
+        _sharing = sharing;
         _remote = remote;
         _storage = storage;
         _timeProvider = timeProvider;
@@ -194,6 +198,7 @@ public sealed class VaultSyncManager
         Settings = null;
         Devices = [];
         LastSuccess = null;
+        ClearShares();
         SetState(VaultSyncState.Disabled);
     }
 
@@ -291,6 +296,11 @@ public sealed class VaultSyncManager
     {
         // Also raised when the vault is reloaded or merged: only the unlocking starts an exchange
         var unlocked = _vault.IsUnlocked;
+        if (!unlocked)
+        {
+            ClearShares();
+        }
+
         if (unlocked && !_wasUnlocked)
         {
             if (_vault.User != _user)
@@ -365,10 +375,17 @@ public sealed class VaultSyncManager
 
         var credentials = new VaultRemoteCredentials(settings.User, password);
         var devices = await _synchronizer.SynchronizeAsync(user, settings.FileName, credentials);
-        if (settings.FormerFolders is { Count: > 0 } formerFolders)
+        IReadOnlyList<string> formerFolders = settings.FormerFolders ?? [];
+        // After the merge: the keys may come from another device. A user about to be renamed publishes them under the new name only.
+        var areSharesExchanged = _vault.PendingUser is null && await ExchangeSharesAsync(user, formerFolders, credentials);
+        if (formerFolders.Count > 0)
         {
             var lateDevices = await _synchronizer.SynchronizeFormerFoldersAsync(user, formerFolders, settings.FileName, credentials);
-            await LeaveFoldersAsync(user, formerFolders.Except(lateDevices.Select(device => device.FormerFolder!)).ToList());
+            if (areSharesExchanged)
+            {
+                await LeaveFoldersAsync(user, formerFolders.Except(lateDevices.Select(device => device.FormerFolder!)).ToList());
+            }
+
             devices = [.. devices, .. lateDevices];
         }
 

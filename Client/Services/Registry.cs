@@ -25,6 +25,8 @@ public static class Registry
         services.AddScoped<WebDavVaultRemote>();
         services.AddScoped<IVaultRemote>(provider => provider.GetRequiredService<WebDavVaultRemote>());
         services.AddScoped<VaultSynchronizer>();
+        services.AddScoped<IShareCrypto, WebShareCrypto>();
+        services.AddScoped<VaultSharing>();
         services.AddScoped<IVaultSyncSettingsStorage>(provider => provider.GetRequiredService<IndexedDbVaultStorage>());
         services.AddScoped<VaultSyncManager>();
         services.AddSingleton(new VaultAutoLockOptions

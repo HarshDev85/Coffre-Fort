@@ -10,7 +10,7 @@ const { open } = await import("../../Client/wwwroot/js/vaultCrypto.js");
 
 const script = fileURLToPath(new URL("../../Tools/recover-vault.mjs", import.meta.url));
 const vector = name => fileURLToPath(new URL(`../Vectors/${name}`, import.meta.url));
-const { passphrase, entries, deleted, version3, version4 } = JSON.parse(readFileSync(vector("expected.json"), "utf8"));
+const { passphrase, entries, deleted, version3, version4, version5 } = JSON.parse(readFileSync(vector("expected.json"), "utf8"));
 const files = ["vault-content-v2.enc", "vault-content-v1.enc", "vault-content-legacy.enc"];
 const folder = mkdtempSync(join(tmpdir(), "recover-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
@@ -70,6 +70,16 @@ test("the fourth version also holds the name given by a renaming", async () => {
     const { output, errors } = await recover([file]);
     assert.equal(errors, "");
     assert.ok(output.includes("2 fiche(s)"));
+});
+
+test("the fifth version also holds the keys of the user and the origin of a received entry", async () => {
+    const file = vector("vault-content-v5.enc");
+    assert.deepEqual(JSON.parse((await open(readFileSync(file, "utf8"), passphrase, 600000)).plaintextJson), version5);
+
+    const { output, errors } = await recover([file]);
+    assert.equal(errors, "");
+    assert.ok(output.includes("2 fiche(s)"));
+    assert.ok(!output.includes(version5.sharing.keys.signingPrivateKey));
 });
 
 test("the script shows the entries, whatever the form of the accents of the passphrase", async () => {

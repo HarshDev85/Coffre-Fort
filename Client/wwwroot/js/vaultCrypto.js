@@ -22,19 +22,32 @@ export const errorCodes = Object.freeze({
     cryptoUnavailable: "VAULT_CRYPTO_UNAVAILABLE"
 });
 
-function fail(code) {
+/**
+ * Create the error of a stable code.
+ * @param {string} code One of `errorCodes`.
+ * @returns {Error} The error to throw.
+ */
+export function fail(code) {
     const error = new Error(code);
     error.name = "VaultError";
     return error;
 }
 
-function ensureCrypto() {
+/**
+ * Check that the browser gives its encryption functions (HTTPS only).
+ */
+export function ensureCrypto() {
     if (!globalThis.crypto?.subtle || typeof globalThis.crypto.getRandomValues !== "function") {
         throw fail(errorCodes.cryptoUnavailable);
     }
 }
 
-function toBase64(bytes) {
+/**
+ * Write bytes in Base64.
+ * @param {Uint8Array} bytes The bytes.
+ * @returns {string} The text.
+ */
+export function toBase64(bytes) {
     let binary = "";
     for (let offset = 0; offset < bytes.length; offset += 0x8000) {
         binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
@@ -42,7 +55,12 @@ function toBase64(bytes) {
     return btoa(binary);
 }
 
-function fromBase64(value) {
+/**
+ * Read a Base64 text; an invalid one is refused.
+ * @param {string} value The text.
+ * @returns {Uint8Array} The bytes.
+ */
+export function fromBase64(value) {
     if (typeof value !== "string" || value.length === 0 || value.length > maximumEnvelopeLength) {
         throw fail(errorCodes.invalidFile);
     }

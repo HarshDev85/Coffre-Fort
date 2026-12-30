@@ -44,7 +44,7 @@ public sealed class VaultSynchronizerTests
     [Theory]
     [InlineData("not a vault", VaultErrorCode.DecryptionFailed)]
     [InlineData("""{"version":3""", VaultErrorCode.InvalidContent)]
-    [InlineData("""{"version":5,"entries":[]}""", VaultErrorCode.NewerContent)]
+    [InlineData("""{"version":6,"entries":[]}""", VaultErrorCode.NewerContent)]
     public async Task A_file_that_cannot_be_read_is_reported_left_as_it_is_and_does_not_block_the_others(string content, VaultErrorCode code)
     {
         var remote = new MemoryVaultRemote();
@@ -96,7 +96,7 @@ public sealed class VaultSynchronizerTests
     {
         var remote = new MemoryVaultRemote();
         var pc = await NewDeviceAsync(remote);
-        var newer = TestCryptoService.Seal("""{"version":5}""");
+        var newer = TestCryptoService.Seal("""{"version":6}""");
         remote.Files[PcFile] = newer;
 
         var error = await Assert.ThrowsAsync<VaultException>(() => pc.Synchronizer.SynchronizeAsync(PcFile, _credentials, Token));

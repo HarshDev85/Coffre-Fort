@@ -284,7 +284,7 @@ public sealed class VaultRenamingTests
         Assert.Equal(_camille, phone.Vault.User);
     }
 
-    private static async Task SynchronizeAsync(params Device[] devices)
+    private static async Task SynchronizeAsync(params TestDevice[] devices)
     {
         foreach (var device in devices)
         {
@@ -295,10 +295,10 @@ public sealed class VaultRenamingTests
     /// <summary>
     /// Create a device of the same user, with the vault of another device when there is one.
     /// </summary>
-    private async Task<Device> NewDeviceAsync(string name, Device? source = null, bool isSynchronized = true)
+    private async Task<TestDevice> NewDeviceAsync(string name, TestDevice? source = null, bool isSynchronized = true)
     {
         await Task.Yield();
-        var device = new Device(_remote);
+        var device = new TestDevice(_remote);
         if (source is null)
         {
             await device.Vault.CreateAsync(_elodie, TestCryptoService.Passphrase, Token);
@@ -317,7 +317,7 @@ public sealed class VaultRenamingTests
         return device;
     }
 
-    private static IEnumerable<string> Labels(Device device)
+    private static IEnumerable<string> Labels(TestDevice device)
     {
         return device.Vault.Search(null).Select(entry => entry.Label).Order(StringComparer.Ordinal);
     }
@@ -326,46 +326,5 @@ public sealed class VaultRenamingTests
     {
         var now = DateTimeOffset.UtcNow;
         return new PasswordEntry { Id = Guid.NewGuid(), Label = label, Password = "secret-value", CreatedAt = now, UpdatedAt = now };
-    }
-
-    private sealed class Device : IVaultSyncSettingsStorage
-    {
-        public Device(MemoryVaultRemote remote)
-        {
-            // Same rule as in vaultStorage.js
-            Storage.OnRenamed = (user, newUser) =>
-            {
-                if (user != newUser && Settings.Remove(user, out var settings) && settings is not null)
-                {
-                    var formerFolders = (settings.FormerFolders ?? []).Where(folder => folder != user.Id && folder != newUser.Id);
-                    Settings[newUser] = settings with { FormerFolders = [.. formerFolders, user.Id] };
-                }
-            };
-            Vault = new VaultService(Storage, Crypto, new VaultEncryptionOptions());
-            Manager = new VaultSyncManager(Vault, new VaultSynchronizer(Vault, remote), remote, this, TimeProvider.System);
-        }
-
-        public TestCryptoService Crypto { get; } = new();
-
-        public MemoryVaultStorage Storage { get; } = new();
-
-        public Dictionary<VaultUser, VaultSyncSettings?> Settings { get; } = [];
-
-        public VaultService Vault { get; }
-
-        public VaultSyncManager Manager { get; }
-
-        public string FileName => Manager.Settings!.FileName;
-
-        public Task<VaultSyncSettings?> LoadSettingsAsync(VaultUser user, CancellationToken cancellationToken = default)
-        {
-            return Task.FromResult(Settings.GetValueOrDefault(user));
-        }
-
-        public Task SaveSettingsAsync(VaultUser user, VaultSyncSettings? settings, CancellationToken cancellationToken = default)
-        {
-            Settings[user] = settings;
-            return Task.CompletedTask;
-        }
     }
 }

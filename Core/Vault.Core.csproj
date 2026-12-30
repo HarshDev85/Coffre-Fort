@@ -6,4 +6,8 @@
     <!-- Reports the public members without documentation (CS1591) -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Vault.Tests" />
+  </ItemGroup>
+
 </Project>

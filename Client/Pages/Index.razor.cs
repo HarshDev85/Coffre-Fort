@@ -30,6 +30,7 @@ public partial class Index : LgPage
     private bool _vaultChecked;
     private bool _busy;
     private bool _editing;
+    private bool _sharing;
     private bool _revealPassword;
     private readonly UnlockForm _unlockForm = new();
     private string _query = string.Empty;
@@ -90,6 +91,12 @@ public partial class Index : LgPage
     #region dependencies injections
 
     /// <summary>
+    /// Gets or sets the synchronisation, which also carries the copies sent to the other users.
+    /// </summary>
+    [Inject]
+    public VaultSyncManager SyncManager { get; set; } = default!;
+
+    /// <summary>
     /// The vault business service (lock state, entries, search).
     /// </summary>
     [Inject]
@@ -148,6 +155,7 @@ public partial class Index : LgPage
     {
         base.OnInitialized();
         VaultService.StateChanged += OnVaultStateChanged;
+        SyncManager.Changed += StateHasChanged;
     }
 
     /// <summary>
@@ -159,6 +167,7 @@ public partial class Index : LgPage
         if (disposing)
         {
             VaultService.StateChanged -= OnVaultStateChanged;
+            SyncManager.Changed -= StateHasChanged;
         }
 
         base.Dispose(disposing);
@@ -383,6 +392,7 @@ public partial class Index : LgPage
         _unlockForm.Confirmation = string.Empty;
         _draft = new();
         _selectedEntry = null;
+        _sharing = false;
         _editing = false;
         _detailRequested = false;
         _revealPassword = false;
@@ -562,6 +572,18 @@ public partial class Index : LgPage
         _selectedEntry = _selectedEntry is null ? null : VaultService.Find(_selectedEntry.Id);
         _revealPassword = false;
         ShowSuccess("#vaultVersionKept");
+    }
+
+    /// <summary>
+    /// Show the entry received from another user, unless another one is being typed.
+    /// </summary>
+    /// <param name="entryId">The identifier of the entry.</param>
+    private void OnShareAccepted(Guid entryId)
+    {
+        if (!_editing && VaultService.Find(entryId) is { } entry)
+        {
+            SelectEntry(entry);
+        }
     }
 
     /// <summary>

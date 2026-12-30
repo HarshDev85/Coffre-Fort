@@ -16,7 +16,7 @@ public sealed class VaultSyncManagerTests
     {
         BrowserContext.Use();
         _vault = new VaultService(_storage, _crypto, new VaultEncryptionOptions());
-        _manager = new VaultSyncManager(_vault, new VaultSynchronizer(_vault, _remote), _remote, _settings, TimeProvider.System);
+        _manager = new VaultSyncManager(_vault, new VaultSynchronizer(_vault, _remote), new VaultSharing(_vault, _remote, new TestShareCrypto()), _remote, _settings, TimeProvider.System);
     }
 
     private static CancellationToken Token => Xunit.TestContext.Current.CancellationToken;

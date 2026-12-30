@@ -44,6 +44,9 @@ public enum VaultErrorCode
     /// <summary>The entry to update does not exist.</summary>
     EntryNotFound,
 
+    /// <summary>The entry is too long to be sent to another user.</summary>
+    ShareTooLarge,
+
     /// <summary>The browser cryptography API is unavailable (non-secure context).</summary>
     CryptoUnavailable,
 

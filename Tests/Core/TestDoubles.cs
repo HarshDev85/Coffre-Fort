@@ -1,5 +1,6 @@
 ﻿using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 
 namespace Vault.Tests.Core;
 
@@ -217,6 +218,111 @@ internal sealed class TestCryptoService : ICryptoService
 }
 
 /// <summary>
+/// The real encryption of the copies, written with .NET apart from <c>vaultSharing.js</c>: each one must open the files of the other.
+/// </summary>
+internal sealed class TestShareCrypto : IShareCrypto
+{
+    private const string Domain = "vault-share-v1";
+    private const int TagLength = 16;
+
+    public Task<ShareKeys> CreateKeysAsync(CancellationToken cancellationToken = default)
+    {
+        using var encryption = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
+        using var signing = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        return Task.FromResult(new ShareKeys(
+            Export(encryption.ExportParameters(false)),
+            Convert.ToBase64String(encryption.ExportPkcs8PrivateKey()),
+            Export(signing.ExportParameters(false)),
+            Convert.ToBase64String(signing.ExportPkcs8PrivateKey()),
+            DateTimeOffset.UtcNow));
+    }
+
+    public Task<string> SealAsync(string content, ShareKeys sender, string recipientKey, CancellationToken cancellationToken = default)
+    {
+        using var signing = ECDsa.Create();
+        signing.ImportPkcs8PrivateKey(Convert.FromBase64String(sender.SigningPrivateKey), out _);
+        var signature = Convert.ToBase64String(signing.SignData(GetSignedBytes(content), HashAlgorithmName.SHA256));
+        using var ephemeral = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
+        var ephemeralKey = Export(ephemeral.ExportParameters(false));
+        var (salt, iv) = (RandomNumberGenerator.GetBytes(16), RandomNumberGenerator.GetBytes(12));
+        var plaintext = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { content, signature }));
+        var (ciphertext, tag) = (new byte[plaintext.Length], new byte[TagLength]);
+        using var recipient = ECDiffieHellman.Create(Import(recipientKey));
+        using var aes = new AesGcm(DeriveKey(ephemeral, recipient, salt, ephemeralKey, recipientKey), TagLength);
+        aes.Encrypt(iv, plaintext, ciphertext, tag, GetAdditionalData(recipientKey, ephemeralKey, salt, iv));
+        return Task.FromResult(JsonSerializer.Serialize(new { schemaVersion = 1, recipientKey, ephemeralKey, salt, iv, ciphertext = (byte[])[.. ciphertext, .. tag] }));
+    }
+
+    public Task<string> OpenAsync(string file, ShareKeys recipient, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(file);
+            var root = document.RootElement;
+            var recipientKey = root.GetProperty("recipientKey").GetString()!;
+            var ephemeralKey = root.GetProperty("ephemeralKey").GetString()!;
+            if (recipientKey != recipient.EncryptionKey)
+            {
+                throw new VaultException(VaultErrorCode.InvalidFile);
+            }
+
+            var (salt, iv, sealedBytes) = (root.GetProperty("salt").GetBytesFromBase64(), root.GetProperty("iv").GetBytesFromBase64(), root.GetProperty("ciphertext").GetBytesFromBase64());
+            using var encryption = ECDiffieHellman.Create();
+            encryption.ImportPkcs8PrivateKey(Convert.FromBase64String(recipient.EncryptionPrivateKey), out _);
+            using var ephemeral = ECDiffieHellman.Create(Import(ephemeralKey));
+            using var aes = new AesGcm(DeriveKey(encryption, ephemeral, salt, ephemeralKey, recipientKey), TagLength);
+            var plaintext = new byte[sealedBytes.Length - TagLength];
+            aes.Decrypt(iv, sealedBytes.AsSpan(..^TagLength), sealedBytes.AsSpan(^TagLength..), plaintext, GetAdditionalData(recipientKey, ephemeralKey, salt, iv));
+
+            using var signed = JsonDocument.Parse(plaintext);
+            var content = signed.RootElement.GetProperty("content").GetString()!;
+            using var parsed = JsonDocument.Parse(content);
+            using var signing = ECDsa.Create(Import(parsed.RootElement.GetProperty("sender").GetProperty("signingKey").GetString()!));
+            return signing.VerifyData(GetSignedBytes(content), signed.RootElement.GetProperty("signature").GetBytesFromBase64(), HashAlgorithmName.SHA256)
+                ? Task.FromResult(content)
+                : throw new VaultException(VaultErrorCode.DecryptionFailed);
+        }
+        catch (Exception ex) when (ex is JsonException or CryptographicException or KeyNotFoundException or InvalidOperationException or FormatException or ArgumentException)
+        {
+            throw new VaultException(VaultErrorCode.DecryptionFailed, ex);
+        }
+    }
+
+    public Task<string> GetCodeAsync(ShareIdentity identity, CancellationToken cancellationToken = default)
+    {
+        var bytes = Rfc2898DeriveBytes.Pbkdf2($"{identity.EncryptionKey}|{identity.SigningKey}", Encoding.UTF8.GetBytes($"{Domain}|code"), 600_000, HashAlgorithmName.SHA256, 32);
+        var number = new System.Numerics.BigInteger(bytes, isUnsigned: true, isBigEndian: true) % System.Numerics.BigInteger.Pow(10, 16);
+        return Task.FromResult(number.ToString("D16", System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    private static byte[] DeriveKey(ECDiffieHellman own, ECDiffieHellman other, byte[] salt, string ephemeralKey, string recipientKey)
+    {
+        return HKDF.DeriveKey(HashAlgorithmName.SHA256, own.DeriveRawSecretAgreement(other.PublicKey), 32, salt, Encoding.UTF8.GetBytes($"{Domain}|{ephemeralKey}|{recipientKey}"));
+    }
+
+    private static byte[] GetSignedBytes(string content)
+    {
+        return Encoding.UTF8.GetBytes($"{Domain}\0{content}");
+    }
+
+    private static byte[] GetAdditionalData(string recipientKey, string ephemeralKey, byte[] salt, byte[] iv)
+    {
+        return Encoding.UTF8.GetBytes($"{Domain}|1|{recipientKey}|{ephemeralKey}|{Convert.ToBase64String(salt)}|{Convert.ToBase64String(iv)}");
+    }
+
+    private static string Export(ECParameters parameters)
+    {
+        return Convert.ToBase64String([4, .. parameters.Q.X!, .. parameters.Q.Y!]);
+    }
+
+    private static ECParameters Import(string key)
+    {
+        var bytes = Convert.FromBase64String(key);
+        return new ECParameters { Curve = ECCurve.NamedCurves.nistP256, Q = new ECPoint { X = bytes[1..33], Y = bytes[33..] } };
+    }
+}
+
+/// <summary>
 /// Remote folder in memory, shared by the devices of a test.
 /// </summary>
 internal sealed class MemoryVaultRemote : IVaultRemote
@@ -232,6 +338,9 @@ internal sealed class MemoryVaultRemote : IVaultRemote
 
     public Action? OnListed { get; set; }
 
+    /// <summary>A folder that gives an unexpected answer.</summary>
+    public string? RefusedFolder { get; set; }
+
     /// <summary>The only accepted password; any one when it is <c>null</c>.</summary>
     public string? Password { get; set; }
 
@@ -239,14 +348,14 @@ internal sealed class MemoryVaultRemote : IVaultRemote
 
     public Task<IReadOnlyList<string>> ListAsync(string folder, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
     {
-        Answer(credentials);
+        Answer(credentials, folder);
         OnListed?.Invoke();
         return Task.FromResult<IReadOnlyList<string>>([.. GetFolder(folder).Keys]);
     }
 
     public Task<string?> ReadAsync(string folder, string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
     {
-        Answer(credentials);
+        Answer(credentials, folder);
         return Task.FromResult(GetFolder(folder).GetValueOrDefault(fileName));
     }
 
@@ -286,7 +395,7 @@ internal sealed class MemoryVaultRemote : IVaultRemote
         return files;
     }
 
-    private void Answer(VaultRemoteCredentials credentials)
+    private void Answer(VaultRemoteCredentials credentials, string? folder = null)
     {
         Requests++;
         if (!IsReachable)
@@ -298,6 +407,55 @@ internal sealed class MemoryVaultRemote : IVaultRemote
         {
             throw new VaultException(VaultErrorCode.RemoteUnauthorized);
         }
+
+        if (folder is not null && folder == RefusedFolder)
+        {
+            throw new VaultException(VaultErrorCode.RemoteFailed);
+        }
+    }
+}
+
+/// <summary>
+/// A browser of a user, with its own storage; it shares the remote folder with the other ones.
+/// </summary>
+internal sealed class TestDevice : IVaultSyncSettingsStorage
+{
+    public TestDevice(MemoryVaultRemote remote)
+    {
+        // Same rule as in vaultStorage.js
+        Storage.OnRenamed = (user, newUser) =>
+        {
+            if (user != newUser && Settings.Remove(user, out var settings) && settings is not null)
+            {
+                var formerFolders = (settings.FormerFolders ?? []).Where(folder => folder != user.Id && folder != newUser.Id);
+                Settings[newUser] = settings with { FormerFolders = [.. formerFolders, user.Id] };
+            }
+        };
+        Vault = new VaultService(Storage, Crypto, new VaultEncryptionOptions());
+        Manager = new VaultSyncManager(Vault, new VaultSynchronizer(Vault, remote), new VaultSharing(Vault, remote, new TestShareCrypto()), remote, this, TimeProvider.System);
+    }
+
+    public TestCryptoService Crypto { get; } = new();
+
+    public MemoryVaultStorage Storage { get; } = new();
+
+    public Dictionary<VaultUser, VaultSyncSettings?> Settings { get; } = [];
+
+    public VaultService Vault { get; }
+
+    public VaultSyncManager Manager { get; }
+
+    public string FileName => Manager.Settings!.FileName;
+
+    public Task<VaultSyncSettings?> LoadSettingsAsync(VaultUser user, CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(Settings.GetValueOrDefault(user));
+    }
+
+    public Task SaveSettingsAsync(VaultUser user, VaultSyncSettings? settings, CancellationToken cancellationToken = default)
+    {
+        Settings[user] = settings;
+        return Task.CompletedTask;
     }
 }
 

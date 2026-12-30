@@ -39,12 +39,13 @@ The application does not normalize the passphrase. An accented letter can be typ
 ## 3. Content
 
 ```json
-{ "version": 4, "entries": [ ], "deleted": [ ], "user": null }
+{ "version": 5, "entries": [ ], "deleted": [ ], "user": null, "sharing": null }
 ```
 
 | Form | Content |
 |---|---|
-| Version 4 | Current form |
+| Version 5 | Current form |
+| Version 4 | No `sharing`, no `origin` in the entries |
 | Version 3 | No `user` |
 | Version 2 | No `previousDates` nor `otherVersions` |
 | Version 1 | `{ "version": 1, "entries": [ ] }`: no deleted entries |
@@ -64,6 +65,7 @@ Every form must still be read. The application writes the current one at its nex
 | `updatedAt` | string | Date of the last change, ISO 8601, UTC |
 | `previousDates` | array of strings | Dates (`updatedAt`) of the versions already replaced, without their content |
 | `otherVersions` | array | Versions changed on another device at the same time, the latest first: `label`, `username`, `password`, `url`, `description`, `updatedAt` |
+| `origin` | object, optional | Only for an entry received from another user: `senderKey` (public signing key of the sender), `entryId` (entry in the vault of the sender), `shareIds` (copies already taken into account) |
 
 `deleted` holds the trace of each deleted entry, without its content, so that another device does not bring the entry back:
 
@@ -82,6 +84,13 @@ An identifier is used only once in a file: by an entry or by a deletion.
 | `name` | string | The new first name, as typed (40 characters at most) |
 | `changedAt` | string | Date of the renaming, ISO 8601, UTC |
 
+`sharing` holds what the user needs to exchange copies of entries (section 6); `null` before the first synchronisation. The keys are in Base64: uncompressed P-256 point (65 bytes) for the public ones, PKCS #8 for the private ones.
+
+| Field of the sharing | Type | Content |
+|---|---|---|
+| `keys` | object or `null` | `encryptionKey`, `encryptionPrivateKey`, `signingKey`, `signingPrivateKey`, `createdAt` |
+| `confirmed` | array | The people already met, or whose code was compared: `identity` (`name`, `encryptionKey`, `signingKey`) and `confirmedAt` |
+
 ### Merging two devices
 
 The date of a version identifies it: the application adds a random part (less than 100 ms, in steps of 100 ns) so that two devices never give the same one. For each entry:
@@ -91,7 +100,7 @@ The date of a version identifies it: the application adds a random part (less th
 3. When no version is left, the entry stays deleted. A change that the deletion did not know brings it back.
 4. The previous dates of both devices are joined.
 
-For the name of the user, the latest renaming is kept.
+For the name of the user, the latest renaming is kept. For the sharing, the oldest keys and every confirmed person are kept.
 
 Choosing a version is a change like any other: the entry gets a new `updatedAt`, and the dates of the versions shown to the user go to `previousDates`. Different choices made on two devices are therefore both kept.
 
@@ -112,7 +121,7 @@ Rules for any change:
 
 ## 5. Sample files
 
-`Tests/Vectors` holds one file per form of the content. `expected.json` gives their passphrase, their entries, their deletions (from version 2) and the whole content of versions 3 and 4, all fictitious. All the files have the same key:
+`Tests/Vectors` holds one file per form of the content. `expected.json` gives their passphrase, their entries, their deletions (from version 2) and the whole content of versions 3 to 5, all fictitious. All the files have the same key:
 
 | Step | Value |
 |---|---|
@@ -128,3 +137,27 @@ Additional authenticated data of `vault-content-v1.enc`:
 ```
 
 The salt and the IV of these files are predictable, for the example only: a real file uses random values.
+
+`share.json` holds the keys of a sender and of a recipient, a content, the code of the recipient, and this content sealed by the application and by the .NET code of the tests. These keys are public: never use them.
+
+## 6. Copies sent to another user
+
+These files are temporary: they are not needed to recover a vault.
+
+| File in the synchronisation folder | Content |
+|---|---|
+| `share--keys/<user>.enc` | Clear JSON: `name`, `encryptionKey`, `signingKey` of the user |
+| `share--<recipient>/<32 hexadecimal digits>.enc` | A sealed copy |
+
+`<user>` is the simplified first name, which never holds two hyphens in a row.
+
+A sealed copy is a JSON object: `schemaVersion` (`1`), `recipientKey`, `ephemeralKey` (public key used once), `salt` (16 bytes), `iv` (12 bytes), `ciphertext` (followed by its tag of 16 bytes), all in Base64.
+
+1. **Content**: JSON text with `version` (`1`), `id`, `sentAt`, `sender` (`name`, `encryptionKey`, `signingKey`), `recipientKey`, `entryId`, `label`, `username`, `password`, `url`, `description`; spaces are added up to a multiple of 512 characters, so that the size does not tell the length of the password.
+2. **Signature**: ECDSA P-256 with SHA-256 (64 bytes, `r` then `s`) over `vault-share-v1`, a zero byte, and the content, in UTF-8. The text to encrypt is `{ "content": "...", "signature": "..." }`: the sender cannot be read on the router.
+3. **Key**: ECDH P-256 between the key used once and the one of the recipient (32 bytes), then HKDF-SHA-256 with `salt` and the information `vault-share-v1|ephemeralKey|recipientKey`; 32 bytes.
+4. **Encryption**: AES-256-GCM with the additional data `vault-share-v1|schemaVersion|recipientKey|ephemeralKey|salt|iv`.
+
+The recipient checks the signature with the key inside the content, that `recipientKey` is their own, then that the sender is not already known with other keys or another name.
+
+**Code of a user**: PBKDF2-SHA-256, 600,000 iterations, over `encryptionKey|signingKey` with the salt `vault-share-v1|code`; the 32 bytes, read as a big-endian integer, modulo 10^16, on 16 digits.

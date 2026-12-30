@@ -9,7 +9,7 @@ public static class VaultErrors
 {
 
     /// <summary>
-    /// JavaScript error codes (see <c>vaultCrypto.js</c>, <c>vaultStorage.js</c> and <c>vaultRemote.js</c> in <c>wwwroot/js</c>) and their .NET equivalent.
+    /// JavaScript error codes (see <c>vaultCrypto.js</c>, <c>vaultSharing.js</c>, <c>vaultStorage.js</c> and <c>vaultRemote.js</c> in <c>wwwroot/js</c>) and their .NET equivalent.
     /// </summary>
     private static readonly (string JsCode, VaultErrorCode Code)[] _jsCodes =
     [
@@ -80,6 +80,7 @@ public static class VaultErrors
                 VaultErrorCode.InvalidEntry => "#vaultErrorInvalidEntry",
                 VaultErrorCode.DuplicateEntry => "#vaultErrorDuplicateEntry",
                 VaultErrorCode.EntryNotFound => "#vaultErrorEntryNotFound",
+                VaultErrorCode.ShareTooLarge => "#vaultErrorShareTooLarge",
                 VaultErrorCode.CryptoUnavailable => "#vaultErrorCryptoUnavailable",
                 VaultErrorCode.ModifiedElsewhere => "#vaultErrorModifiedElsewhere",
                 VaultErrorCode.StorageUnavailable => "#vaultErrorStorageUnavailable",

@@ -18,6 +18,7 @@ La solution `Vault.sln` contient :
 - **Sauvegarde** : export d'un fichier chiffré `.enc`. L'export et l'import sont dans la fenêtre « Sauvegarde et synchronisation » (le nuage de l'en-tête), onglet « Manuel (.enc) » ; l'import est aussi proposé sur l'écran d'ouverture.
 - **Import** : choix du fichier `.enc` puis de sa phrase secrète. Le fichier est déchiffré avant toute confirmation ; s'il existe déjà un coffre sur l'appareil, son remplacement est confirmé avec le nombre de fiches importées. Après l'import, la phrase secrète du fichier devient celle du coffre.
 - **Synchronisation** (facultative) : les mêmes fiches sur plusieurs appareils, par un dossier WebDAV du réseau de la maison qui ne reçoit que des fichiers chiffrés. Voir [Synchronisation entre appareils](#synchronisation-entre-appareils).
+- **Partage d'une fiche** : le bouton « Partager » envoie une copie chiffrée à une autre personne qui a son coffre sur le même routeur. Voir [Partager une fiche](#partager-une-fiche).
 - **Changement de phrase secrète** : la clé de l'en-tête demande la phrase actuelle puis deux fois la nouvelle. Le coffre est chiffré à nouveau avec une nouvelle clé. Les fichiers `.enc` déjà exportés gardent l'ancienne phrase : en exporter un nouveau, et supprimer les anciens si l'ancienne phrase est connue de quelqu'un.
 - **Verrouillage automatique** : après 5 minutes d'inactivité ou 60 secondes page masquée (`VaultAutoLock` dans `Client/wwwroot/appsettings.json`, `0` pour désactiver une règle). Un bouton à côté du cadenas suspend les deux délais jusqu'au prochain verrouillage. Une fiche en cours de saisie non enregistrée est perdue au verrouillage.
 - **Presse-papiers** : un mot de passe copié est effacé après 30 secondes (`VaultClipboard` dans `Client/wwwroot/appsettings.json`, `0` pour désactiver), ou au retour ou au clic suivant sur la page si le navigateur refuse l'accès avant. Si la lecture du presse-papiers est autorisée, un autre contenu copié entre-temps est conservé ; sinon il est effacé aussi. Rien n'est effacé si la page est fermée ou rechargée, et l'historique du presse-papiers de Windows (Windows + V) n'est pas concerné.
@@ -149,7 +150,7 @@ Plus rapide encore : une sauvegarde de la configuration (étape 1 de la prépara
 
 Chaque appareil garde son coffre complet et fonctionne sans réseau. À la maison, il dépose son fichier chiffré sur le routeur, lit ceux des autres appareils et réunit les fiches lui-même. L'installation du dossier est décrite dans [Sur un routeur GL.iNet](#sur-un-routeur-glinet). Un autre serveur convient s'il relaie un dossier WebDAV sous `/sync/`, à la même adresse que l'application, avec création de sous-dossiers (`MKCOL`).
 
-Chaque prénom a son sous-dossier, créé par l'application à la première synchronisation (`/sync/elodie/`). Seuls les appareils où l'on a saisi **le même prénom** échangent leurs fiches ; rien ne passe d'une personne à l'autre. Le compte WebDAV est commun à tous : une personne qui le connaît peut copier, supprimer ou remplacer les fichiers des autres, mais pas les lire.
+Chaque prénom a son sous-dossier, créé par l'application à la première synchronisation (`/sync/elodie/`). Seuls les appareils où l'on a saisi **le même prénom** échangent leurs fiches ; rien ne passe d'une personne à l'autre, sauf les copies envoyées avec « Partager ». Le compte WebDAV est commun à tous : une personne qui le connaît peut copier, supprimer ou remplacer les fichiers des autres, mais pas les lire.
 
 ### Activer
 
@@ -184,6 +185,7 @@ Le retirer de la liste ne suffit pas : il garde son coffre chiffré et l'accès 
 |---|---|
 | Le prénom des utilisateurs, le nom des fichiers, donc celui des appareils | Les fiches et leurs noms (la taille du fichier donne une idée de leur nombre) |
 | La taille des fichiers et les dates d'enregistrement | Les mots de passe enregistrés |
+| Qui reçoit une copie, et quand | Qui l'a envoyée et ce qu'elle contient |
 | Les paramètres de chiffrement (`Docs/FORMAT.md`) | La phrase secrète et la clé du coffre |
 | Le compte WebDAV et son mot de passe, à chaque échange | |
 
@@ -191,6 +193,20 @@ Le retirer de la liste ne suffit pas : il garde son coffre chiffré et l'accès 
 - Un fichier abîmé, supprimé ou remplacé par une ancienne copie ne fait rien perdre aux coffres des appareils.
 - **Le routeur distribue aussi l'application.** Une personne qui en prend le contrôle pourrait la modifier et capturer la phrase secrète à la prochaine ouverture. Garder un mot de passe d'administration solide, le firmware à jour et l'accès depuis Internet fermé.
 - La synchronisation n'est pas une sauvegarde : une suppression se propage. Continuer à exporter régulièrement un fichier `.enc` hors du routeur.
+
+## Partager une fiche
+
+Le bouton « Partager » d'une fiche dépose sur le routeur une copie que seul le destinataire peut ouvrir. Il faut deux coffres de prénoms différents, synchronisés avec le même routeur ; le bouton n'apparaît que si la synchronisation est activée.
+
+1. **Envoyer** : choisir la personne. La description, qui peut contenir des notes personnelles, n'est envoyée que si on le demande.
+2. **Recevoir** : la copie apparaît au-dessus de la liste après la synchronisation suivante. « Voir » permet de l'ajouter au coffre ou de la refuser.
+
+- C'est une copie : les modifications suivantes ne sont pas transmises. Partager à nouveau la même fiche permet au destinataire de mettre la sienne à jour, ou de garder les deux.
+- Un envoi ne peut pas être annulé, et l'expéditeur ne sait pas s'il a été accepté. Pour retirer l'accès à quelqu'un, changer le mot de passe sur le site lui-même.
+- **Premier échange avec une personne** : rien à vérifier, l'application retient ses clés. Des clés remplacées avant ce premier échange, par quelqu'un qui connaît le compte WebDAV, ne seraient pas remarquées : ne donner ce compte qu'à ses proches.
+- **Si l'application signale que le code d'une personne a changé**, ou qu'elle porte un autre prénom, l'envoi et l'ajout sont bloqués jusqu'à la comparaison du code. Lui demander son code de vive voix ou par téléphone : elle le lit dans « Sauvegarde et synchronisation », onglet « WebDAV », champ « Votre code de partage ». C'est normal quand son coffre a été recréé ou qu'elle a changé de prénom. Sinon, quelqu'un a pu remplacer ses clés pour recevoir les mots de passe à sa place.
+- Une personne qui connaît le compte WebDAV peut supprimer un envoi, mais ni le lire, ni en faire un au nom d'une personne déjà connue sans déclencher cet avertissement.
+- Tous les appareils doivent avoir la version 1.5.0 ou une plus récente : une ancienne refuse les coffres enregistrés par celle-ci, même sans partage.
 
 ## Récupérer une sauvegarde sans l'application
 
@@ -223,10 +239,10 @@ Le chiffrement protège les données au repos, mais ne protège ni un appareil c
 
 ```powershell
 dotnet test Vault.sln
-node --test Tests/JavaScript/vaultCrypto.test.mjs Tests/JavaScript/vaultClipboard.test.mjs Tests/JavaScript/recoverVault.test.mjs Tests/JavaScript/vaultRemote.test.mjs
+node --test Tests/JavaScript/vaultCrypto.test.mjs Tests/JavaScript/vaultSharing.test.mjs Tests/JavaScript/vaultClipboard.test.mjs Tests/JavaScript/recoverVault.test.mjs Tests/JavaScript/vaultRemote.test.mjs
 ```
 
-- Les tests .NET couvrent la recherche (dont l'exclusion du mot de passe), la politique de phrase secrète, le verrouillage (manuel et automatique) et la persistance, la vérification d'un import sans effet de bord, les conflits entre deux onglets, et la synchronisation (fusion, dont des scénarios aléatoires à trois appareils, échange et réglages).
+- Les tests .NET couvrent la recherche (dont l'exclusion du mot de passe), la politique de phrase secrète, le verrouillage (manuel et automatique) et la persistance, la vérification d'un import sans effet de bord, les conflits entre deux onglets, et la synchronisation (fusion, dont des scénarios aléatoires à trois appareils, échange et réglages), et le partage (faux expéditeur, fichier modifié, copie acceptée deux fois).
 - Les tests Node couvrent le format crypto, le round-trip, le salt fixe et l'IV neuf à chaque enregistrement, la clé non extractible et sa libération, le rejet des altérations, et les échanges WebDAV avec un petit serveur local. Ils ouvrent aussi les fichiers d'exemple de `Tests/Vectors`, avec l'application et avec le script de récupération : ces fichiers ne doivent jamais être modifiés.
 
 Vérification du site publié (service worker, cache, installabilité, démarrage et création d'un coffre hors ligne), dans un Chrome headless isolé avec un profil temporaire :

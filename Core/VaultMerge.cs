@@ -18,7 +18,11 @@ internal static class VaultMerge
     /// <returns>The merged content.</returns>
     public static VaultPayload Merge(VaultPayload local, VaultPayload remote)
     {
-        var result = VaultPayload.CreateEmpty() with { User = VaultUserName.GetLatest(local.User, remote.User) };
+        var result = VaultPayload.CreateEmpty() with
+        {
+            User = VaultUserName.GetLatest(local.User, remote.User),
+            Sharing = VaultShareState.Merge(local.Sharing, remote.Sharing)
+        };
         var entries = local.Entries.Concat(remote.Entries).ToLookup(entry => entry.Id);
         var deleted = local.Deleted.Concat(remote.Deleted).ToLookup(deletion => deletion.Id);
         foreach (var id in entries.Select(group => group.Key).Union(deleted.Select(group => group.Key)))
@@ -55,7 +59,13 @@ internal static class VaultMerge
         }
 
         var createdAt = first.CreatedAt < second.CreatedAt ? first.CreatedAt : second.CreatedAt;
-        return CreateEntry(first with { CreatedAt = createdAt }, versions, allVersions, first.PreviousDates.Concat(second.PreviousDates));
+        return CreateEntry(first with { CreatedAt = createdAt, Origin = MergeOrigins(first.Origin, second.Origin) }, versions, allVersions, first.PreviousDates.Concat(second.PreviousDates));
+    }
+
+    private static ShareOrigin? MergeOrigins(ShareOrigin? first, ShareOrigin? second)
+    {
+        // An entry keeps the same origin for ever: only the copies already taken into account can differ
+        return first is null || second is null ? first ?? second : first with { ShareIds = [.. first.ShareIds.Union(second.ShareIds)] };
     }
 
     /// <summary>

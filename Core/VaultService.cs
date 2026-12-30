@@ -6,7 +6,7 @@
 /// <remarks>
 /// The passphrase is never kept: it gives a key, held by the encryption service and released when the vault is locked.
 /// </remarks>
-public sealed class VaultService
+public sealed partial class VaultService
 {
     // 100 ms
     private const long MaximumRandomTicks = 100 * TimeSpan.TicksPerMillisecond;
@@ -181,7 +181,7 @@ public sealed class VaultService
         }
 
         var now = DateTimeOffset.UtcNow;
-        var storedEntry = entry with { CreatedAt = now, UpdatedAt = now, PreviousDates = [], OtherVersions = [] };
+        var storedEntry = entry with { CreatedAt = now, UpdatedAt = now, PreviousDates = [], OtherVersions = [], Origin = null };
         entries.Add(storedEntry);
         await SaveChangesAsync(() => entries.Remove(storedEntry), cancellationToken);
     }
@@ -215,7 +215,8 @@ public sealed class VaultService
             CreatedAt = previousEntry.CreatedAt,
             UpdatedAt = GetDateAfter(previousEntry.UpdatedAt),
             PreviousDates = isReplaced ? [.. previousEntry.PreviousDates, previousEntry.UpdatedAt] : previousEntry.PreviousDates,
-            OtherVersions = isReplaced ? previousEntry.OtherVersions : [.. previousEntry.GetVersions()]
+            OtherVersions = isReplaced ? previousEntry.OtherVersions : [.. previousEntry.GetVersions()],
+            Origin = previousEntry.Origin
         };
         await SaveChangesAsync(() => entries[index] = previousEntry, cancellationToken);
     }
@@ -323,17 +324,7 @@ public sealed class VaultService
             return false;
         }
 
-        _content = merged;
-        await SaveChangesAsync(
-            () =>
-            {
-                if (_content == merged)
-                {
-                    _content = previous;
-                }
-            },
-            cancellationToken);
-        StateChanged?.Invoke();
+        await SaveContentAsync(_ => merged, cancellationToken);
         return true;
     }
 
@@ -508,13 +499,16 @@ public sealed class VaultService
         var (keyHandle, content) = await OpenFileAsync(encryptedFileJson, password, cancellationToken);
         // A renaming made since the backup is kept: the other devices may still have to follow it.
         // Any other name is forgotten: the vault would leave the user who imports it.
-        var userName = VaultUserName.GetLatest(content.User, User == user ? _content!.User : null);
+        var current = User == user ? _content : null;
+        var userName = VaultUserName.GetLatest(content.User, current?.User);
         userName = VaultUser.Parse(userName?.Name) == user ? userName : null;
+        // The keys of the user stay the ones known by the other people, even with the backup of somebody else
+        var sharing = current?.Sharing ?? content.Sharing;
         await KeepKeyIfAsync(keyHandle, async () =>
         {
-            if (userName != content.User)
+            if (userName != content.User || sharing != content.Sharing)
             {
-                content = content with { User = userName };
+                content = content with { User = userName, Sharing = sharing };
                 encryptedFileJson = await _crypto.EncryptAsync(keyHandle, content.Serialize(), DateTimeOffset.UtcNow, cancellationToken);
             }
 
@@ -819,6 +813,11 @@ public sealed class VaultService
             throw new VaultException(VaultErrorCode.InvalidContent);
         }
 
+        if (content.Sharing?.IsValid() == false)
+        {
+            throw new VaultException(VaultErrorCode.InvalidContent);
+        }
+
         return content;
     }
 
@@ -837,6 +836,7 @@ public sealed class VaultService
             IsUtc(entry.CreatedAt) &&
             AreValidDates(entry.PreviousDates) &&
             entry.OtherVersions is not null &&
+            entry.Origin is null or { SenderKey: not null, ShareIds: not null } &&
             entry.GetVersions().All(IsValidVersion);
     }
 

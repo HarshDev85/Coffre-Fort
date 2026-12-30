@@ -3,10 +3,10 @@
 namespace Vault.Core;
 
 /// <summary>
-/// The decrypted content of a vault file: <c>{ "version": 4, "entries": [...], "deleted": [...], "user": {...} }</c>.
+/// The decrypted content of a vault file: <c>{ "version": 5, "entries": [...], "deleted": [...], "user": {...}, "sharing": {...} }</c>.
 /// </summary>
 /// <remarks>
-/// Version 3 does not know the renaming of the user, version 2 does not know the previous dates nor the other versions of an entry, version 1 has no deleted entries, and
+/// Version 4 does not know the sharing between users, version 3 does not know the renaming of the user, version 2 does not know the previous dates nor the other versions of an entry, version 1 has no deleted entries, and
 /// the first files only hold the bare list of entries: they are still read, and written in the current form at the next save.
 /// The version must be increased as soon as something is added to the content: an application that does not know it
 /// would lose it at its next save, so it refuses a newer version instead.
@@ -15,10 +15,11 @@ namespace Vault.Core;
 /// <param name="Entries">The entries.</param>
 /// <param name="Deleted">The traces of the deleted entries.</param>
 /// <param name="User">The name given to the user by the last renaming; <c>null</c> when there was none.</param>
-internal sealed record VaultPayload(int Version, List<PasswordEntry> Entries, List<DeletedEntry> Deleted, VaultUserName? User = null)
+/// <param name="Sharing">The keys of the user and the known people; <c>null</c> before the first exchange.</param>
+internal sealed record VaultPayload(int Version, List<PasswordEntry> Entries, List<DeletedEntry> Deleted, VaultUserName? User = null, VaultShareState? Sharing = null)
 {
     /// <summary>The version written by this application, and the highest one it can read.</summary>
-    public const int CurrentVersion = 4;
+    public const int CurrentVersion = 5;
 
     private static readonly JsonSerializerOptions _jsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -84,6 +85,6 @@ internal sealed record VaultPayload(int Version, List<PasswordEntry> Entries, Li
         }
 
         var content = root.Deserialize<VaultPayload>(_jsonOptions);
-        return content! with { Version = CurrentVersion, Deleted = version == 1 ? [] : content.Deleted, User = version < 4 ? null : content.User };
+        return content! with { Version = CurrentVersion, Deleted = version == 1 ? [] : content.Deleted, User = version < 4 ? null : content.User, Sharing = version < 5 ? null : content.Sharing };
     }
 }

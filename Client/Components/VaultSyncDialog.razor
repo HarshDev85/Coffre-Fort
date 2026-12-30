@@ -56,11 +56,19 @@
 							}
 							<LgTextBox Label="#vaultSyncFile" Disabled="true" Value="@Manager.Settings?.FileName" />
 							<LgTextBox Label="#vaultSyncUser" Disabled="true" Value="@Manager.Settings?.User" />
+							@if (VaultService.ShareIdentity is { } identity)
+							{
+								<VaultShareCode Identity="identity" Label="#vaultShareOwnCode" Tooltip="#vaultShareOwnCodeHint" />
+							}
 							<div class="vault-actions vault-actions-end">
 								<LgButton Text="#vaultSyncDisable" Kind="ButtonKind.Secondary" ConfirmationMessage="#vaultSyncConfirmDisable" OnClick="DisableAsync" />
 								<LgButton Text="#vaultSyncChangeAccount" Kind="ButtonKind.Secondary" OnClick="StartChange" />
 								<LgButton Text="#vaultSyncNow" IconName="@IconNames.All.ArrowRepeat" Disabled="@(Manager.State == VaultSyncState.Running)" OnClick="SynchronizeAsync" />
 							</div>
+							@if (Manager.SharingProblem is { } sharingProblem)
+							{
+								<LgLabel Text="@("vaultShareProblem".Translate(VaultErrors.GetMessage(new VaultException(sharingProblem))))" CssClass="vault-warning" />
+							}
 							@if (Manager.Devices.Count > 0)
 							{
 								<LgLabel Text="#vaultSyncDevices" CssClass="vault-notice" />

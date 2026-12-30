@@ -131,5 +131,85 @@
       "name": "Camille",
       "changedAt": "2026-01-04T11:30:00+00:00"
     }
+  },
+  "version5": {
+    "version": 5,
+    "entries": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "label": "Messagerie",
+        "username": "camille@example.test",
+        "password": "exemple-Été-€-🔑",
+        "url": "https://mail.example.test",
+        "description": "Première ligne\nSeconde ligne",
+        "createdAt": "2026-01-01T08:00:00+00:00",
+        "updatedAt": "2026-01-02T09:30:00+00:00",
+        "previousDates": [
+          "2026-01-01T08:00:00+00:00",
+          "2026-01-01T18:00:00+00:00"
+        ],
+        "otherVersions": [
+          {
+            "label": "Messagerie",
+            "username": "camille@example.test",
+            "password": "exemple-autre-appareil",
+            "url": "https://mail.example.test",
+            "description": null,
+            "updatedAt": "2026-01-02T09:00:00+00:00"
+          }
+        ]
+      },
+      {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "label": "Wi-Fi",
+        "username": null,
+        "password": "exemple \"quotes\" \\ <&>",
+        "url": null,
+        "description": null,
+        "createdAt": "2026-01-03T10:00:00+00:00",
+        "updatedAt": "2026-01-03T10:00:00+00:00",
+        "previousDates": [],
+        "otherVersions": [],
+        "origin": {
+          "senderKey": "BHfbACRC+HMxVfyYNhrm0d7kGU/rhMeAizkFPsWQx95RSJBuK8s8lC7Y+3y3aftcaLVFoT5DBq0fsQ6x0Zewq40=",
+          "entryId": "44444444-4444-4444-8444-444444444444",
+          "shareIds": [
+            "22222222-2222-4222-8222-222222222222"
+          ]
+        }
+      }
+    ],
+    "deleted": [
+      {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "deletedAt": "2026-01-04T11:00:00+00:00",
+        "previousDates": [
+          "2026-01-03T09:00:00+00:00"
+        ]
+      }
+    ],
+    "user": {
+      "name": "Camille",
+      "changedAt": "2026-01-04T11:30:00+00:00"
+    },
+    "sharing": {
+      "keys": {
+        "encryptionKey": "BKR0tTjLC+SHxKmf+h+TJOje0R/An7pB9gYw/Pgz8c29YFrzSBmCVvE20mu0Bm35QqShQkPirRRIo+P3U9xkAsw=",
+        "encryptionPrivateKey": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgifdbD7hGqMBWGH4KM9997PmY3bPpmWtetk0KCuloHPWhRANCAASkdLU4ywvkh8Spn/ofkyTo3tEfwJ+6QfYGMPz4M/HNvWBa80gZglbxNtJrtAZt+UKkoUJD4q0USKPj91PcZALM",
+        "signingKey": "BLgw1u6pdlpqkCXuE0idHOs9PjylGIbsDCN/+7OwKzDvGWoKHGvZos6CGQWJDGvwviL5sFJASl6CFoXUj+QWTnA=",
+        "signingPrivateKey": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgFahTeqjP9tTrJaEiveKoT7HG5DeWHr4QHMK8vdNA/SihRANCAAS4MNbuqXZaapAl7hNInRzrPT48pRiG7Awjf/uzsCsw7xlqChxr2aLOghkFiQxr8L4i+bBSQEpeghaF1I/kFk5w",
+        "createdAt": "2026-01-01T00:00:00+00:00"
+      },
+      "confirmed": [
+        {
+          "identity": {
+            "name": "Alex",
+            "encryptionKey": "BJioybehso/rmXKicWzJqcYT9rYenRUq1PVJMUwQf0z9k6a/Lci5cTsHGCPmM/nE5XGv7xZxNMcGmdKElmPWrOg=",
+            "signingKey": "BHfbACRC+HMxVfyYNhrm0d7kGU/rhMeAizkFPsWQx95RSJBuK8s8lC7Y+3y3aftcaLVFoT5DBq0fsQ6x0Zewq40="
+          },
+          "confirmedAt": "2026-01-03T10:00:00+00:00"
+        }
+      ]
+    }
   }
 }

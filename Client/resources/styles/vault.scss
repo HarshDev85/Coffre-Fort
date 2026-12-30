@@ -213,6 +213,43 @@ body:has(.vault-sync-dialog) .modal.show:not(.vault-sync-dialog, :has(.vault-syn
     overflow-wrap: anywhere;
 }
 
+// Copies received from other users, above the list: many of them must not hide it
+.vault-shares {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    gap: .5rem;
+    max-height: 40%;
+    overflow-y: auto;
+
+    .vault-device {
+        align-items: center;
+    }
+
+    .btn {
+        flex: 0 0 auto;
+    }
+}
+
+// The code compared by two people: groups of digits, easy to read aloud
+.vault-share-code {
+    font-family: monospace;
+    font-size: 1.2rem;
+    font-weight: 600;
+    text-align: center;
+}
+
+// Check of another user, inside a window
+.vault-identity {
+    padding: .75rem;
+    border: 1px solid #ced4da;
+    border-radius: 5px;
+
+    .vault-actions {
+        margin-bottom: 0;
+    }
+}
+
 // An entry with several versions, in the list
 .vault-entry-versions {
     font-size: .85rem;

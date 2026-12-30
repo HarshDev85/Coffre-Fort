@@ -72,6 +72,7 @@ else if (VaultService.IsUnlocked)
 					<LgTextBox Placeholder="#vaultSearch" AriaLabel="@("vaultSearch".Translate())" OnInput="UpdateSearch" OnKeyUp="SearchKeyUp" Value="@_query" AutoFocus="true" />
 					<LgButton Text="#vaultNewEntry" IconName="@IconNames.Add" OnClick="StartNewEntry" />
 				</div>
+				<VaultSharesPanel OnAccepted="OnShareAccepted" />
 				<LgListView TItem="PasswordEntry" Items="VisibleEntries" Title="@EntriesTitle" IconName="@IconNames.All.Key"
 							StateId="vault-entry-list" KeyField="Id" ItemMinWidth="100%" AllowPaging="false" ActiveItem="_selectedEntry" ActiveItemChanged="SelectEntry"
 							NoDataTitle="@(_query.Length == 0 ? "#vaultEmptyList" : "#vaultNoSearchResults")"
@@ -152,6 +153,11 @@ else if (VaultService.IsUnlocked)
 								<LgToolbarButton Text="#vaultEdit" IconName="@IconNames.Edit" OnClick="StartEdit" />
 								<LgToolbarButton Text="#vaultNewFromEntry" IconName="@IconNames.All.Files" OnClick="StartNewFromEntry"
 												 Tooltip="@("vaultNewFromEntryHint".Translate())" />
+								@if (SyncManager.Settings is not null)
+								{
+									<LgToolbarButton Text="#vaultShare" IconName="@IconNames.All.Share" OnClick="@(() => _sharing = true)"
+													 Tooltip="@("vaultShareTooltip".Translate())" />
+								}
 							</LgToolbarGroup>
 						</Toolbar>
 						<ChildContent>
@@ -219,4 +225,8 @@ else if (VaultService.IsUnlocked)
 			</MainContent>
 		</LgSplitContainer>
 	</div>
+	@if (_sharing && _selectedEntry is not null)
+	{
+		<VaultShareDialog @key="_selectedEntry.Id" Entry="_selectedEntry" OnClose="@(() => _sharing = false)" />
+	}
 }

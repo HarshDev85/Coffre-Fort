@@ -1,0 +1,29 @@
+﻿@inherits LgComponentBase
+
+@if (Manager.Shares.Count > 0 || Manager.UnreadableShares.Count > 0)
+{
+	<div class="vault-shares">
+		@foreach (var share in Manager.Shares)
+		{
+			<div class="vault-device" @key="share.Id">
+				<div class="vault-device-text">
+					<LgLabel Text="@("vaultShareReceived".Translate(share.Sender.Name))" CssClass="vault-hint" />
+					<div class="vault-entry-label">@share.Label</div>
+				</div>
+				<LgButton Text="#vaultShareOpen" IconName="@IconNames.All.Eye" OnClick="@(() => _openedId = share.Id)" />
+			</div>
+		}
+		@if (Manager.UnreadableShares.Count > 0)
+		{
+			<div class="vault-device">
+				<LgLabel Text="@("vaultShareUnreadable".Translate(Manager.UnreadableShares.Count))" CssClass="vault-hint" />
+				<LgButton IconName="@IconNames.Delete" Kind="ButtonKind.Secondary" ConfirmationMessage="#vaultShareConfirmRemoveUnreadable" OnClick="RemoveUnreadableAsync"
+						  Tooltip="@("vaultShareRemoveUnreadable".Translate())" AriaLabel="@("vaultShareRemoveUnreadable".Translate())" />
+			</div>
+		}
+	</div>
+	@if (Manager.Shares.FirstOrDefault(share => share.Id == _openedId) is { } opened)
+	{
+		<VaultReceivedShareDialog @key="opened.Id" Share="opened" OnAccepted="OnAccepted" OnClose="@(() => _openedId = null)" />
+	}
+}
