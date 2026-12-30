@@ -9,7 +9,7 @@ public static class VaultErrors
 {
 
     /// <summary>
-    /// JavaScript error codes (see <c>vaultCrypto.js</c>, <c>vaultSharing.js</c>, <c>vaultStorage.js</c> and <c>vaultRemote.js</c> in <c>wwwroot/js</c>) and their .NET equivalent.
+    /// JavaScript error codes (see <c>vaultCrypto.js</c>, <c>vaultBiometrics.js</c>, <c>vaultSharing.js</c>, <c>vaultStorage.js</c> and <c>vaultRemote.js</c> in <c>wwwroot/js</c>) and their .NET equivalent.
     /// </summary>
     private static readonly (string JsCode, VaultErrorCode Code)[] _jsCodes =
     [
@@ -18,6 +18,8 @@ public static class VaultErrors
         ("VAULT_DECRYPTION_FAILED", VaultErrorCode.DecryptionFailed),
         ("VAULT_LOCKED", VaultErrorCode.Locked),
         ("VAULT_CRYPTO_UNAVAILABLE", VaultErrorCode.CryptoUnavailable),
+        ("VAULT_BIOMETRICS_CANCELLED", VaultErrorCode.BiometricsCancelled),
+        ("VAULT_BIOMETRICS_UNAVAILABLE", VaultErrorCode.BiometricsUnavailable),
         ("VAULT_STORAGE_UNAVAILABLE", VaultErrorCode.StorageUnavailable),
         ("VAULT_STORAGE_FAILED", VaultErrorCode.StorageFailed),
         ("VAULT_REMOTE_UNREACHABLE", VaultErrorCode.RemoteUnreachable),
@@ -81,6 +83,8 @@ public static class VaultErrors
                 VaultErrorCode.DuplicateEntry => "#vaultErrorDuplicateEntry",
                 VaultErrorCode.EntryNotFound => "#vaultErrorEntryNotFound",
                 VaultErrorCode.ShareTooLarge => "#vaultErrorShareTooLarge",
+                VaultErrorCode.BiometricsCancelled => "#vaultErrorBiometricsCancelled",
+                VaultErrorCode.BiometricsUnavailable => "#vaultErrorBiometricsUnavailable",
                 VaultErrorCode.CryptoUnavailable => "#vaultErrorCryptoUnavailable",
                 VaultErrorCode.ModifiedElsewhere => "#vaultErrorModifiedElsewhere",
                 VaultErrorCode.StorageUnavailable => "#vaultErrorStorageUnavailable",

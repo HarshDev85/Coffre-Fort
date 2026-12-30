@@ -36,9 +36,19 @@
 					@if (!IsCreating)
 					{
 						<div class="vault-field">
-							<LgPasswordBox Label="#vaultMasterPassword" @bind-Value="_unlockForm.MasterPassword" AutoFocus="@(_unlockForm.UserName.Length > 0)" />
+							<LgPasswordBox Label="#vaultMasterPassword" @bind-Value="_unlockForm.MasterPassword"
+										   AutoFocus="@(_unlockForm.UserName.Length > 0 && _biometricsState is not VaultBiometricsState.Ready)" />
 							<LgButton Text="@(_busy ? "#vaultOpening" : "#vaultUnlock")" IconName="@IconNames.All.Unlock" Disabled="@_busy" IsSubmit="true" />
 						</div>
+						@if (_biometricsState is VaultBiometricsState.Ready)
+						{
+							<LgButton Text="#vaultBiometricsUnlock" IconName="@IconNames.All.Fingerprint" Kind="ButtonKind.Secondary" CssClass="vault-biometrics"
+									  Disabled="@_busy" OnClick="UnlockWithBiometricsAsync" />
+						}
+						else if (_biometricsState is VaultBiometricsState.PassphraseRequired)
+						{
+							<LgLabel Text="@("vaultBiometricsPassphraseRequired".Translate(BiometricsOptions.PassphraseInterval.TotalDays))" CssClass="vault-notice" />
+						}
 					}
 					else
 					{

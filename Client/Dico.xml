@@ -119,6 +119,18 @@
   <string key="vaultChangingPassphrase" fr="Changement…" />
   <string key="vaultPassphraseChanged" fr="Phrase secrète changée. Utilisez désormais la nouvelle." />
   <string key="vaultCurrentPassphraseWrong" fr="La phrase secrète actuelle est incorrecte." />
+  <string key="vaultBiometrics" fr="Ouverture par biométrie" />
+  <string key="vaultBiometricsDescription" fr="Ouvrez ce coffre avec votre empreinte ou votre visage, sur cet appareil uniquement. Votre phrase secrète n’est pas enregistrée et reste utilisable." />
+  <string key="vaultBiometricsWarning" fr="Le code de cet appareil peut remplacer la biométrie : toute personne qui le connaît pourra ouvrir le coffre." />
+  <string key="vaultBiometricsEnable" fr="Activer" />
+  <string key="vaultBiometricsWaiting" fr="En attente…" />
+  <string key="vaultBiometricsEnabled" fr="Ouverture par biométrie activée sur cet appareil." />
+  <string key="vaultBiometricsDisabled" fr="Ouverture par biométrie désactivée sur cet appareil." />
+  <string key="vaultBiometricsEnabledHere" fr="L’ouverture par biométrie est activée sur cet appareil." />
+  <string key="vaultBiometricsInterval" fr="Votre phrase secrète est redemandée tous les {0} jours, pour ne pas l’oublier. Si vous la changez, il faudra réactiver la biométrie." />
+  <string key="vaultBiometricsPasskeyHint" fr="Après la désactivation, la clé d’accès peut rester visible dans les réglages de l’appareil : vous pouvez l’y supprimer." />
+  <string key="vaultBiometricsUnlock" fr="Ouvrir avec la biométrie" />
+  <string key="vaultBiometricsPassphraseRequired" fr="Saisissez votre phrase secrète : elle est redemandée tous les {0} jours, pour ne pas l’oublier." />
   <string key="vaultPassphraseUnchanged" fr="La nouvelle phrase est identique à l’actuelle." />
   <string key="vaultSyncTitle" fr="Sauvegarde et synchronisation" />
   <string key="vaultTabWebDav" fr="WebDAV" />
@@ -135,6 +147,8 @@
   <string key="vaultSyncEnabled" fr="Synchronisation activée sur cet appareil." />
   <string key="vaultSyncFile" fr="Fichier de cet appareil" />
   <string key="vaultSyncNow" fr="Synchroniser" />
+  <string key="vaultSyncNowMenu" fr="Synchroniser maintenant" />
+  <string key="vaultSyncSuccess" fr="Synchronisation terminée." />
   <string key="vaultSyncChangeAccount" fr="Changer le compte" />
   <string key="vaultSyncDisable" fr="Désactiver" />
   <string key="vaultSyncConfirmDisable" fr="Désactiver la synchronisation sur cet appareil ? Vos fiches y restent, ainsi que son fichier chiffré sur le routeur." />
@@ -228,6 +242,8 @@
   <string key="vaultErrorDuplicateEntry" fr="Une fiche avec cet identifiant existe déjà." />
   <string key="vaultErrorEntryNotFound" fr="Cette fiche n’existe plus dans le coffre." />
   <string key="vaultErrorCryptoUnavailable" fr="Le chiffrement n’est pas disponible dans ce navigateur. Ouvrez l’application en HTTPS." />
+  <string key="vaultErrorBiometricsCancelled" fr="La vérification a été annulée ou n’a pas abouti. Réessayez, ou utilisez votre phrase secrète." />
+  <string key="vaultErrorBiometricsUnavailable" fr="La biométrie ne peut pas ouvrir ce coffre sur cet appareil. Utilisez votre phrase secrète." />
   <string key="vaultErrorStorageUnavailable" fr="Le stockage local du navigateur n’est pas disponible (navigation privée ?)." />
   <string key="vaultErrorStorageFailed" fr="L’enregistrement local du coffre a échoué." />
   <string key="vaultErrorModifiedElsewhere" fr="Le coffre a été modifié dans un autre onglet : votre modification n’a pas été enregistrée. Le coffre vient d’être rechargé, refaites-la si besoin." />

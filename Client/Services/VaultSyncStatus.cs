@@ -16,7 +16,7 @@ public static class VaultSyncStatus
         return manager.State switch
         {
             VaultSyncState.Disabled => IconNames.All.Cloud,
-            VaultSyncState.Running => IconNames.All.ArrowRepeat,
+            VaultSyncState.Running => IconNames.All.CloudArrowUp,
             VaultSyncState.Synchronized when manager.Devices.All(device => device.Problem is null) => IconNames.All.CloudCheckFill,
             VaultSyncState.Failed when IsUnreachable(manager) => IconNames.All.CloudSlash,
             _ => IconNames.All.ExclamationTriangleFill

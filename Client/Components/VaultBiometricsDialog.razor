@@ -1,0 +1,32 @@
+﻿@inherits LgComponentBase
+
+<LgModal Visible="true" Title="#vaultBiometrics" IconName="@IconNames.All.Fingerprint" Centered="true" OnClose="OnClose">
+	<ChildContent>
+		@if (_state is VaultBiometricsState.Disabled)
+		{
+			<LgEditForm Model="_form" OnValidSubmit="EnableAsync" IgnoreFormTracking="true" CssClass="vault-stack">
+				<LgLabel Text="#vaultBiometricsDescription" />
+				<LgLabel Text="#vaultBiometricsWarning" CssClass="vault-hint" />
+				<LgPasswordBox Label="#vaultCurrentPassphrase" @bind-Value="_form.Passphrase" AutoFocus="true" />
+				<div class="vault-actions vault-actions-end">
+					<LgButton Text="#vaultCancel" IconName="@IconNames.Cancel" Kind="ButtonKind.Secondary" Disabled="@_busy" OnClick="CancelAsync" />
+					<LgButton Text="@(_busy ? "#vaultBiometricsWaiting" : "#vaultBiometricsEnable")" Disabled="@_busy" IsSubmit="true" />
+				</div>
+			</LgEditForm>
+		}
+		else if (_state is not null)
+		{
+			<div class="vault-stack">
+				<LgLabel Text="#vaultBiometricsEnabledHere" CssClass="vault-notice" />
+				@if (Options.PassphraseInterval > TimeSpan.Zero)
+				{
+					<LgLabel Text="@("vaultBiometricsInterval".Translate(Options.PassphraseInterval.TotalDays))" />
+				}
+				<LgLabel Text="#vaultBiometricsPasskeyHint" CssClass="vault-hint" />
+				<div class="vault-actions vault-actions-end">
+					<LgButton Text="#vaultSyncDisable" Kind="ButtonKind.Secondary" Disabled="@_busy" OnClick="DisableAsync" />
+				</div>
+			</div>
+		}
+	</ChildContent>
+</LgModal>

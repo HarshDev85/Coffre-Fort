@@ -128,6 +128,25 @@ public sealed partial class VaultService
     }
 
     /// <summary>
+    /// Unlock the stored vault of a user without the passphrase (see <see cref="VaultBiometrics"/>).
+    /// </summary>
+    /// <param name="user">The user.</param>
+    /// <param name="open">Opens the stored file; its key is kept by the encryption service.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <exception cref="VaultException">The user has no vault, or it cannot be opened.</exception>
+    internal async Task UnlockAsync(VaultUser user, Func<string, Task<OpenedVaultFile>> open, CancellationToken cancellationToken)
+    {
+        using var turn = await EnterAsync(cancellationToken);
+        var encryptedFile = await _storage.LoadAsync(user, cancellationToken) ?? throw new VaultException(VaultErrorCode.VaultNotFound);
+        var (keyHandle, content) = ReadOpenedFile(await open(encryptedFile));
+        SetKey(keyHandle);
+        _user = user;
+        _content = content;
+        _storedFile = encryptedFile;
+        StateChanged?.Invoke();
+    }
+
+    /// <summary>
     /// Create and store the empty vault of a user, which is then unlocked.
     /// </summary>
     /// <param name="user">The user.</param>
@@ -691,7 +710,14 @@ public sealed partial class VaultService
         ArgumentException.ThrowIfNullOrWhiteSpace(password);
         ArgumentException.ThrowIfNullOrWhiteSpace(encryptedFileJson);
 
-        var opened = await _crypto.OpenAsync(encryptedFileJson, password, _iterations, cancellationToken);
+        return ReadOpenedFile(await _crypto.OpenAsync(encryptedFileJson, password, _iterations, cancellationToken));
+    }
+
+    /// <summary>
+    /// Read the content of an opened file; its key is released when the content is not valid.
+    /// </summary>
+    private (string KeyHandle, VaultPayload Content) ReadOpenedFile(OpenedVaultFile opened)
+    {
         try
         {
             return (opened.KeyHandle, ReadContent(opened.PlaintextJson));

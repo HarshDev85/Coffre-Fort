@@ -12,15 +12,16 @@ La solution `Vault.sln` contient :
 
 - **Création du coffre** : phrase secrète saisie deux fois, d'au moins 6 caractères (`VaultPassphrasePolicy.MinimumLength`), avec un indicateur de robustesse.
 - **Déverrouillage** : le coffre déchiffré reste en mémoire ; un rechargement de la page ou le bouton cadenas du menu le verrouille.
+- **Ouverture par biométrie** (facultative) : empreinte, visage ou Windows Hello à la place de la phrase secrète, activée pour un coffre sur un appareil. Voir [Ouverture par biométrie](#ouverture-par-biométrie).
 - **Fiches** : nom, adresse web, identifiant, mot de passe, description ; recherche instantanée ; liste triée par nom, puis de la plus récente à la plus ancienne ; « Ouvrir le site » ouvre l'adresse dans un nouvel onglet, sans accès à la page du coffre (`noopener`).
 - **Générateur de mot de passe** : sur une nouvelle fiche, le dé à côté du mot de passe en tire un au hasard. L'œil du champ, maintenu appuyé, le montre. Les règles sont dans `VaultPasswordGenerator` (voir [Règles des mots de passe générés](#règles-des-mots-de-passe-générés)).
 - **Nouvelle fiche à partir d'une autre** : le bouton « Nouvelle » d'une fiche en ouvre une autre avec les mêmes champs, sauf le mot de passe.
-- **Sauvegarde** : export d'un fichier chiffré `.enc`. L'export et l'import sont dans la fenêtre « Sauvegarde et synchronisation » (le nuage de l'en-tête), onglet « Manuel (.enc) » ; l'import est aussi proposé sur l'écran d'ouverture.
+- **Sauvegarde** : export d'un fichier chiffré `.enc`. L'export et l'import sont dans la fenêtre « Sauvegarde et synchronisation » (le nuage de l'en-tête ; sur téléphone, dans le menu ☰), onglet « Manuel (.enc) » ; l'import est aussi proposé sur l'écran d'ouverture.
 - **Import** : choix du fichier `.enc` puis de sa phrase secrète. Le fichier est déchiffré avant toute confirmation ; s'il existe déjà un coffre sur l'appareil, son remplacement est confirmé avec le nombre de fiches importées. Après l'import, la phrase secrète du fichier devient celle du coffre.
 - **Synchronisation** (facultative) : les mêmes fiches sur plusieurs appareils, par un dossier WebDAV du réseau de la maison qui ne reçoit que des fichiers chiffrés. Voir [Synchronisation entre appareils](#synchronisation-entre-appareils).
 - **Partage d'une fiche** : le bouton « Partager » envoie une copie chiffrée à une autre personne qui a son coffre sur le même routeur. Voir [Partager une fiche](#partager-une-fiche).
 - **Changement de phrase secrète** : la clé de l'en-tête demande la phrase actuelle puis deux fois la nouvelle. Le coffre est chiffré à nouveau avec une nouvelle clé. Les fichiers `.enc` déjà exportés gardent l'ancienne phrase : en exporter un nouveau, et supprimer les anciens si l'ancienne phrase est connue de quelqu'un.
-- **Verrouillage automatique** : après 5 minutes d'inactivité ou 60 secondes page masquée (`VaultAutoLock` dans `Client/wwwroot/appsettings.json`, `0` pour désactiver une règle). Un bouton à côté du cadenas suspend les deux délais jusqu'au prochain verrouillage. Une fiche en cours de saisie non enregistrée est perdue au verrouillage.
+- **Verrouillage automatique** : après 5 minutes d'inactivité ou 60 secondes page masquée (`VaultAutoLock` dans `Client/wwwroot/appsettings.json`, `0` pour désactiver une règle). Le bouton pause, à droite de l'en-tête, suspend les deux délais jusqu'au prochain verrouillage. Une fiche en cours de saisie non enregistrée est perdue au verrouillage.
 - **Presse-papiers** : un mot de passe copié est effacé après 30 secondes (`VaultClipboard` dans `Client/wwwroot/appsettings.json`, `0` pour désactiver), ou au retour ou au clic suivant sur la page si le navigateur refuse l'accès avant. Si la lecture du presse-papiers est autorisée, un autre contenu copié entre-temps est conservé ; sinon il est effacé aussi. Rien n'est effacé si la page est fermée ou rechargée, et l'historique du presse-papiers de Windows (Windows + V) n'est pas concerné.
 - **Gestionnaire de mots de passe du navigateur** : le navigateur peut proposer d'enregistrer la phrase secrète ou le mot de passe d'une fiche, `autocomplete="off"` ne l'empêche pas. Choisir « Jamais » pour ce site, sinon une copie sort du coffre ; l'écran d'ouverture le rappelle.
 - **Plusieurs onglets** : un enregistrement est refusé si un autre onglet a modifié le coffre entre-temps ; l'onglet recharge alors le coffre et garde la saisie en cours.
@@ -158,7 +159,7 @@ Chaque prénom a son sous-dossier, créé par l'application à la première sync
 2. Exporter une sauvegarde `.enc`, puis l'importer sur les autres appareils : ils ont ainsi la même phrase secrète. Saisir le même prénom sur chacun. Des coffres créés séparément peuvent aussi être réunis (voir plus bas).
 3. Sur chaque appareil, coffre ouvert, cliquer sur le nuage de l'en-tête, choisir l'onglet « WebDAV », vérifier le nom de l'appareil, puis saisir le compte WebDAV et son mot de passe.
 
-L'échange se fait ensuite à l'ouverture du coffre, après chaque enregistrement et avec « Synchroniser ». Les changements d'un autre appareil n'arrivent donc pas tout seuls dans un coffre déjà ouvert. Loin de la maison, rien ne change : l'échange suivant rattrape tout.
+L'échange se fait ensuite à l'ouverture du coffre, après chaque enregistrement et avec les flèches à droite de l'en-tête (« Synchroniser maintenant »). Les changements d'un autre appareil n'arrivent donc pas tout seuls dans un coffre déjà ouvert. Loin de la maison, rien ne change : l'échange suivant rattrape tout.
 
 ### Cas particuliers
 
@@ -220,12 +221,26 @@ node Tools/recover-vault.mjs coffre-20261229.enc
 - `--output fiches.json` les écrit dans un nouveau fichier, **non chiffré** : le supprimer dès que possible.
 - Garder une copie de ce script et de `Docs/FORMAT.md` avec les sauvegardes. `Docs/FORMAT.md` décrit le format complet, pour écrire un autre outil si besoin.
 
+## Ouverture par biométrie
+
+1. Ouvrir le coffre avec la phrase secrète.
+2. Dans l'en-tête, ouvrir « Ouverture par biométrie » (l'empreinte ; sur téléphone, dans le menu ☰), saisir la phrase secrète puis « Activer ». L'appareil demande une ou deux vérifications.
+3. L'écran d'ouverture propose alors « Ouvrir avec la biométrie ».
+
+- Le réglage vaut pour un coffre, sur un appareil et un navigateur. Il n'apparaît que si l'appareil a un lecteur configuré (Windows Hello, empreinte ou visage) et si le navigateur gère l'extension `prf` ; sinon un message le dit à l'activation.
+- La phrase secrète reste utilisable et indispensable : elle est redemandée tous les 14 jours (`VaultBiometrics:PassphraseDays` dans `Client/wwwroot/appsettings.json`, `0` pour ne jamais la redemander).
+- Après un changement de phrase secrète, la biométrie est à réactiver.
+- Le code de l'appareil peut remplacer la biométrie : la personne qui le connaît peut ouvrir le coffre. Ne pas l'activer sur un appareil dont le code est partagé.
+- Changer l'adresse du site rend la biométrie inutilisable : l'ouvrir à la nouvelle adresse et la réactiver.
+- Après la désactivation, la clé d'accès peut rester visible dans les réglages de l'appareil ; elle n'ouvre plus rien et peut y être supprimée.
+
 ## Données et sécurité
 
 - La page n'exécute que les scripts du site et ne communique qu'avec lui (« Content-Security-Policy » de `Client/wwwroot/index.html`). Pour appeler un autre site, il faudrait l'ajouter à `connect-src`. Au démarrage, la console signale un `eval` bloqué dans `AuthenticationService.js` : c'est attendu et sans effet.
 - Le journal d'erreurs de Lagoon est désactivé (`Client/Main.cs`) : sans serveur, il gardait les erreurs en clair dans le navigateur. Une erreur inattendue n'apparaît que dans la console du navigateur ; elle n'est ni envoyée ni enregistrée.
 - IndexedDB reçoit uniquement l'enveloppe chiffrée et, si la synchronisation est activée, ses réglages : nom du fichier de l'appareil, compte WebDAV et son mot de passe, chiffré avec la clé du coffre. Ces réglages ne sont ni dans le coffre, ni dans ses sauvegardes ; les fiches déchiffrées restent en mémoire tant que le coffre est ouvert, et disparaissent au verrouillage ou au rechargement.
 - La phrase secrète ne sert qu'à l'ouverture : elle donne une clé non extractible, gardée par le module `vaultCrypto.js` jusqu'au verrouillage. L'application ne conserve pas la phrase.
+- Si l'ouverture par biométrie est activée, IndexedDB garde aussi la clé du coffre, chiffrée par un secret que l'appareil ne donne qu'après une vérification (extension `prf` de WebAuthn, puis HKDF-SHA-256 et AES-256-GCM). Cette clé chiffrée n'est ni dans le coffre, ni dans ses sauvegardes, ni sur le routeur.
 - Web Crypto utilise PBKDF2-SHA-256, 600 000 itérations par défaut (configurables dans `Client/wwwroot/appsettings.json`), un salt de 16 octets propre à chaque coffre et AES-256-GCM avec un IV neuf de 12 octets à chaque chiffrement.
 - Le fichier `.enc` n'expose que les métadonnées KDF / cipher / date ; les fiches sont dans le ciphertext authentifié.
 - Le contenu chiffré porte un numéro de version (`Core/VaultPayload.cs`). Les premiers fichiers, sans numéro, restent lisibles et sont convertis au premier enregistrement. Un contenu écrit par une version plus récente de l'application est refusé sans être modifié : mettre à jour l'application sur tous les appareils.

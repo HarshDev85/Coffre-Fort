@@ -5,18 +5,32 @@
 <LgMenuConfiguration>
     <Menu>
         <LgMenuItem Link="Pages.Index.Link()" />
+        @if (VaultService.IsUnlocked)
+        {
+            <LgMenuItem Text="@SyncText" HideRootLevelText="true" ShowTextAsTooltip="true"
+                        IconName="@VaultSyncStatus.GetIconName(SyncManager)" OnClick="OpenSync" />
+            <LgMenuItem Text="#vaultChangePassphrase" HideRootLevelText="true" ShowTextAsTooltip="true"
+                        IconName="@IconNames.All.KeyFill" OnClick="OpenPassphrase" />
+            @if (_biometricsAvailable)
+            {
+                <LgMenuItem Text="#vaultBiometrics" HideRootLevelText="true" ShowTextAsTooltip="true"
+                            IconName="@IconNames.All.Fingerprint" OnClick="OpenBiometrics" />
+            }
+        }
     </Menu>
     <Toolbar>
         @if (VaultService.IsUnlocked)
         {
+            @if (SyncManager.State != VaultSyncState.Disabled)
+            {
+                <LgMenuItem Text="@(IsSynchronizing ? "#vaultSyncRunning" : "#vaultSyncNowMenu")" IconName="@IconNames.All.ArrowRepeat"
+                            CssClass="@(IsSynchronizing ? "vault-sync-running" : "")" OnClick="SynchronizeAsync" />
+            }
             @if (AutoLock.IsEnabled)
             {
                 <LgMenuItem Text="@(AutoLock.IsOnHold ? "#vaultResumeAutoLock" : "#vaultHoldAutoLock")" OnClick="ToggleAutoLock"
                             IconName="@(AutoLock.IsOnHold ? IconNames.All.PlayCircleFill : IconNames.All.PauseCircleFill)" />
             }
-            <LgMenuItem Text="@SyncText" IconName="@VaultSyncStatus.GetIconName(SyncManager)" OnClick="OpenSync" />
-            <LgMenuItem Text="#vaultChangePassphrase" IconName="@IconNames.All.KeyFill" OnClick="OpenPassphrase" />
-            <LgMenuItem Text="#vaultLock" IconName="@IconNames.All.LockFill" OnClick="Lock" />
         }
 @{
 #if DEBUG
@@ -26,6 +40,10 @@
 #endif
 }
         <LgAboutMenuItem />
+        @if (VaultService.IsUnlocked)
+        {
+            <LgMenuItem Text="#vaultLock" IconName="@IconNames.All.LockFill" OnClick="Lock" />
+        }
     </Toolbar>
 </LgMenuConfiguration>
 @if (_syncShown && VaultService.IsUnlocked)
@@ -35,4 +53,8 @@
 @if (_passphraseShown && VaultService.IsUnlocked)
 {
     <VaultPassphraseDialog OnClose="ClosePassphrase" />
+}
+@if (_biometricsShown && VaultService.IsUnlocked)
+{
+    <VaultBiometricsDialog OnClose="CloseBiometrics" />
 }

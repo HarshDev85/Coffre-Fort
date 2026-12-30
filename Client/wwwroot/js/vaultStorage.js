@@ -2,6 +2,7 @@ const databaseName = "coffre-vault";
 const storeName = "encrypted-vault";
 const vaultPrefix = "vault/";
 const syncSettingsPrefix = "sync-settings/";
+const biometricsPrefix = "biometrics/";
 const lastUserKey = "last-user";
 // Records of the versions that had a single vault, without user
 const unnamedVaultKey = "primary";
@@ -193,7 +194,7 @@ export function assignUnnamed(userId, expectedFileJson, encryptedFileJson) {
 }
 
 /**
- * Store a vault under the new name of its user, with its synchronisation settings; this name becomes the last one typed.
+ * Store a vault under the new name of its user, with its synchronisation settings and its key for biometrics; this name becomes the last one typed.
  * @param {string} userId The simplified name of the user.
  * @param {string} newUserId The simplified new name; the same one when only the way to write the name changes.
  * @param {string} newName The new name, as typed.
@@ -203,15 +204,19 @@ export function assignUnnamed(userId, expectedFileJson, encryptedFileJson) {
  */
 export function rename(userId, newUserId, newName, expectedFileJson, encryptedFileJson) {
     const key = vaultPrefix + userId, newKey = vaultPrefix + newUserId;
-    const settingsKey = syncSettingsPrefix + userId;
+    const settingsKey = syncSettingsPrefix + userId, biometricsKey = biometricsPrefix + userId;
     const isMoved = newUserId !== userId;
-    return runCheckedChange([key, newKey, settingsKey], ([storedFile, newUserFile, settings], store) => {
+    return runCheckedChange([key, newKey, settingsKey, biometricsKey], ([storedFile, newUserFile, settings, biometrics], store) => {
         if (storedFile !== expectedFileJson || (isMoved && newUserFile !== undefined)) {
             return false;
         }
         if (isMoved) {
             store.delete(key);
             store.delete(settingsKey);
+            store.delete(biometricsKey);
+            if (biometrics !== undefined) {
+                store.put(biometrics, biometricsPrefix + newUserId);
+            }
             if (settings !== undefined) {
                 // The other devices are still in the former folders; the folder of the new name is no longer one
                 const formerFolders = (settings.formerFolders ?? []).filter(folder => folder !== newUserId && folder !== userId);
@@ -241,6 +246,25 @@ export function loadSyncSettings(userId) {
 export async function saveSyncSettings(userId, settings) {
     const key = syncSettingsPrefix + userId;
     await runTransaction("readwrite", store => settings === null ? store.delete(key) : store.put(settings, key));
+}
+
+/**
+ * Read what opens the vault of a user with biometrics on this device; the key it holds is encrypted.
+ * @param {string} userId The simplified name of the user.
+ * @returns {Promise<object|undefined>} The record, if any.
+ */
+export function loadBiometrics(userId) {
+    return runTransaction("readonly", store => store.get(biometricsPrefix + userId));
+}
+
+/**
+ * Store what opens the vault of a user with biometrics on this device.
+ * @param {string} userId The simplified name of the user.
+ * @param {object|null} record The record; null to delete it.
+ */
+export async function saveBiometrics(userId, record) {
+    const key = biometricsPrefix + userId;
+    await runTransaction("readwrite", store => record === null ? store.delete(key) : store.put(record, key));
 }
 
 /**
