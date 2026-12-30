@@ -93,26 +93,34 @@ Préparation, à faire une fois :
 3. Dans « Network Storage », activer WebDAV en HTTPS, sans accès depuis le WAN ni accès anonyme. Partager le dossier des fichiers chiffrés avec un compte dédié. Seul le compte personnel doit pouvoir écrire dans le dossier de l'application : la modifier permettrait de voler la phrase secrète.
 4. Copier `Tools/Router/settings.example.sh` en `Tools/Router/settings.sh` (ignoré par Git) et l'adapter. L'adresse `SITE` ne doit plus changer ensuite : les navigateurs y attachent le coffre.
 
-Certificat, avec le token DuckDNS demandé sans être affiché (ajouter `--test` pour un premier essai sans vrai certificat) :
+Puis, depuis le PC, à la racine du projet (PowerShell 7) :
 
 ```powershell
-scp -O Tools/Router/settings.sh Tools/Router/certificate.sh Tools/Router/site.sh root@192.168.8.1:/tmp/
-ssh -t root@192.168.8.1 sh /tmp/certificate.sh
+pwsh Tools/Router/deploy.ps1
 ```
 
-Application, à copier sur la carte SD après la publication, puis site :
+Ce script publie l'application dans `publish`, la copie sur la carte SD, obtient le certificat s'il manque, configure le site et vérifie qu'il répond. Il demande deux fois le mot de passe d'administration du routeur et, la première fois, le token DuckDNS. En cas d'arrêt, corriger la cause affichée puis le relancer.
 
-```powershell
-robocopy publish\wwwroot \\192.168.8.1\Data-SD\SITE\coffre /MIR /XF *.br /R:2 /W:2 /NFL /NDL
-ssh -t root@192.168.8.1 sh /tmp/site.sh
-```
-
-- `/MIR` fait du dossier d'arrivée une copie exacte : tout autre fichier qui s'y trouve est supprimé.
-- Pour livrer une nouvelle version, publier vers un dossier vide avec `<Version>` incrémentée, puis relancer seulement `robocopy`.
+- Il publie la **dernière version livrable** : le dernier commit qui a changé `<Version>` dans `Client/Vault.Client.csproj`, jamais les fichiers en cours de modification. Pour livrer une nouvelle version, incrémenter `<Version>`, faire le commit, puis lancer le script. `-Revision <commit>` en choisit une autre.
+- `-PublishOnly` remplit seulement `publish`, sans contacter le routeur.
+- Le dossier de l'application est entièrement remplacé ; celui des fichiers chiffrés n'est pas touché.
 - Le certificat est vérifié chaque nuit et renouvelé si besoin ; le résultat est dans `/etc/coffre/renouvellement.log`.
-- Après une mise à jour du routeur, vérifier que le site répond ; sinon, relancer les deux scripts.
+- Après une mise à jour du routeur, vérifier que le site répond ; sinon, relancer `deploy.ps1`.
 - `Tools/Router/check-sync.mjs` vérifie le dossier des fichiers chiffrés (`/sync/`) avec le compte WebDAV, et que ce compte ne peut pas modifier l'application.
 - Pour tout retirer : supprimer `/etc/nginx/conf.d/zz-coffre.conf`, lancer `nginx -s reload`, enlever la ligne `acme.sh` avec `crontab -e`, puis supprimer `/etc/coffre`.
+
+#### Après une réinitialisation du routeur
+
+Une réinitialisation efface la configuration (réglages, comptes, partages, certificat, site), mais normalement pas la carte SD. Les coffres des appareils ne sont pas touchés.
+
+1. Refaire la configuration initiale du routeur, avec la même adresse locale et un mot de passe d'administration.
+2. Refaire l'étape 3 de la préparation (« Network Storage ») : WebDAV, partage et compte dédié. Reprendre le même compte et le même mot de passe évite de les ressaisir sur chaque appareil.
+3. Le routeur a une nouvelle identité SSH, que le PC refuse. Seulement si la réinitialisation est bien la vôtre, oublier l'ancienne : `ssh-keygen -R 192.168.8.1`.
+4. Lancer `pwsh Tools/Router/deploy.ps1`.
+
+Garder hors du routeur une copie de `Tools/Router/settings.sh`, qui n'est pas dans Git, et le token DuckDNS (aussi affiché sur duckdns.org). `SITE` doit rester la même.
+
+Plus rapide encore : une sauvegarde de la configuration (étape 1 de la préparation) faite **après** l'installation contient aussi le certificat et le site. La restaurer sur le même firmware peut suffire ; vérifier que le site répond, sinon suivre les étapes ci-dessus.
 
 ## Synchronisation entre appareils
 
