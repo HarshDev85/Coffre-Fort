@@ -26,7 +26,7 @@ La solution `Vault.sln` contient :
 
 - SDK .NET 10 (voir `global.json`)
 - Feed NuGet Lagoon configuré par `NuGet.Config` (aucun identifiant dans le dépôt)
-- Node.js pour les tests JavaScript et la vérification PWA
+- Node.js pour les tests JavaScript, la vérification PWA et la synchronisation en développement
 - Google Chrome pour `pwa-check.mjs`
 
 ## Développement
@@ -36,22 +36,16 @@ dotnet restore Vault.sln
 dotnet run --project Client --launch-profile Kestrel.Client
 ```
 
-L'application répond sur `http://localhost:5100` et `https://localhost:5101`. `localhost` est un contexte sécurisé accepté par Web Crypto. En Debug, le service worker est un simple bouchon, pour que les modifications ne soient pas masquées par le cache.
+Ouvrir `http://localhost:5100` : cette seule adresse sert l'application et un dossier de synchronisation local. Ctrl+C arrête tout. Sans Node.js, l'application démarre sans la synchronisation. `localhost` est un contexte sécurisé accepté par Web Crypto. En Debug, le service worker est un simple bouchon, pour que les modifications ne soient pas masquées par le cache.
 
 Arrêter `dotnet run` avant de recompiler : les fichiers sont verrouillés. Après une modification SCSS, recharger avec Ctrl+F5.
 
 ### Synchronisation en développement
 
-Le serveur de développement ne sait que servir des fichiers : sur `http://localhost:5100`, la synchronisation échoue toujours. Pour l'essayer, laisser `dotnet run` ouvert et lancer dans un autre terminal :
+Compte WebDAV : `dev`, mot de passe `dev`. Le dossier `/sync/` suit les règles du routeur.
 
-```powershell
-node Tests/JavaScript/dev-sync-server.mjs
-```
-
-Ouvrir ensuite `http://localhost:5110` : c'est la même application, avec un dossier `/sync/` qui suit les règles du routeur. Le compte WebDAV est `dev`, son mot de passe `dev`.
-
+- Le serveur de développement de Blazor ne sait que servir des fichiers. `dotnet run` le lance donc derrière `Tests/JavaScript/dev-sync-server.mjs`, sur un port interne choisi automatiquement.
 - Les fichiers chiffrés sont dans `Client/obj/dev-sync`, ignoré par Git. Supprimer ce dossier remet la synchronisation à zéro.
-- Les coffres de `localhost:5100` n'y apparaissent pas : le navigateur les sépare par adresse. Les transférer par export / import, ou en créer un d'essai.
 - Pour simuler un deuxième appareil, ouvrir la même adresse dans une fenêtre privée ou un autre navigateur, avec le même prénom et une sauvegarde importée.
 
 ## Publication

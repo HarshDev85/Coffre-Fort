@@ -1,15 +1,16 @@
-// Development only: the application of "dotnet run" with a synchronisation folder, as on the router (Tools/Router/site.sh).
-// The Blazor development server only serves files: it answers 405 under /sync/.
-// Everything else is relayed to it. The encrypted files are kept in "Client/obj/dev-sync", ignored by Git.
+// Development only: the application with a synchronisation folder on the same address, as on the router (Tools/Router/site.sh).
+// The Blazor development server only serves files: it answers 405 under /sync/. It runs behind this server, on an internal
+// port, and everything else is relayed to it. The encrypted files are kept in "Client/obj/dev-sync", ignored by Git.
 //
-// Usage: node Tests/JavaScript/dev-sync-server.mjs   (PORT and APP_PORT change the ports, 5110 and 5100)
+// "dotnet run" starts this server, with the command of the Blazor server as arguments (Client/Vault.Client.csproj).
+// The port is the one of Client/Properties/launchSettings.json; PORT changes it.
+import { spawn } from "node:child_process";
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createServer, request as httpRequest } from "node:http";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const port = Number(process.env.PORT ?? 5110);
-const appPort = Number(process.env.APP_PORT ?? 5100);
+const port = Number(process.env.PORT ?? /^http:\/\/[^;]*?:(\d+)/.exec(process.env.ASPNETCORE_URLS ?? "")?.[1] ?? 5100);
 const root = resolve(process.env.SYNC_FOLDER ?? join(dirname(fileURLToPath(import.meta.url)), "../../Client/obj/dev-sync"));
 // Test account, only for this local server
 const authorization = `Basic ${Buffer.from("dev:dev").toString("base64")}`;
@@ -70,20 +71,62 @@ async function synchronise(request, response, pathname) {
     }
 }
 
-/** Relay a request to the development server of the application. */
+/** Find a free port for the Blazor server. */
+function findFreePort() {
+    return new Promise((found, failed) => {
+        const probe = createServer().on("error", failed).listen(0, "127.0.0.1", () => {
+            const { port: freePort } = probe.address();
+            probe.close(() => found(freePort));
+        });
+    });
+}
+
+/** Relay a request to the Blazor server. */
 function relay(request, response) {
-    const target = httpRequest({ host: "localhost", port: appPort, method: request.method, path: request.url, headers: { ...request.headers, host: `localhost:${appPort}` } }, answer => {
+    const target = httpRequest({ host: "127.0.0.1", port: appPort, method: request.method, path: request.url, headers: { ...request.headers, host: `localhost:${appPort}` } }, answer => {
         response.writeHead(answer.statusCode, answer.headers);
+        // The application stopped in the middle of its answer
+        answer.on("error", () => response.destroy());
         answer.pipe(response);
     });
     target.on("error", () => {
         if (response.headersSent) response.destroy();
-        else response.writeHead(502, { "Content-Type": "text/plain; charset=utf-8" }).end(`L'application ne répond pas sur http://localhost:${appPort} : lancer « dotnet run ».`);
+        else response.writeHead(502, { "Content-Type": "text/plain; charset=utf-8" }).end("L'application démarre : recharger la page dans quelques secondes.");
     });
     request.pipe(target);
 }
 
+/** Start the Blazor server, and stop with it: on Ctrl+C, the console also tells it to stop. */
+function startApplication([command, ...parameters]) {
+    const application = spawn(command, parameters, {
+        stdio: "inherit",
+        // Its start messages would show the internal port
+        env: { ...process.env, ASPNETCORE_URLS: `http://127.0.0.1:${appPort}`, "Logging__LogLevel__Microsoft.Hosting.Lifetime": "Warning" }
+    });
+    application.on("error", error => {
+        console.error(error.message);
+        process.exit(1);
+    });
+    application.on("exit", code => process.exit(code ?? 0));
+    process.on("SIGINT", () => { });
+    process.on("SIGTERM", () => application.kill());
+}
+
+/** Wait until the Blazor server answers. */
+async function waitForApplication() {
+    while (!await fetch(`http://127.0.0.1:${appPort}/`, { method: "HEAD" }).then(() => true, () => false)) {
+        await new Promise(resume => setTimeout(resume, 200));
+    }
+}
+
+const applicationCommand = process.argv.slice(2);
+if (applicationCommand.length === 0) {
+    console.error("Ce serveur est lancé par « dotnet run --project Client --launch-profile Kestrel.Client ».");
+    process.exit(1);
+}
+
 await mkdir(root, { recursive: true });
+const appPort = await findFreePort();
 createServer((request, response) => {
     const pathname = request.url.split("?")[0];
     if (!pathname.startsWith("/sync")) return relay(request, response);
@@ -94,9 +137,11 @@ createServer((request, response) => {
     });
 }).on("error", error => {
     console.error(error.code === "EADDRINUSE"
-        ? `Le port ${port} est déjà utilisé : ce serveur est sans doute déjà lancé. Ouvrir http://localhost:${port}/, ou choisir un autre port avec PORT.`
+        ? `Le port ${port} est déjà utilisé : l'application est sans doute déjà lancée. Ouvrir http://localhost:${port}/, ou l'arrêter avant de relancer.`
         : error.message);
-    process.exitCode = 1;
-}).listen(port, "127.0.0.1", () => {
-    console.log(`Application et synchronisation : http://localhost:${port}/\nFichiers chiffrés : ${root}`);
+    process.exit(1);
+}).listen(port, "127.0.0.1", async () => {
+    startApplication(applicationCommand);
+    await waitForApplication();
+    console.log(`Application et synchronisation : http://localhost:${port}/   (Ctrl+C pour arrêter)\nFichiers chiffrés : ${root}`);
 });

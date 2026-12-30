@@ -54,6 +54,22 @@
   </Target>
 
   <!--
+    "dotnet run" (Debug only): start the development server behind "dev-sync-server.mjs", which adds the
+    synchronisation folder on the same address. Without Node.js, the application starts alone.
+    In a target, because the package of the development server sets "RunCommand" after this file.
+  -->
+  <Target Name="VaultDevSyncRun" BeforeTargets="ComputeRunArguments" Condition="'$(Configuration)' == 'Debug'">
+    <Exec Command="node --version" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ExitCode" PropertyName="_NodeExitCode" />
+    </Exec>
+    <PropertyGroup Condition="'$(_NodeExitCode)' == '0'">
+      <RunArguments>&quot;$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../Tests/JavaScript/dev-sync-server.mjs'))&quot; $(RunCommand) $(RunArguments)</RunArguments>
+      <RunCommand>node</RunCommand>
+    </PropertyGroup>
+    <Message Condition="'$(_NodeExitCode)' != '0'" Importance="high" Text="Node.js introuvable : l'application démarre sans la synchronisation." />
+  </Target>
+
+  <!--
     Without the Lagoon server, nothing serves the "_vroot" files at the root of the site, replaces the
     placeholders of "index.html" nor rewrites the file list of the Service Worker: do it once in the
     published folder (see Tools/PrepareStaticSite.cs).
