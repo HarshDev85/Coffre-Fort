@@ -1,0 +1,38 @@
+﻿@using Vault.Client.Pages
+@using Vault.Client.Services
+@inherits LgComponentBase
+
+<LgMenuConfiguration>
+    <Menu>
+        <LgMenuItem Link="Pages.Index.Link()" />
+    </Menu>
+    <Toolbar>
+        @if (VaultService.IsUnlocked)
+        {
+            @if (AutoLock.IsEnabled)
+            {
+                <LgMenuItem Text="@(AutoLock.IsOnHold ? "#vaultResumeAutoLock" : "#vaultHoldAutoLock")" OnClick="ToggleAutoLock"
+                            IconName="@(AutoLock.IsOnHold ? IconNames.All.PlayCircleFill : IconNames.All.PauseCircleFill)" />
+            }
+            <LgMenuItem Text="@SyncText" IconName="@VaultSyncStatus.GetIconName(SyncManager)" OnClick="OpenSync" />
+            <LgMenuItem Text="#vaultChangePassphrase" IconName="@IconNames.All.KeyFill" OnClick="OpenPassphrase" />
+            <LgMenuItem Text="#vaultLock" IconName="@IconNames.All.LockFill" OnClick="Lock" />
+        }
+@{
+#if DEBUG
+}
+        <LgDebugMenuItem />
+@{
+#endif
+}
+        <LgAboutMenuItem />
+    </Toolbar>
+</LgMenuConfiguration>
+@if (_syncShown && VaultService.IsUnlocked)
+{
+    <VaultSyncDialog OnClose="CloseSync" />
+}
+@if (_passphraseShown && VaultService.IsUnlocked)
+{
+    <VaultPassphraseDialog OnClose="ClosePassphrase" />
+}

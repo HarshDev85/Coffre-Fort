@@ -1,0 +1,51 @@
+﻿@inherits LgComponentBase
+
+<LgModal Visible="true" Title="#vaultShareTitle" IconName="@IconNames.All.Share" Centered="true" OnClose="OnClose">
+	<ChildContent>
+		<div class="vault-stack">
+			@if (Entry.OtherVersions.Count > 0)
+			{
+				<LgLabel Text="#vaultShareSeveralVersions" />
+			}
+			else if (_recipients is null)
+			{
+				<LgLabel Text="@(_busy ? "#vaultShareSearching" : "#vaultShareListFailed")" />
+				@if (!_busy)
+				{
+					<div class="vault-actions vault-actions-end">
+						<LgButton Text="#vaultShareRetry" IconName="@IconNames.All.ArrowRepeat" OnClick="RetryAsync" />
+					</div>
+				}
+			}
+			else if (_recipients.Count == 0)
+			{
+				<LgLabel Text="#vaultShareNobody" />
+			}
+			else
+			{
+				<LgLabel Text="@("vaultShareDescription".Translate(Entry.Label))" />
+				<LgSelect TValue="string" Label="#vaultShareRecipient" @bind-Value="_recipientKey">
+					<Items>
+						@foreach (var recipient in _recipients)
+						{
+							<LgOptionListItem TValue="string" Value="@recipient.SigningKey" Text="@recipient.Name" />
+						}
+					</Items>
+				</LgSelect>
+				@if (!string.IsNullOrEmpty(Entry.Description))
+				{
+					<LgCheckBox TValue="bool" Text="#vaultShareWithDescription" TextPosition="CheckBoxTextPosition.Right" @bind-Value="_includesDescription" />
+				}
+				@if (Recipient is { } selected)
+				{
+					<VaultIdentityCheck @key="selected.SigningKey" Identity="selected" OnConfirmed="StateHasChanged" />
+				}
+				<LgLabel Text="#vaultShareHint" CssClass="vault-hint" />
+				<div class="vault-actions vault-actions-end">
+					<LgButton Text="#vaultCancel" IconName="@IconNames.Cancel" Kind="ButtonKind.Secondary" OnClick="CancelAsync" />
+					<LgButton Text="@(_busy ? "#vaultShareSending" : "#vaultShareSend")" IconName="@IconNames.All.Share" Disabled="@(_busy || !CanSend)" OnClick="SendAsync" />
+				</div>
+			}
+		</div>
+	</ChildContent>
+</LgModal>

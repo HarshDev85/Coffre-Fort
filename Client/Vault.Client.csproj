@@ -1,0 +1,81 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+  <PropertyGroup>
+    <Version>1.5.1</Version>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <!-- Reports the public members without documentation (CS1591) -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Offline mode: the Lagoon Service Worker is only enabled in Release -->
+    <ServiceWorkerEnabled>Release</ServiceWorkerEnabled>
+    <!-- Base href of the static site (change it when the site is served under a sub-path, e.g. "/coffre/"). -->
+    <StandaloneBaseHref Condition="'$(StandaloneBaseHref)' == ''">/</StandaloneBaseHref>
+    <StandaloneAppName>Mon coffre-fort</StandaloneAppName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Core\Vault.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Lagoon.UI" Version="4.3.0" />
+    <PackageReference Include="Lagoon.UI.Custom" Version="4.3.0" />
+    <PackageReference Include="Lagoon.UI.GridView" Version="4.3.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.16" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" Version="10.0.16" />
+  </ItemGroup>
+
+  <!--
+    Development ("dotnet run" / "dotnet watch", Debug only): the Blazor development server serves the
+    static files of the project as they are. Lagoon generates "index.html", "styles.css" and "icons.svg"
+    in "wwwroot/_vroot" and the Lagoon server serves them at the root: without server, copy them to "obj"
+    (placeholders of "index.html" replaced) and serve these copies at the root of the site.
+    The Content-Security-Policy also allows the debugging tools of "localhost" (hot reload, browser link).
+  -->
+  <Target Name="LagoonStandaloneDevRoot" AfterTargets="LagoonPreBuild" Condition="'$(Configuration)' == 'Debug'">
+    <PropertyGroup>
+      <_StandaloneDevRoot>$(IntermediateOutputPath)standalone-dev\</_StandaloneDevRoot>
+      <_StandaloneDevIndex>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\wwwroot\_vroot\index.html'))</_StandaloneDevIndex>
+      <_StandaloneDevIndex>$(_StandaloneDevIndex.Replace('{BASE_HREF}', '$(StandaloneBaseHref)').Replace('{APP_NAME}', '$(StandaloneAppName)'))</_StandaloneDevIndex>
+      <_StandaloneDevIndex>$(_StandaloneDevIndex.Replace("script-src 'self'", "script-src 'self' http://localhost:*").Replace("connect-src 'self'", "connect-src 'self' http://localhost:* ws://localhost:* wss://localhost:*"))</_StandaloneDevIndex>
+    </PropertyGroup>
+    <ItemGroup>
+      <_StandaloneDevFile Include="wwwroot\_vroot\*" Exclude="wwwroot\_vroot\index*.html" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_StandaloneDevFile)" DestinationFolder="$(_StandaloneDevRoot)" SkipUnchangedFiles="true" />
+    <!-- Escape the content: a ";" would otherwise split it into several lines -->
+    <WriteLinesToFile File="$(_StandaloneDevRoot)index.html" Lines="$([MSBuild]::Escape($(_StandaloneDevIndex)))" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <_StandaloneDevServed Include="$(_StandaloneDevRoot)*" />
+      <Content Include="@(_StandaloneDevServed)" Link="wwwroot\%(Filename)%(Extension)" ContentRoot="$([System.IO.Path]::GetFullPath('$(_StandaloneDevRoot)'))" CopyToPublishDirectory="Never" />
+      <FileWrites Include="@(_StandaloneDevServed)" />
+    </ItemGroup>
+  </Target>
+
+  <!--
+    "dotnet run" (Debug only): start the development server behind "dev-sync-server.mjs", which adds the
+    synchronisation folder on the same address. Without Node.js, the application starts alone.
+    In a target, because the package of the development server sets "RunCommand" after this file.
+  -->
+  <Target Name="VaultDevSyncRun" BeforeTargets="ComputeRunArguments" Condition="'$(Configuration)' == 'Debug'">
+    <Exec Command="node --version" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ExitCode" PropertyName="_NodeExitCode" />
+    </Exec>
+    <PropertyGroup Condition="'$(_NodeExitCode)' == '0'">
+      <RunArguments>&quot;$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../Tests/JavaScript/dev-sync-server.mjs'))&quot; $(RunCommand) $(RunArguments)</RunArguments>
+      <RunCommand>node</RunCommand>
+    </PropertyGroup>
+    <Message Condition="'$(_NodeExitCode)' != '0'" Importance="high" Text="Node.js introuvable : l'application démarre sans la synchronisation." />
+  </Target>
+
+  <!--
+    Without the Lagoon server, nothing serves the "_vroot" files at the root of the site, replaces the
+    placeholders of "index.html" nor rewrites the file list of the Service Worker: do it once in the
+    published folder (see Tools/PrepareStaticSite.cs).
+  -->
+  <Target Name="LagoonStandaloneSite" AfterTargets="Publish">
+    <Exec Command="dotnet run --file &quot;$(MSBuildThisFileDirectory)..\Tools\PrepareStaticSite.cs&quot; -- &quot;$(PublishDir)wwwroot&quot; &quot;$(StandaloneBaseHref)&quot; &quot;$(StandaloneAppName)&quot;" />
+  </Target>
+
+</Project>

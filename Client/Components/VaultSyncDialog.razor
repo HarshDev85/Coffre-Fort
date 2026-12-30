@@ -1,0 +1,108 @@
+﻿@using Vault.Client.Services
+@inherits LgComponentBase
+
+<LgModal Visible="true" CssClass="vault-sync-dialog" Title="#vaultSyncTitle" IconName="@IconNames.All.ArrowRepeat" Centered="true" OnClose="OnClose">
+	<ChildContent>
+		<LgTabContainer DefaultActiveTabKey="@_defaultTab" CssClass="vault-sync-tabs" ReloadDisabled="true">
+			<LgTab Key="@MANUAL_TAB" Title="#vaultTabManual" IconName="@IconNames.All.FileEarmarkLock">
+				<VaultBackupPanel />
+			</LgTab>
+			<LgTab Key="@WEBDAV_TAB" Title="#vaultTabWebDav" IconName="@IconNames.All.Cloud">
+					@if (IsFormShown)
+					{
+						<LgEditForm Model="_form" OnValidSubmit="EnableAsync" IgnoreFormTracking="true" CssClass="vault-stack">
+							@if (Manager.State == VaultSyncState.PasswordRequired)
+							{
+								<LgLabel Text="#vaultSyncPasswordRequired" CssClass="vault-notice" />
+							}
+							@if (Manager.Settings is null)
+							{
+								<LgLabel Text="#vaultSyncDescription" />
+								<LgTextBox Label="#vaultSyncDeviceName" MaxLength="40" @bind-Value="_form.DeviceName" />
+								<LgLabel Text="#vaultSyncDeviceNameHint" CssClass="vault-hint" />
+							}
+							<LgTextBox Label="#vaultSyncUser" MaxLength="100" @bind-Value="_form.User" />
+							<LgPasswordBox Label="#vaultSyncPassword" @bind-Value="_form.Password" />
+							<LgLabel Text="#vaultSyncPasswordHint" CssClass="vault-hint" />
+							<div class="vault-actions vault-actions-end">
+								@if (_changingAccount)
+								{
+									<LgButton Text="#vaultCancel" IconName="@IconNames.Cancel" Kind="ButtonKind.Secondary" OnClick="CancelChange" />
+								}
+								<LgButton Text="@(_busy ? "#vaultSyncChecking" : Manager.Settings is null ? "#vaultSyncEnable" : "#vaultSave")" Disabled="@_busy" IsSubmit="true" />
+							</div>
+						</LgEditForm>
+					}
+					else if (_fileToOpen is not null)
+					{
+						<LgEditForm Model="_passphraseForm" OnValidSubmit="AdoptPassphraseAsync" IgnoreFormTracking="true" CssClass="vault-stack">
+							<LgLabel Text="@_fileToOpen" CssClass="vault-notice" />
+							<LgLabel Text="#vaultSyncOtherPassphraseDescription" />
+							<LgPasswordBox Label="#vaultSyncOtherPassphrase" @bind-Value="_passphraseForm.Passphrase" AutoFocus="true" />
+							<LgLabel Text="#vaultSyncOtherPassphraseHint" CssClass="vault-hint" />
+							<div class="vault-actions vault-actions-end">
+								<LgButton Text="#vaultCancel" IconName="@IconNames.Cancel" Kind="ButtonKind.Secondary" OnClick="CancelPassphrase" />
+								<LgButton Text="@(_busy ? "#vaultOpening" : "#vaultSyncAdopt")" Disabled="@_busy" IsSubmit="true" />
+							</div>
+						</LgEditForm>
+					}
+					else
+					{
+						<div class="vault-stack">
+							<LgLabel Text="@VaultSyncStatus.GetText(Manager)" CssClass="vault-notice" />
+							@if (EntriesToCompare > 0)
+							{
+								<LgLabel Text="@("vaultSyncEntriesToCompare".Translate(EntriesToCompare))" />
+							}
+							<LgTextBox Label="#vaultSyncFile" Disabled="true" Value="@Manager.Settings?.FileName" />
+							<LgTextBox Label="#vaultSyncUser" Disabled="true" Value="@Manager.Settings?.User" />
+							@if (VaultService.ShareIdentity is { } identity)
+							{
+								<VaultShareCode Identity="identity" Label="#vaultShareOwnCode" Tooltip="#vaultShareOwnCodeHint" />
+							}
+							<div class="vault-actions vault-actions-end">
+								<LgButton Text="#vaultSyncDisable" Kind="ButtonKind.Secondary" ConfirmationMessage="#vaultSyncConfirmDisable" OnClick="DisableAsync" />
+								<LgButton Text="#vaultSyncChangeAccount" Kind="ButtonKind.Secondary" OnClick="StartChange" />
+								<LgButton Text="#vaultSyncNow" IconName="@IconNames.All.ArrowRepeat" Disabled="@(Manager.State == VaultSyncState.Running)" OnClick="SynchronizeAsync" />
+							</div>
+							@if (Manager.SharingProblem is { } sharingProblem)
+							{
+								<LgLabel Text="@("vaultShareProblem".Translate(VaultErrors.GetMessage(new VaultException(sharingProblem))))" CssClass="vault-warning" />
+							}
+							@if (Manager.Devices.Count > 0)
+							{
+								<LgLabel Text="#vaultSyncDevices" CssClass="vault-notice" />
+							}
+							@foreach (var device in Manager.Devices)
+							{
+								<div class="vault-device" @key="device.FileName">
+									<div class="vault-device-text">
+										<LgLabel Text="@device.FileName" />
+										@if (device.UpdatedAt is { } updatedAt)
+										{
+											<LgLabel Text="@("vaultSyncDeviceDate".Translate(updatedAt.ToLocalTime().ToString("d MMM yyyy HH:mm")))" CssClass="vault-hint" />
+										}
+										@if (device.FormerFolder is not null)
+										{
+											<LgLabel Text="#vaultSyncDeviceLate" CssClass="vault-hint" />
+										}
+										@if (device.Problem is { } problem)
+										{
+											<LgLabel Text="@VaultSyncStatus.GetProblemText(problem)" CssClass="vault-warning" />
+											@if (problem == VaultErrorCode.DecryptionFailed && device.FormerFolder is null)
+											{
+												<LgButton Text="#vaultSyncTypePassphrase" Kind="ButtonKind.Secondary" OnClick="@(() => _fileToOpen = device.FileName)" />
+											}
+										}
+									</div>
+									<LgButton IconName="@IconNames.Delete" Kind="ButtonKind.Secondary" Disabled="@_busy" OnClick="@(args => RemoveDeviceAsync(device, args))"
+											  ConfirmationMessage="@GetRemoveMessage(device)"
+											  Tooltip="@("vaultSyncRemove".Translate())" AriaLabel="@("vaultSyncRemove".Translate())" />
+								</div>
+							}
+						</div>
+					}
+			</LgTab>
+		</LgTabContainer>
+	</ChildContent>
+</LgModal>

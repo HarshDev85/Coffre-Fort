@@ -1,0 +1,241 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<root>
+  <xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns="" id="root">
+    <xsd:element name="string">
+      <xsd:complexType>
+        <xsd:attribute name="key" use="required" type="xsd:string"/>
+        <xsd:attribute id="fr-FR" name="fr" use="required" type="xsd:string"/>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+
+  <!-- Application -->
+  <string key="pageHomeTitle" fr="Coffre personnel" />
+  <string key="vaultBrowserSaveHint" fr="Si le navigateur propose d’enregistrer votre phrase secrète, choisissez « Jamais » : elle donne accès à tout le coffre." />
+
+  <!-- Lock screen: create, unlock, import -->
+  <string key="vaultCreateHeading" fr="Créer votre coffre" />
+  <string key="vaultCreateDescription" fr="Saisissez votre prénom, puis choisissez une phrase secrète longue et unique ({0} caractères minimum) et saisissez-la deux fois. Elle ne sera jamais enregistrée : si vous l'oubliez, le coffre ne pourra pas être ouvert." />
+  <string key="vaultUnlockHeading" fr="Ouvrir votre coffre" />
+  <string key="vaultUnlockDescription" fr="Saisissez votre prénom et votre phrase secrète. Pour une nouvelle personne, saisissez son prénom : l’application proposera de créer son coffre." />
+  <string key="vaultUserName" fr="Prénom" />
+  <string key="vaultUserRequired" fr="Saisissez un prénom, avec au moins une lettre ou un chiffre." />
+  <string key="vaultUserUnknown" fr="Aucun coffre pour « {0} » sur cet appareil. Vérifiez le prénom, créez son coffre ou importez une sauvegarde." />
+  <string key="vaultCreateForUser" fr="Créer son coffre" />
+  <string key="vaultNameExistingVault" fr="Votre coffre est conservé. Saisissez votre prénom avec votre phrase secrète habituelle : le coffre portera ce prénom. Utilisez le même sur tous vos appareils, sinon ils ne se synchroniseront plus." />
+  <string key="vaultMasterPassword" fr="Phrase secrète" />
+  <string key="vaultConfirmMasterPassword" fr="Confirmez la phrase secrète" />
+  <string key="vaultStrengthTooShort" fr="Trop courte ({0} caractères minimum)" />
+  <string key="vaultStrengthFair" fr="Moyenne" />
+  <string key="vaultStrengthGood" fr="Bonne" />
+  <string key="vaultStrengthStrong" fr="Forte" />
+  <string key="vaultCreate" fr="Créer le coffre" />
+  <string key="vaultUnlock" fr="Déverrouiller" />
+  <string key="vaultOpening" fr="Ouverture…" />
+  <string key="vaultLock" fr="Verrouiller" />
+  <string key="vaultHoldAutoLock" fr="Suspendre le verrouillage automatique" />
+  <string key="vaultResumeAutoLock" fr="Reprendre le verrouillage automatique" />
+  <string key="vaultLockedAutomatically" fr="Le coffre a été verrouillé automatiquement pour protéger vos données." />
+  <string key="vaultImportTitle" fr="Importer une sauvegarde" />
+  <string key="vaultImportAndUnlock" fr="Déverrouiller et importer" />
+
+  <!-- Entry list and search -->
+  <string key="vaultEntriesTitle" fr="{0} accès" />
+  <string key="vaultSearch" fr="Rechercher un accès…" />
+  <string key="vaultEmptyList" fr="Aucun accès enregistré." />
+  <string key="vaultEmptyListHint" fr="Ajoutez votre première fiche pour commencer." />
+  <string key="vaultNoSearchResults" fr="Aucun résultat pour cette recherche." />
+  <string key="vaultNewEntry" fr="Nouvelle fiche" />
+  <string key="vaultNoSelectionTitle" fr="Un espace à vous" />
+  <string key="vaultNoSelectionDescription" fr="Sélectionnez une fiche ou ajoutez un accès. Les données restent chiffrées sur cet appareil." />
+
+  <!-- Entry fields -->
+  <string key="vaultLabel" fr="Nom" />
+  <string key="vaultUsername" fr="Identifiant" />
+  <string key="vaultPassword" fr="Mot de passe" />
+  <string key="vaultUrl" fr="Adresse web" />
+  <string key="vaultDescription" fr="Description" />
+  <string key="vaultCreatedAt" fr="Créée" />
+  <string key="vaultUpdatedAt" fr="Modifiée" />
+
+  <!-- Entry details and editor -->
+  <string key="vaultNewEntryTitle" fr="Nouvelle fiche" />
+  <string key="vaultEditEntryTitle" fr="Modifier la fiche" />
+  <string key="vaultShowPassword" fr="Afficher" />
+  <string key="vaultHidePassword" fr="Masquer" />
+  <string key="vaultBackToList" fr="Retour à la liste" />
+  <string key="vaultCopyUsername" fr="Copier l’identifiant" />
+  <string key="vaultOpenUrl" fr="Ouvrir le site" />
+  <string key="vaultCopyPassword" fr="Copier le mot de passe" />
+  <string key="vaultPasswordCopied" fr="Mot de passe copié. Il sera effacé du presse-papiers dans {0} secondes, ou ensuite à votre prochain clic sur cette page." />
+  <string key="vaultEdit" fr="Modifier" />
+  <string key="vaultNewFromEntry" fr="Nouvelle" />
+  <string key="vaultNewFromEntryHint" fr="Nouvelle fiche à partir de celle-ci, sans son mot de passe" />
+  <string key="vaultGeneratePassword" fr="Générer un nouveau mot de passe" />
+  <string key="vaultDelete" fr="Supprimer" />
+  <string key="vaultConfirmDelete" fr="Supprimer définitivement cette fiche ?" />
+  <string key="vaultEntryDeletedMeanwhile" fr="Cette fiche vient d’être supprimée ailleurs (autre appareil ou autre onglet). Vous pouvez l’ajouter à nouveau avec ce que vous avez saisi, ou annuler pour la laisser supprimée." />
+  <string key="vaultAddAgain" fr="Ajouter à nouveau" />
+  <string key="vaultSave" fr="Enregistrer" />
+  <string key="vaultCancel" fr="Annuler" />
+
+  <!-- Versions of an entry changed on several devices -->
+  <string key="vaultEntryVersions" fr="{0} versions à comparer" />
+  <string key="vaultVersionsTitle" fr="Cette fiche a {0} versions" />
+  <string key="vaultVersionsDescription" fr="Elle a été modifiée sur plusieurs appareils avant leur synchronisation. Voici ce qui diffère : choisissez la version à garder." />
+  <string key="vaultVersionShown" fr="Version affichée, du {0}" />
+  <string key="vaultVersionOther" fr="Autre version, du {0}" />
+  <string key="vaultKeepVersion" fr="Garder cette version" />
+  <string key="vaultConfirmKeepVersion" fr="Garder cette version ? Les autres seront supprimées sur tous vos appareils." />
+  <string key="vaultVersionKept" fr="Version choisie enregistrée." />
+
+  <!-- Export and import -->
+  <string key="vaultTabManual" fr="Manuel (.enc)" />
+  <string key="vaultExportTitle" fr="Exporter une sauvegarde" />
+  <string key="vaultExportDescription" fr="Enregistre tout le coffre dans un fichier chiffré, à garder hors du routeur. Il s’ouvre avec la phrase secrète actuelle." />
+  <string key="vaultExportHint" fr="Exportez régulièrement, même avec la synchronisation : une suppression s’y propage à tous vos appareils." />
+  <string key="vaultImportSyncHint" fr="La synchronisation est activée : après l’import, elle ramènera les changements plus récents de vos autres appareils." />
+  <string key="vaultExport" fr="Exporter .enc" />
+  <string key="vaultChooseFile" fr="Sélectionner un fichier .enc" />
+  <string key="vaultImportPassword" fr="Phrase secrète du fichier à importer" />
+  <string key="vaultImportPassphraseHint" fr="Après l'import, cette phrase secrète deviendra celle du coffre." />
+  <string key="vaultReplaceVault" fr="Remplacer le coffre par cet import" />
+  <string key="vaultConfirmReplacement" fr="Le coffre actuel sera entièrement remplacé par ce fichier ({0} fiche(s)), et sa phrase secrète deviendra celle du fichier. Confirmez-vous ?" />
+  <string key="vaultConfirmReplace" fr="Confirmer le remplacement" />
+
+  <!-- Synchronisation -->
+  <string key="vaultChangePassphrase" fr="Prénom et phrase secrète" />
+  <string key="vaultChangePassphraseDescription" fr="Changez votre prénom, votre phrase secrète ou les deux. Choisissez une phrase longue et unique ({0} caractères minimum) : si vous l’oubliez, le coffre ne pourra pas être ouvert." />
+  <string key="vaultCurrentPassphrase" fr="Phrase secrète actuelle" />
+  <string key="vaultNewPassphrase" fr="Nouvelle phrase secrète (facultatif)" />
+  <string key="vaultConfirmNewPassphrase" fr="Confirmez la nouvelle phrase" />
+  <string key="vaultChangePassphraseSync" fr="Si vous changez la phrase : sur vos autres appareils, ouvrez ensuite le coffre avec l’ancienne phrase, puis saisissez la nouvelle dans la fenêtre « Sauvegarde et synchronisation », onglet WebDAV." />
+  <string key="vaultChangePassphraseBackups" fr="Vos sauvegardes .enc déjà exportées gardent l’ancienne phrase : exportez-en une nouvelle." />
+  <string key="vaultChangePassphraseConfirm" fr="Enregistrer" />
+  <string key="vaultRenameSync" fr="Vos autres appareils prendront le nouveau prénom à leur prochaine synchronisation." />
+  <string key="vaultRenameNeedsRouter" fr="Le routeur ne répond pas : rien n’a été changé. Changez de prénom à la maison, il faut vérifier que personne ne l’utilise." />
+  <string key="vaultUserRenamed" fr="Prénom changé. Utilisez désormais le nouveau." />
+  <string key="vaultNothingToChange" fr="Saisissez un autre prénom ou une nouvelle phrase secrète." />
+  <string key="vaultChangingPassphrase" fr="Changement…" />
+  <string key="vaultPassphraseChanged" fr="Phrase secrète changée. Utilisez désormais la nouvelle." />
+  <string key="vaultCurrentPassphraseWrong" fr="La phrase secrète actuelle est incorrecte." />
+  <string key="vaultPassphraseUnchanged" fr="La nouvelle phrase est identique à l’actuelle." />
+  <string key="vaultSyncTitle" fr="Sauvegarde et synchronisation" />
+  <string key="vaultTabWebDav" fr="WebDAV" />
+  <string key="vaultSyncMenu" fr="Sauvegarde et synchronisation – {0}" />
+  <string key="vaultSyncDescription" fr="Retrouvez les mêmes fiches sur vos appareils grâce au routeur de la maison. Seuls des fichiers chiffrés y sont déposés. Utilisez le même prénom sur chaque appareil, et importez-y d’abord la même sauvegarde." />
+  <string key="vaultSyncDeviceName" fr="Nom de cet appareil" />
+  <string key="vaultSyncDeviceNameHint" fr="Il sera visible sur le routeur, suivi d’un code court, et ne pourra plus être changé." />
+  <string key="vaultSyncUser" fr="Compte WebDAV" />
+  <string key="vaultSyncPassword" fr="Mot de passe WebDAV" />
+  <string key="vaultSyncPasswordHint" fr="Ce mot de passe est enregistré sur cet appareil, chiffré avec la clé de votre coffre." />
+  <string key="vaultSyncPasswordRequired" fr="La phrase secrète du coffre a changé : saisissez à nouveau le mot de passe WebDAV." />
+  <string key="vaultSyncEnable" fr="Vérifier et activer" />
+  <string key="vaultSyncChecking" fr="Vérification…" />
+  <string key="vaultSyncEnabled" fr="Synchronisation activée sur cet appareil." />
+  <string key="vaultSyncFile" fr="Fichier de cet appareil" />
+  <string key="vaultSyncNow" fr="Synchroniser" />
+  <string key="vaultSyncChangeAccount" fr="Changer le compte" />
+  <string key="vaultSyncDisable" fr="Désactiver" />
+  <string key="vaultSyncConfirmDisable" fr="Désactiver la synchronisation sur cet appareil ? Vos fiches y restent, ainsi que son fichier chiffré sur le routeur." />
+  <string key="vaultSyncDisabled" fr="Désactivée" />
+  <string key="vaultSyncRunning" fr="Échange en cours…" />
+  <string key="vaultSyncDone" fr="À jour à {0}" />
+  <string key="vaultSyncEntriesToCompare" fr="{0} fiche(s) à comparer, en haut de la liste : elles ont été modifiées sur plusieurs appareils." />
+  <string key="vaultSyncPending" fr="En attente : le routeur ne répond pas" />
+  <string key="vaultSyncDevices" fr="Autres appareils" />
+  <string key="vaultSyncDeviceDate" fr="Dernier enregistrement : {0}" />
+  <string key="vaultSyncDeviceLate" fr="Cet appareil n’a pas encore pris le nouveau prénom." />
+  <string key="vaultSyncConfirmRemoveLate" fr="Retirer {0} ? Ses fiches restent dans ce coffre. S’il est encore utilisé, il gardera l’ancien prénom et ne se synchronisera plus avec celui-ci." />
+  <string key="vaultSyncRemove" fr="Retirer cet appareil" />
+  <string key="vaultSyncConfirmRemove" fr="Retirer {0} de la synchronisation ? Ses fiches restent dans ce coffre. S’il est encore utilisé, il reviendra à sa prochaine synchronisation." />
+  <string key="vaultSyncConfirmRemoveUnread" fr="Retirer {0} ? Son fichier n’a pas pu être lu : les fiches qu’il est seul à contenir seront définitivement perdues." />
+  <string key="vaultSyncRemoved" fr="Appareil retiré." />
+  <string key="vaultSyncProblemPassphrase" fr="Ce fichier a une autre phrase secrète. Il n’a pas été fusionné." />
+  <string key="vaultSyncTypePassphrase" fr="Saisir sa phrase secrète" />
+  <string key="vaultSyncOtherPassphraseDescription" fr="Saisissez la phrase secrète de cet autre appareil. Les fiches des deux appareils seront réunies, et cette phrase remplacera celle du coffre ici. Si vous venez de changer la phrase sur cet appareil, saisissez plutôt la nouvelle sur l’autre." />
+  <string key="vaultSyncOtherPassphrase" fr="Phrase secrète de l’autre appareil" />
+  <string key="vaultSyncOtherPassphraseHint" fr="À faire uniquement avec le fichier d’un de vos appareils. Vos anciennes sauvegardes gardent leur phrase actuelle." />
+  <string key="vaultSyncAdopt" fr="Réunir les coffres" />
+  <string key="vaultSyncAdopted" fr="Coffres réunis. Ouvrez désormais ce coffre avec la phrase secrète de l’autre appareil." />
+  <string key="vaultSyncProblemNewer" fr="Ce fichier vient d’une version plus récente de l’application. Mettez cet appareil à jour." />
+  <string key="vaultSyncProblemDamaged" fr="Ce fichier est abîmé. Il n’a pas été fusionné." />
+
+  <!-- Validation and warnings -->
+  <string key="vaultRequired" fr="Ce champ est obligatoire." />
+  <string key="vaultPassphraseRequired" fr="Saisissez une phrase secrète." />
+  <string key="vaultPassphraseMismatch" fr="Les deux phrases secrètes ne correspondent pas." />
+  <string key="vaultImportPassphraseRequired" fr="Saisissez la phrase secrète du fichier à importer." />
+  <string key="vaultImportReadError" fr="Impossible de lire ce fichier .enc (20 Mo maximum)." />
+
+  <!-- Success messages -->
+  <string key="vaultCreated" fr="Coffre créé et déverrouillé." />
+  <string key="vaultUnlocked" fr="Coffre déverrouillé." />
+  <string key="vaultSaved" fr="Fiche enregistrée dans le coffre chiffré." />
+  <string key="vaultUpdated" fr="Fiche mise à jour." />
+  <string key="vaultDeleted" fr="Fiche supprimée." />
+  <string key="vaultExported" fr="Sauvegarde chiffrée exportée." />
+  <string key="vaultImported" fr="Coffre importé et enregistré localement." />
+  <string key="vaultReplaced" fr="Coffre remplacé par la sauvegarde importée." />
+
+  <!-- Errors -->
+  <string key="vaultErrorVaultNotFound" fr="Aucun coffre pour ce prénom sur cet appareil." />
+  <string key="vaultErrorUserNameTaken" fr="Le nouveau prénom est déjà utilisé, sur cet appareil ou sur le routeur. Choisissez-en un autre dans la fenêtre « Prénom et phrase secrète »." />
+  <string key="vaultErrorPassphraseTooShort" fr="La phrase secrète doit contenir au moins {0} caractères." />
+  <string key="vaultShare" fr="Partager" />
+  <string key="vaultShareTooltip" fr="Envoyer une copie de cette fiche à une autre personne" />
+  <string key="vaultShareTitle" fr="Partager une fiche" />
+  <string key="vaultShareDescription" fr="Une copie de « {0} » sera envoyée, avec son mot de passe. Seul le destinataire pourra l’ouvrir." />
+  <string key="vaultShareRecipient" fr="Destinataire" />
+  <string key="vaultShareWithDescription" fr="Inclure la description" />
+  <string key="vaultShareHint" fr="L’envoi ne peut pas être annulé, et vos prochaines modifications ne seront pas transmises." />
+  <string key="vaultShareSend" fr="Envoyer" />
+  <string key="vaultShareSending" fr="Envoi…" />
+  <string key="vaultShareSent" fr="Copie envoyée à {0}." />
+  <string key="vaultShareSearching" fr="Recherche des autres utilisateurs…" />
+  <string key="vaultShareListFailed" fr="La liste des autres utilisateurs n’a pas pu être lue." />
+  <string key="vaultShareRetry" fr="Réessayer" />
+  <string key="vaultShareNobody" fr="Aucun autre utilisateur pour le moment. L’autre personne doit activer la synchronisation dans son coffre, avec le même compte WebDAV et une application à jour." />
+  <string key="vaultShareSeveralVersions" fr="Cette fiche a plusieurs versions. Choisissez d’abord celle à garder." />
+  <string key="vaultShareChanged" fr="Attention : le code de {0} a changé. C’est normal si son coffre a été recréé. Sinon, quelqu’un se fait peut-être passer pour cette personne." />
+  <string key="vaultShareRenamed" fr="Attention : ces clés étaient connues sous un autre prénom que {0}. C’est normal si cette personne vient de changer de prénom." />
+  <string key="vaultShareCompareCode" fr="Demandez son code à {0}, de vive voix ou par téléphone. La personne le trouve dans « Sauvegarde et synchronisation », onglet WebDAV, champ « Votre code de partage ». Il doit être identique à celui-ci :" />
+  <string key="vaultShareSameCode" fr="Le code est identique" />
+  <string key="vaultShareOwnCode" fr="Votre code de partage" />
+  <string key="vaultShareOwnCodeHint" fr="Si l’application d’un proche lui demande de vérifier votre code, donnez-lui celui-ci. Il n’est pas secret." />
+  <string key="vaultShareProblem" fr="Les fiches partagées n’ont pas pu être échangées. {0}" />
+  <string key="vaultShareReceived" fr="{0} vous envoie une fiche" />
+  <string key="vaultShareOpen" fr="Voir" />
+  <string key="vaultShareSentAt" fr="Envoyée le {0}" />
+  <string key="vaultShareKnown" fr="Vous avez déjà reçu cette fiche : « {0} »." />
+  <string key="vaultShareAccept" fr="Ajouter à mon coffre" />
+  <string key="vaultShareUpdate" fr="Mettre à jour ma fiche" />
+  <string key="vaultShareKeepBoth" fr="Garder les deux" />
+  <string key="vaultShareRefuse" fr="Refuser" />
+  <string key="vaultShareConfirmRefuse" fr="Refuser cette fiche ? Elle sera supprimée. L’expéditeur n’en sera pas informé." />
+  <string key="vaultShareAdded" fr="Fiche ajoutée à votre coffre." />
+  <string key="vaultShareUpdated" fr="Fiche mise à jour." />
+  <string key="vaultShareUnreadable" fr="{0} envoi(s) illisible(s)" />
+  <string key="vaultShareRemoveUnreadable" fr="Supprimer les envois illisibles" />
+  <string key="vaultShareConfirmRemoveUnreadable" fr="Supprimer les envois illisibles ? Ils sont abîmés, ou destinés à un ancien coffre." />
+  <string key="vaultErrorLocked" fr="Le coffre est verrouillé. Déverrouillez-le pour continuer." />
+  <string key="vaultErrorInvalidFile" fr="Ce fichier n’est pas un coffre chiffré valide." />
+  <string key="vaultErrorUnsupportedFormat" fr="Ce fichier utilise un format de coffre non pris en charge." />
+  <string key="vaultErrorDecryptionFailed" fr="Impossible de déverrouiller ce coffre. Vérifiez la phrase secrète et l’intégrité du fichier." />
+  <string key="vaultErrorInvalidContent" fr="Le contenu déchiffré du coffre est invalide." />
+  <string key="vaultErrorNewerContent" fr="Ce coffre a été enregistré par une version plus récente de l’application. Mettez l’application à jour pour l’ouvrir." />
+  <string key="vaultErrorInvalidEntry" fr="Cette fiche est invalide : le nom et le mot de passe sont obligatoires." />
+  <string key="vaultErrorDuplicateEntry" fr="Une fiche avec cet identifiant existe déjà." />
+  <string key="vaultErrorEntryNotFound" fr="Cette fiche n’existe plus dans le coffre." />
+  <string key="vaultErrorCryptoUnavailable" fr="Le chiffrement n’est pas disponible dans ce navigateur. Ouvrez l’application en HTTPS." />
+  <string key="vaultErrorStorageUnavailable" fr="Le stockage local du navigateur n’est pas disponible (navigation privée ?)." />
+  <string key="vaultErrorStorageFailed" fr="L’enregistrement local du coffre a échoué." />
+  <string key="vaultErrorModifiedElsewhere" fr="Le coffre a été modifié dans un autre onglet : votre modification n’a pas été enregistrée. Le coffre vient d’être rechargé, refaites-la si besoin." />
+  <string key="vaultErrorModifiedElsewhereLocked" fr="Le coffre a été modifié dans un autre onglet puis verrouillé ici : votre modification n’a pas été enregistrée. Ouvrez-le avec sa phrase secrète actuelle." />
+  <string key="vaultErrorRemoteUnreachable" fr="Le routeur ne répond pas. Le coffre reste utilisable sur cet appareil." />
+  <string key="vaultErrorRemoteUnauthorized" fr="Le routeur refuse ce compte. Vérifiez le nom d’utilisateur et le mot de passe." />
+  <string key="vaultErrorRemoteFailed" fr="Le routeur a donné une réponse inattendue. Le coffre reste utilisable sur cet appareil." />
+  <string key="vaultErrorShareTooLarge" fr="Cette fiche est trop longue pour être partagée." />
+  <string key="vaultErrorUnexpected" fr="Une erreur inattendue est survenue. Aucune donnée n’a été modifiée." />
+
+</root>

@@ -1,0 +1,44 @@
+// HarshDev theme: navy blue palette on top of the Lagoon.UI.Custom theme.
+// Imported by main.scss before the application styles. The last assignment of a variable wins.
+
+// ── Logos ──────────────────────────────────────────────────────
+$auth-logo: "~/images/auth-logo.png";
+$header-logo: "~/images/header-logo.png";
+
+// ── Navy palette (dark to light) ───────────────────────────────
+$primary3: #0B1A3A;
+$primary2: #13295A;
+$primary1: #1B3A7A;
+$secondary3: #123C6E;
+$secondary2: #1D4E8C;
+$secondary1: #2A5FA8;
+$light2: #F3F6FB;
+$light3: #E6ECF6;
+
+$primary: $primary1;
+$secondary: $secondary1;
+$dark: #0A1730;
+
+$theme-colors: ( primary: $primary, secondary: $secondary, success: $success, info: $info, warning: $warning, danger: $danger, dark: $dark, light: $light);
+
+// ── Header ─────────────────────────────────────────────────────
+$header-bg: linear-gradient(to right, $primary3, $primary1);
+
+// ── File input ─────────────────────────────────────────────────
+// Lagoon.UI.Custom writes the name of the selected file in dark text on $primary2: unreadable on navy
+$input-file-file-row-bg-color: $light3;
+
+// ── Loading screen ─────────────────────────────────────────────
+// Lagoon.UI.Custom paints the loading screen with a fixed blue gradient
+$auth-step-container-bg: linear-gradient(45deg, $primary3, $primary1);
+
+// The loading text is centred from the middle of the screen, so its width was capped at half the screen
+// (minus a 6.5em side padding): on a phone the application name wrapped on 3 lines
+.app-loading .app-loading-detail {
+    width: max-content;
+    white-space: nowrap;
+
+    @media (max-width: 767.98px) {
+        padding-inline: 1.5rem;
+    }
+}

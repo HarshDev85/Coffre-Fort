@@ -1,0 +1,32 @@
+﻿@inherits LgComponentBase
+
+@* A new key empties the file input, which keeps showing its file otherwise *@
+<LgInputFile @key="_fileInputKey" Label="#vaultChooseFile" ActionMessage="#vaultChooseFile" AllowedFileExtensions="@_allowedExtensions"
+			 AllowMultipleFiles="false" MaxUploadSize="@MaximumImportBytes" UploadMode="UploadMode.Manual"
+			 OnChange="ReadFileAsync" UploadIconName="@IconNames.All.FileEarmarkLock" />
+@if (_fileJson is not null)
+{
+	@* The passphrase is frozen once checked: the confirmed import uses the passphrase that opened the file *@
+	<LgPasswordBox Label="#vaultImportPassword" @bind-Value="_password" Disabled="@_confirming" />
+	<LgLabel Text="#vaultImportPassphraseHint" CssClass="vault-hint" />
+	@if (_confirming)
+	{
+		<LgLabel Text="@ConfirmationText" CssClass="vault-warning" />
+		<div class="vault-actions vault-actions-end">
+			<LgButton Text="#vaultCancel" IconName="@IconNames.Cancel" Kind="ButtonKind.Secondary" OnClick="Cancel" />
+			<LgButton Text="#vaultConfirmReplace" Kind="ButtonKind.Error" Disabled="@_busy" OnClick="ImportAsync" />
+		</div>
+	}
+	else if (ReplacesVault)
+	{
+		<div class="vault-actions vault-actions-end">
+			<LgButton Text="#vaultReplaceVault" Kind="ButtonKind.Secondary" Disabled="@_busy" OnClick="VerifyAsync" />
+		</div>
+	}
+	else
+	{
+		<div class="vault-actions vault-actions-end">
+			<LgButton Text="#vaultImportAndUnlock" IconName="@IconNames.All.Unlock" Disabled="@_busy" OnClick="ImportAsync" />
+		</div>
+	}
+}

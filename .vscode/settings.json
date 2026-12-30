@@ -1,0 +1,14 @@
+﻿{
+  "debug.onTaskErrors": "abort",
+  "dotnet.defaultSolution": "Vault.sln",
+  "search.exclude": {
+    "**/wwwroot/_vroot/**": true,
+    "**/bin/**": true,
+    "**/obj/**": true
+  },
+  "files.watcherExclude": {
+    "**/wwwroot/_vroot/**": true,
+    "**/bin/**": true,
+    "**/obj/**": true
+  }
+}
