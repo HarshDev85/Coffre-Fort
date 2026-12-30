@@ -321,7 +321,7 @@ Files: `Core/VaultContracts.cs`, `Core/VaultService.cs`, new `Client/Services/We
 
 ## Phase 6 — One vault per user
 
-Asked by the user on 2026-12-29. Storage, lock screen and synchronisation per user done on 2026-12-30, not delivered. Several people can use the same application, each one with their own vault, their own passphrase and their own folder on the router.
+Asked by the user on 2026-12-29. Storage, lock screen, synchronisation per user and renaming done on 2026-12-30, not delivered. Several people can use the same application, each one with their own vault, their own passphrase and their own folder on the router.
 
 Decided by the user:
 - A user is a first name, typed on the lock screen with the passphrase. It is kept in clear in the browser so that it is not typed again, and can be changed.
@@ -355,17 +355,21 @@ Consequences:
 
 ### 6.4 Synchronisation
 - [x] `vaultRemote.js` and `VaultSynchronizer` only list, read, write and delete in the folder of the user, created at the first exchange (2026-12-30).
-- [x] Update from version 1.2.0: `FormerFolder` in the settings says that the file of this device is still in the main folder. Once written in the folder of the user, it is merged a last time and deleted there. Files of devices never updated stay in the main folder, to be deleted by hand.
+- [x] Update from version 1.2.0: `FormerFolders` in the settings says that the file of this device is still in the main folder. Once written in the folder of the user, it is merged a last time and deleted there. Files of devices never updated stay in the main folder, to be deleted by hand.
 - [x] The upgrade screen and the synchronisation window ask for the same first name on every device: with two different ones they would silently no longer synchronise.
 - Checked with two isolated browsers created by version 1.2.0 and updated one after the other, then a second user on one of them. The stand-in router applies the rules read from `site.sh`.
 
 ### 6.5 Renaming a user
-- [ ] The window of the key changes the name, the passphrase or both, always with the current passphrase. Vault, settings and last name are changed in one transaction.
-- [ ] Refused when the name already has a vault on this device or files on the router. With the synchronisation enabled, the router must answer: the name cannot be checked otherwise.
-- [ ] The other devices must follow, or they would go on in the former folder. Moving the folder (`MOVE`) is not enough: they would find nothing and create it again. The name and the date of its change are therefore kept in the encrypted content.
-- [ ] The renamed device writes its file in the new folder, and also in the former one while another device still has a file there. Each other device reads the new name there, takes it, writes its file in the new folder and removes its former one. The former folder ends up empty and is left there: deleting a folder also deletes what it holds, so the application never does it.
-- [ ] Renamed on two devices at the same time: the latest change is kept. Name and passphrase changed together: the other devices ask for the new passphrase first (already the case), then follow the name.
-- [ ] A new field in the content: decide whether it needs content version 4, and describe it in `Docs/FORMAT.md`.
+- [x] The window of the key changes the name, the passphrase or both, always with the current passphrase. Vault, settings and last name are changed in one transaction (2026-12-30).
+- [x] Refused when the name already has a vault on this device or files on the router. With the synchronisation enabled, the router must answer: the name cannot be checked otherwise. A folder this device already used is accepted, so that a former name can be taken back.
+- [x] The other devices follow. Moving the folder (`MOVE`) would not be enough: they would find nothing and create it again. The name and the date of its change are therefore kept in the encrypted content.
+- [x] The renamed device writes its file in the new folder, and also in the former one while another device has its only file there. Each other device reads the new name there, takes it, writes its file in the new folder and removes its former one. The former folder ends up empty and is left there: deleting a folder also deletes what it holds, so the application never does it.
+- [x] `FormerFolders` is a list: a second renaming may come before every device followed the first one. A device that also has a file in a later folder is not late any more, otherwise two devices would wait for each other.
+- [x] Renamed on two devices at the same time: the latest change is kept. Name and passphrase changed together: the other devices ask for the new passphrase first, then follow the name.
+- [x] Content version 4 (`user`, described in `Docs/FORMAT.md`): version 1.2.0 refuses it instead of losing the name. The recovery script reads it.
+- [x] A backup that holds the name of another user does not rename the one who imports it; a backup older than a renaming does not cancel it.
+- Known limits: a device whose vault cannot take the new name (somebody else has it there) says so and stays in the former folder, until another name is chosen. A device renamed while its synchronisation is disabled is not followed by the others. The former name must not be given to somebody else before every device followed.
+- Checked with two isolated browsers created by version 1.2.0: refusals, renaming while the phone is locked, late device shown, phone that follows at its next opening, former name unknown afterwards.
 
 ### 6.6 Tests and delivery
 - [ ] Two users on one browser and two devices per user: no entry, setting nor file passes from one to the other. Renaming with a device that was away. Update from version 1.2.0 with its real storage.
