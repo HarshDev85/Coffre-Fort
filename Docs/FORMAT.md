@@ -39,12 +39,13 @@ The application does not normalize the passphrase. An accented letter can be typ
 ## 3. Content
 
 ```json
-{ "version": 3, "entries": [ ], "deleted": [ ] }
+{ "version": 4, "entries": [ ], "deleted": [ ], "user": null }
 ```
 
 | Form | Content |
 |---|---|
-| Version 3 | Current form |
+| Version 4 | Current form |
+| Version 3 | No `user` |
 | Version 2 | No `previousDates` nor `otherVersions` |
 | Version 1 | `{ "version": 1, "entries": [ ] }`: no deleted entries |
 | First files | The bare list of entries (`[ ... ]`), without version |
@@ -74,6 +75,13 @@ Every form must still be read. The application writes the current one at its nex
 
 An identifier is used only once in a file: by an entry or by a deletion.
 
+`user` holds the last renaming of the user, so that the other devices follow it; `null` when the user never changed name:
+
+| Field of the user | Type | Content |
+|---|---|---|
+| `name` | string | The new first name, as typed (40 characters at most) |
+| `changedAt` | string | Date of the renaming, ISO 8601, UTC |
+
 ### Merging two devices
 
 The date of a version identifies it: the application adds a random part (less than 100 ms, in steps of 100 ns) so that two devices never give the same one. For each entry:
@@ -82,6 +90,8 @@ The date of a version identifies it: the application adds a random part (less th
 2. The latest version left becomes the entry, the others go to `otherVersions`. Versions with the same content count once.
 3. When no version is left, the entry stays deleted. A change that the deletion did not know brings it back.
 4. The previous dates of both devices are joined.
+
+For the name of the user, the latest renaming is kept.
 
 Choosing a version is a change like any other: the entry gets a new `updatedAt`, and the dates of the versions shown to the user go to `previousDates`. Different choices made on two devices are therefore both kept.
 
@@ -102,7 +112,7 @@ Rules for any change:
 
 ## 5. Sample files
 
-`Tests/Vectors` holds one file per form of the content. `expected.json` gives their passphrase, their entries, their deletions (from version 2) and the whole content of version 3, all fictitious. All the files have the same key:
+`Tests/Vectors` holds one file per form of the content. `expected.json` gives their passphrase, their entries, their deletions (from version 2) and the whole content of versions 3 and 4, all fictitious. All the files have the same key:
 
 | Step | Value |
 |---|---|

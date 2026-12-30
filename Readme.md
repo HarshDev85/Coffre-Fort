@@ -40,6 +40,20 @@ L'application répond sur `http://localhost:5100` et `https://localhost:5101`. `
 
 Arrêter `dotnet run` avant de recompiler : les fichiers sont verrouillés. Après une modification SCSS, recharger avec Ctrl+F5.
 
+### Synchronisation en développement
+
+Le serveur de développement ne sait que servir des fichiers : sur `http://localhost:5100`, la synchronisation échoue toujours. Pour l'essayer, laisser `dotnet run` ouvert et lancer dans un autre terminal :
+
+```powershell
+node Tests/JavaScript/dev-sync-server.mjs
+```
+
+Ouvrir ensuite `http://localhost:5110` : c'est la même application, avec un dossier `/sync/` qui suit les règles du routeur. Le compte WebDAV est `dev`, son mot de passe `dev`.
+
+- Les fichiers chiffrés sont dans `Client/obj/dev-sync`, ignoré par Git. Supprimer ce dossier remet la synchronisation à zéro.
+- Les coffres de `localhost:5100` n'y apparaissent pas : le navigateur les sépare par adresse. Les transférer par export / import, ou en créer un d'essai.
+- Pour simuler un deuxième appareil, ouvrir la même adresse dans une fenêtre privée ou un autre navigateur, avec le même prénom et une sauvegarde importée.
+
 ## Publication
 
 ```powershell
@@ -141,10 +155,11 @@ L'échange se fait ensuite à l'ouverture du coffre, après chaque enregistremen
 - **Même fiche modifiée sur deux appareils** avant leur synchronisation : les versions sont gardées, la fiche passe en haut de la liste et l'on choisit celle à garder.
 - **Fiche supprimée** : elle disparaît aussi des autres appareils, sauf si elle y a été modifiée entre-temps.
 - **Phrase secrète différente** : la fenêtre de synchronisation signale le fichier et demande sa phrase. Les fiches sont réunies, et cette phrase devient celle du coffre de l'appareil où elle est saisie.
+- **Changer de prénom** : fenêtre de la clé, sur **un seul** appareil et à la maison, car il faut vérifier que le prénom est libre sur le routeur. Les autres appareils prennent le nouveau prénom et changent de dossier à leur prochaine synchronisation. L'ancien dossier reste, vide. Attendre que tous aient suivi avant de donner l'ancien prénom à quelqu'un d'autre. Saisir un autre prénom sur l'écran d'accueil ne renomme rien : cela ouvre un autre coffre.
 - **Changer la phrase secrète** : la changer sur **un seul** appareil, coffre synchronisé. Sur chacun des autres, ouvrir le coffre avec l'ancienne phrase, puis saisir la nouvelle dans la fenêtre de synchronisation (« Saisir sa phrase secrète »). D'ici là, les deux appareils ne s'échangent plus leurs fiches, mais rien n'est perdu.
 - **Ancienne sauvegarde** : l'importer n'annule pas les changements récents, que la synchronisation ramène. Pour revenir réellement en arrière : désactiver la synchronisation sur tous les appareils, supprimer leurs fichiers du routeur, importer la sauvegarde partout, puis réactiver.
 - **Mise à jour depuis la version 1.2.0** : le premier prénom saisi avec la phrase secrète est donné au coffre existant. Saisir le même sur tous les appareils : chacun déplace alors son fichier dans le dossier de ce prénom. Entre-temps, un appareil à jour et un autre qui ne l'est pas ne s'échangent plus leurs fiches, mais rien n'est perdu.
-- **Appareil qui ne sert plus** : le retirer de la liste « Autres appareils » ; son fichier est fusionné une dernière fois, puis supprimé.
+- **Appareil qui ne sert plus** : le retirer de la liste « Autres appareils » ; son fichier est fusionné une dernière fois, puis supprimé. Ne pas retirer un appareil encore utilisé qui « n'a pas encore pris le nouveau prénom » : il garderait l'ancien et ne se synchroniserait plus.
 
 ### Appareil perdu ou volé
 

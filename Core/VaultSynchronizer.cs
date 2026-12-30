@@ -29,7 +29,8 @@ public sealed record VaultRemoteCredentials(string User, string Password)
 /// The reason why the file could not be merged, e.g. <see cref="VaultErrorCode.DecryptionFailed"/> when the passphrase was
 /// changed on that device; <c>null</c> when it is merged.
 /// </param>
-public sealed record VaultSyncDevice(string FileName, DateTimeOffset? UpdatedAt, VaultErrorCode? Problem);
+/// <param name="FormerFolder">The folder where the file still is, when the device did not follow a renaming yet; otherwise <c>null</c>.</param>
+public sealed record VaultSyncDevice(string FileName, DateTimeOffset? UpdatedAt, VaultErrorCode? Problem, string? FormerFolder = null);
 
 /// <summary>
 /// Remote storage shared by the devices: a folder per user holds one encrypted file per device.
@@ -172,31 +173,53 @@ public sealed partial class VaultSynchronizer(VaultService vault, IVaultRemote r
     }
 
     /// <summary>
-    /// Delete the file that this device wrote in a former folder, after a last merge. To be called once its file is in the folder of the user.
+    /// Exchange the vault with the devices that did not follow a renaming yet, then leave the former folders that no device uses.
+    /// To be called once the file of this device is in the folder of the user.
     /// </summary>
+    /// <remarks>
+    /// While another device still has its only file in a former folder, the file of this device is kept up to date there: the
+    /// other one reads the new name in it. The folders themselves are never deleted.
+    /// </remarks>
     /// <param name="user">The user whose vault is open.</param>
-    /// <param name="formerFolder">The former folder (see <see cref="IVaultRemote"/>).</param>
+    /// <param name="formerFolders">The former folders (see <see cref="VaultSyncSettings.FormerFolders"/>).</param>
     /// <param name="fileName">The name of the file of this device.</param>
     /// <param name="credentials">The account of the remote folder.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <exception cref="VaultException">The folder is unreachable, or the file was written by a newer application: the file is kept.</exception>
-    public async Task LeaveFolderAsync(VaultUser user, string formerFolder, string fileName, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
+    /// <returns>The late devices; the folders that hold none of them are left.</returns>
+    /// <exception cref="VaultException">The folder is unreachable, or a file of this device was written by a newer application: it is kept.</exception>
+    public async Task<IReadOnlyList<VaultSyncDevice>> SynchronizeFormerFoldersAsync(
+        VaultUser user,
+        IReadOnlyList<string> formerFolders,
+        string fileName,
+        VaultRemoteCredentials credentials,
+        CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(formerFolders);
         await _turn.WaitAsync(cancellationToken);
         try
         {
-            if (await remote.ReadAsync(formerFolder, fileName, credentials, cancellationToken) is not { } file)
+            var devices = new List<VaultSyncDevice>();
+            // A device that also has a file in a later folder followed the renaming: it deletes the former one itself
+            var knownFiles = new HashSet<string>(await remote.ListAsync(user.Id, credentials, cancellationToken), StringComparer.OrdinalIgnoreCase) { fileName };
+            foreach (var folder in formerFolders.Reverse())
             {
-                return;
+                // In the main folder, a device not updated yet knows neither the users nor this content: nothing to tell it
+                var names = folder.Length == 0 ? [] : await remote.ListAsync(folder, credentials, cancellationToken);
+                var isUsed = false;
+                foreach (var name in names.Where(knownFiles.Add))
+                {
+                    if (await remote.ReadAsync(folder, name, credentials, cancellationToken) is { } file)
+                    {
+                        isUsed = true;
+                        devices.Add(new VaultSyncDevice(name, ReadDate(file), await MergeAsync(user, file, cancellationToken), folder));
+                    }
+                }
+
+                await UpdateFormerFileAsync(user, folder, fileName, isUsed, credentials, cancellationToken);
             }
 
-            // It may hold more than a vault restored from an old backup; any other unreadable file is only an old copy of this vault
-            if (await MergeAsync(user, file, cancellationToken) is VaultErrorCode.NewerContent)
-            {
-                throw new VaultException(VaultErrorCode.NewerContent);
-            }
-
-            await remote.DeleteAsync(formerFolder, fileName, credentials, cancellationToken);
+            return devices;
         }
         finally
         {
@@ -208,27 +231,50 @@ public sealed partial class VaultSynchronizer(VaultService vault, IVaultRemote r
     /// Delete the file of a device that is no longer used, after a last merge. When the device is still used, its file comes back with its next exchange.
     /// </summary>
     /// <param name="user">The user whose vault is open.</param>
+    /// <param name="folder">The folder of the file: the one of the user, or a former one.</param>
     /// <param name="fileName">The name of the file, not the one of this device.</param>
     /// <param name="acceptsLoss">Indicates whether the user accepts to lose what a file that cannot be read holds.</param>
     /// <param name="credentials">The account of the remote folder.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="VaultException">The file cannot be read and <paramref name="acceptsLoss"/> is <c>false</c>, or the folder is unreachable: the file is kept.</exception>
-    public async Task RemoveAsync(VaultUser user, string fileName, bool acceptsLoss, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
+    public async Task RemoveAsync(VaultUser user, string folder, string fileName, bool acceptsLoss, VaultRemoteCredentials credentials, CancellationToken cancellationToken = default)
     {
         await _turn.WaitAsync(cancellationToken);
         try
         {
-            if (await remote.ReadAsync(user.Id, fileName, credentials, cancellationToken) is { } file &&
+            if (await remote.ReadAsync(folder, fileName, credentials, cancellationToken) is { } file &&
                 await MergeAsync(user, file, cancellationToken) is { } problem && !acceptsLoss)
             {
                 throw new VaultException(problem);
             }
 
-            await remote.DeleteAsync(user.Id, fileName, credentials, cancellationToken);
+            await remote.DeleteAsync(folder, fileName, credentials, cancellationToken);
         }
         finally
         {
             _turn.Release();
+        }
+    }
+
+    /// <summary>
+    /// Update the file of this device in a former folder when it is still used, or delete it after a last merge.
+    /// </summary>
+    private async Task UpdateFormerFileAsync(VaultUser user, string folder, string fileName, bool isUsed, VaultRemoteCredentials credentials, CancellationToken cancellationToken)
+    {
+        var file = await remote.ReadAsync(folder, fileName, credentials, cancellationToken);
+        // It may hold more than a vault restored from an old backup; any other unreadable file is only an old copy of this vault
+        if (file is not null && await MergeAsync(user, file, cancellationToken) is VaultErrorCode.NewerContent)
+        {
+            throw new VaultException(VaultErrorCode.NewerContent);
+        }
+
+        if (!isUsed && file is not null)
+        {
+            await remote.DeleteAsync(folder, fileName, credentials, cancellationToken);
+        }
+        else if (isUsed && vault.GetStoredFile(user) is var storedFile && storedFile != file)
+        {
+            await remote.WriteAsync(folder, fileName, storedFile, credentials, cancellationToken);
         }
     }
 

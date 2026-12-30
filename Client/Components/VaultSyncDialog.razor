@@ -74,17 +74,21 @@
 										{
 											<LgLabel Text="@("vaultSyncDeviceDate".Translate(updatedAt.ToLocalTime().ToString("d MMM yyyy HH:mm")))" CssClass="vault-hint" />
 										}
+										@if (device.FormerFolder is not null)
+										{
+											<LgLabel Text="#vaultSyncDeviceLate" CssClass="vault-hint" />
+										}
 										@if (device.Problem is { } problem)
 										{
 											<LgLabel Text="@VaultSyncStatus.GetProblemText(problem)" CssClass="vault-warning" />
-											@if (problem == VaultErrorCode.DecryptionFailed)
+											@if (problem == VaultErrorCode.DecryptionFailed && device.FormerFolder is null)
 											{
 												<LgButton Text="#vaultSyncTypePassphrase" Kind="ButtonKind.Secondary" OnClick="@(() => _fileToOpen = device.FileName)" />
 											}
 										}
 									</div>
 									<LgButton IconName="@IconNames.Delete" Kind="ButtonKind.Secondary" Disabled="@_busy" OnClick="@(args => RemoveDeviceAsync(device, args))"
-											  ConfirmationMessage="@((device.Problem is null ? "vaultSyncConfirmRemove" : "vaultSyncConfirmRemoveUnread").Translate(device.FileName))"
+											  ConfirmationMessage="@GetRemoveMessage(device)"
 											  Tooltip="@("vaultSyncRemove".Translate())" AriaLabel="@("vaultSyncRemove".Translate())" />
 								</div>
 							}

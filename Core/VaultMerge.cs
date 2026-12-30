@@ -18,7 +18,7 @@ internal static class VaultMerge
     /// <returns>The merged content.</returns>
     public static VaultPayload Merge(VaultPayload local, VaultPayload remote)
     {
-        var result = VaultPayload.CreateEmpty();
+        var result = VaultPayload.CreateEmpty() with { User = VaultUserName.GetLatest(local.User, remote.User) };
         var entries = local.Entries.Concat(remote.Entries).ToLookup(entry => entry.Id);
         var deleted = local.Deleted.Concat(remote.Deleted).ToLookup(deletion => deletion.Id);
         foreach (var id in entries.Select(group => group.Key).Union(deleted.Select(group => group.Key)))

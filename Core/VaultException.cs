@@ -17,6 +17,9 @@ public enum VaultErrorCode
     /// <summary>The user has no vault on this device.</summary>
     VaultNotFound,
 
+    /// <summary>The new name of a user already has a vault on this device, or files in the remote folder.</summary>
+    UserNameTaken,
+
     /// <summary>The file is not a valid encrypted vault file.</summary>
     InvalidFile,
 

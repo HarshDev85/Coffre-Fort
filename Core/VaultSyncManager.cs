@@ -124,26 +124,43 @@ public sealed class VaultSyncManager
     public Task AdoptPassphraseAsync(string fileName, string passphrase, CancellationToken cancellationToken = default)
     {
         return ChangeKeyAsync(
-            async (user, credentials) =>
+            async (user, _, credentials) =>
             {
                 var file = await _remote.ReadAsync(user.Id, fileName, credentials ?? throw new VaultException(VaultErrorCode.DecryptionFailed), cancellationToken)
                     ?? throw new VaultException(VaultErrorCode.RemoteFailed);
                 await _vault.MergeAndAdoptPassphraseAsync(user, file, passphrase, cancellationToken);
+                return user;
             },
             cancellationToken);
     }
 
     /// <summary>
-    /// Change the passphrase of the vault of this device, whether it is synchronised or not. The other devices must then
-    /// take the new one (see <see cref="AdoptPassphraseAsync"/>).
+    /// Change the name of the user, the passphrase of the vault, or both, whether this device is synchronised or not. The other
+    /// devices take the new name with their next exchange; the new passphrase must be typed on them (see <see cref="AdoptPassphraseAsync"/>).
     /// </summary>
     /// <param name="currentPassphrase">The current passphrase.</param>
-    /// <param name="newPassphrase">The new passphrase.</param>
+    /// <param name="newUser">The user with the new name; <c>null</c> to keep the current one.</param>
+    /// <param name="newPassphrase">The new passphrase; <c>null</c> to keep the current one.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <exception cref="VaultException">The current passphrase is wrong, the new one is too short or the vault cannot be stored: nothing is changed.</exception>
-    public Task ChangePassphraseAsync(string currentPassphrase, string newPassphrase, CancellationToken cancellationToken = default)
+    /// <exception cref="VaultException">
+    /// The current passphrase is wrong, the new one is too short, the new name is already used, the remote folder cannot tell
+    /// whether it is, or the vault cannot be stored: nothing is changed.
+    /// </exception>
+    public Task ChangeAsync(string currentPassphrase, VaultUser? newUser, string? newPassphrase, CancellationToken cancellationToken = default)
     {
-        return ChangeKeyAsync((_, _) => _vault.ChangePassphraseAsync(currentPassphrase, newPassphrase, cancellationToken), cancellationToken);
+        return ChangeKeyAsync(
+            async (user, settings, credentials) =>
+            {
+                if (settings is not null && newUser is not null && newUser != user)
+                {
+                    await EnsureFolderIsFreeAsync(newUser, settings, credentials, cancellationToken);
+                    EnsureOpen(user);
+                }
+
+                await _vault.ChangeAsync(currentPassphrase, newUser, newPassphrase, cancellationToken);
+                return newUser ?? user;
+            },
+            cancellationToken);
     }
 
     /// <summary>
@@ -162,7 +179,7 @@ public sealed class VaultSyncManager
             throw new ArgumentException("The file of this device cannot be removed.", nameof(device));
         }
 
-        await _synchronizer.RemoveAsync(user, device.FileName, device.Problem is not null, credentials, cancellationToken);
+        await _synchronizer.RemoveAsync(user, device.FormerFolder ?? user.Id, device.FileName, device.Problem is not null, credentials, cancellationToken);
         Devices = [.. Devices.Where(other => other.FileName != device.FileName)];
         Request();
     }
@@ -193,9 +210,12 @@ public sealed class VaultSyncManager
     /// <summary>
     /// Replace the key of the vault between two exchanges, then encrypt the password of the account with the new one.
     /// </summary>
-    /// <param name="change">The change; it receives the user of the vault and the account, or <c>null</c> when there is none that can be read.</param>
+    /// <param name="change">
+    /// The change; it receives the user of the vault, the settings if any, and the account, or <c>null</c> when there is none
+    /// that can be read. It returns the user after the change.
+    /// </param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    private async Task ChangeKeyAsync(Func<VaultUser, VaultRemoteCredentials?, Task> change, CancellationToken cancellationToken)
+    private async Task ChangeKeyAsync(Func<VaultUser, VaultSyncSettings?, VaultRemoteCredentials?, Task<VaultUser>> change, CancellationToken cancellationToken)
     {
         _isKeyChanging = true;
         try
@@ -217,10 +237,11 @@ public sealed class VaultSyncManager
             }
 
             EnsureOpen(user);
-            await change(user, credentials);
-            if (settings is not null && credentials is not null)
+            user = await change(user, settings, credentials);
+            _user = user;
+            if (credentials is not null)
             {
-                await KeepPasswordAsync(user, settings, credentials.Password);
+                await KeepPasswordAsync(user, credentials.Password);
             }
         }
         finally
@@ -234,10 +255,16 @@ public sealed class VaultSyncManager
     /// Encrypt the password of the account with the new key. The passphrase is already changed: a failure is not reported
     /// as one of the change, the password only has to be typed again (see <see cref="VaultSyncState.PasswordRequired"/>).
     /// </summary>
-    private async Task KeepPasswordAsync(VaultUser user, VaultSyncSettings settings, string password)
+    private async Task KeepPasswordAsync(VaultUser user, string password)
     {
         try
         {
+            // Read again: a renaming changes them
+            if (await _storage.LoadSettingsAsync(user) is not { } settings)
+            {
+                return;
+            }
+
             EnsureOpen(user);
             settings = settings with { ProtectedPassword = await _vault.ProtectAsync(password) };
             await _storage.SaveSettingsAsync(user, settings);
@@ -338,9 +365,11 @@ public sealed class VaultSyncManager
 
         var credentials = new VaultRemoteCredentials(settings.User, password);
         var devices = await _synchronizer.SynchronizeAsync(user, settings.FileName, credentials);
-        if (settings.FormerFolder is { } formerFolder)
+        if (settings.FormerFolders is { Count: > 0 } formerFolders)
         {
-            await LeaveFolderAsync(user, formerFolder, settings.FileName, credentials);
+            var lateDevices = await _synchronizer.SynchronizeFormerFoldersAsync(user, formerFolders, settings.FileName, credentials);
+            await LeaveFoldersAsync(user, formerFolders.Except(lateDevices.Select(device => device.FormerFolder!)).ToList());
+            devices = [.. devices, .. lateDevices];
         }
 
         EnsureOpen(user);
@@ -353,22 +382,45 @@ public sealed class VaultSyncManager
         Devices = devices;
         LastSuccess = _timeProvider.GetUtcNow();
         SetState(VaultSyncState.Synchronized);
+        if (_vault.PendingUser is not null)
+        {
+            // Renamed on another device: this one goes on in the folder of the new name
+            await _vault.FollowRenamingAsync(user);
+            _user = _vault.User;
+            _requested = true;
+        }
     }
 
     /// <summary>
-    /// Delete the file of this device in the folder it used before, then remember that it is done.
+    /// Forget the former folders that no device uses any more.
     /// </summary>
-    private async Task LeaveFolderAsync(VaultUser user, string formerFolder, string fileName, VaultRemoteCredentials credentials)
+    private async Task LeaveFoldersAsync(VaultUser user, List<string> leftFolders)
     {
-        await _synchronizer.LeaveFolderAsync(user, formerFolder, fileName, credentials);
         EnsureOpen(user);
         // Read again: the settings may have been changed or removed during the exchange
-        if (await _storage.LoadSettingsAsync(user) is { } settings && settings.FormerFolder == formerFolder)
+        if (leftFolders.Count > 0 && await _storage.LoadSettingsAsync(user) is { } settings)
         {
-            settings = settings with { FormerFolder = null };
+            settings = settings with { FormerFolders = [.. (settings.FormerFolders ?? []).Except(leftFolders)] };
             await _storage.SaveSettingsAsync(user, settings);
             EnsureOpen(user);
             Settings = settings;
+        }
+    }
+
+    /// <summary>
+    /// Check that the folder of a new name holds no file of another user. A folder this device already used is its own.
+    /// </summary>
+    private async Task EnsureFolderIsFreeAsync(VaultUser newUser, VaultSyncSettings settings, VaultRemoteCredentials? credentials, CancellationToken cancellationToken)
+    {
+        if (settings.FormerFolders?.Contains(newUser.Id) == true)
+        {
+            return;
+        }
+
+        var files = await _remote.ListAsync(newUser.Id, credentials ?? throw new VaultException(VaultErrorCode.RemoteUnauthorized), cancellationToken);
+        if (files.Any(file => !string.Equals(file, settings.FileName, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new VaultException(VaultErrorCode.UserNameTaken);
         }
     }
 

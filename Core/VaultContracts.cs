@@ -135,4 +135,20 @@ public interface IVaultStorage
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns><c>false</c>, and nothing written, when the vault without user is not the expected one or the user already has a vault.</returns>
     Task<bool> AssignUnnamedAsync(VaultUser user, string expectedFileJson, string encryptedFileJson, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Store a vault under the new name of its user, with its synchronisation settings, and keep this name as the last one typed.
+    /// Everything is done, or nothing.
+    /// </summary>
+    /// <remarks>
+    /// The former folder is added to <see cref="VaultSyncSettings.FormerFolders"/>. When only the way to write the name
+    /// changes (same <see cref="VaultUser.Id"/>), the vault and the settings stay where they are.
+    /// </remarks>
+    /// <param name="user">The user of the vault.</param>
+    /// <param name="newUser">The user with the new name.</param>
+    /// <param name="expectedFileJson">The stored vault this instance last read or wrote.</param>
+    /// <param name="encryptedFileJson">The vault to store.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns><c>false</c>, and nothing written, when the stored vault is not the expected one or the new name already has a vault.</returns>
+    Task<bool> RenameAsync(VaultUser user, VaultUser newUser, string expectedFileJson, string encryptedFileJson, CancellationToken cancellationToken = default);
 }

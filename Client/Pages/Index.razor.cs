@@ -341,10 +341,14 @@ public partial class Index : LgPage
         {
             ClearUnlockedState();
         }
-        else if (_selectedEntry is not null)
+        else
         {
+            // Renamed, here or on another device: the lock screen must open the vault with the new name
+            var user = VaultService.User!;
+            _userIds = [.. _userIds.Where(id => id != TypedUser?.Id).Append(user.Id).Distinct()];
+            _unlockForm.UserName = user.Name;
             // The vault may have been reloaded (changed in another tab): show the stored version of the entry
-            _selectedEntry = VaultService.Find(_selectedEntry.Id);
+            _selectedEntry = _selectedEntry is null ? null : VaultService.Find(_selectedEntry.Id);
         }
 
         if (_editing && _draft.Id is Guid id && VaultService.Find(id) is null)

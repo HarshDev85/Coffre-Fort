@@ -67,6 +67,12 @@ public sealed class VaultService
     public VaultUser? User => IsUnlocked ? _user : null;
 
     /// <summary>
+    /// Gets the name given to the user on another device, to take on this one (see <see cref="FollowRenamingAsync"/>);
+    /// <c>null</c> when the user of the open vault already has it.
+    /// </summary>
+    public VaultUser? PendingUser => IsUnlocked && VaultUser.Parse(_content!.User?.Name) is { } user && user != _user ? user : null;
+
+    /// <summary>
     /// Search the entries, ignoring case and accents; passwords are never searched.
     /// </summary>
     /// <param name="query">The searched text; every entry is returned when it is empty.</param>
@@ -351,28 +357,69 @@ public sealed class VaultService
     }
 
     /// <summary>
-    /// Change the passphrase of the vault. The files already exported and the other devices keep the previous one.
+    /// Change the name of the user, the passphrase of the vault, or both. The files already exported keep the previous ones.
     /// </summary>
     /// <param name="currentPassword">The current passphrase, checked again: an open vault left unattended must not be enough.</param>
-    /// <param name="newPassword">The new passphrase.</param>
+    /// <param name="newUser">The user with the new name; <c>null</c> to keep the current one.</param>
+    /// <param name="newPassword">The new passphrase; <c>null</c> to keep the current one.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="VaultException">
-    /// The current passphrase is wrong, the new one is too short, or the vault is locked or cannot be stored: the passphrase is not changed.
+    /// The current passphrase is wrong, the new one is too short, the new name already has a vault on this device, or the vault
+    /// is locked or cannot be stored: nothing is changed.
     /// </exception>
-    public async Task ChangePassphraseAsync(string currentPassword, string newPassword, CancellationToken cancellationToken = default)
+    public async Task ChangeAsync(string currentPassword, VaultUser? newUser, string? newPassword, CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(newPassword);
-        if (!VaultPassphrasePolicy.IsLongEnough(newPassword))
+        if (newPassword is not null && !VaultPassphrasePolicy.IsLongEnough(newPassword))
         {
             throw new VaultException(VaultErrorCode.PassphraseTooShort);
         }
 
         using var turn = await EnterAsync(cancellationToken);
         EnsureUnlocked();
-        var (checkedHandle, _) = await OpenFileAsync(_storedFile!, currentPassword, cancellationToken);
-        _crypto.ForgetKey(checkedHandle);
-        var keyHandle = await _crypto.CreateKeyAsync(newPassword, _iterations, cancellationToken);
-        await StoreWithKeyAsync(keyHandle, content => content, cancellationToken);
+        // The key of the stored vault: it is kept when only the name changes
+        var (keyHandle, _) = await OpenFileAsync(_storedFile!, currentPassword, cancellationToken);
+        await KeepKeyIfAsync(keyHandle, () => EnsureNameIsFreeAsync(newUser, cancellationToken));
+        if (newPassword is not null)
+        {
+            _crypto.ForgetKey(keyHandle);
+            keyHandle = await _crypto.CreateKeyAsync(newPassword, _iterations, cancellationToken);
+        }
+
+        await StoreWithKeyAsync(
+            keyHandle,
+            content => newUser is null
+                ? content
+                : content with { User = new VaultUserName(newUser.Name, GetDateAfter(content.User?.ChangedAt ?? DateTimeOffset.MinValue)) },
+            cancellationToken,
+            newUser);
+    }
+
+    /// <summary>
+    /// Take the name given to the user on another device (see <see cref="PendingUser"/>); nothing happens when there is none.
+    /// </summary>
+    /// <param name="user">The user whose vault must be open.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <exception cref="VaultException">The new name already has a vault on this device, or the vault cannot be stored: the name is not changed.</exception>
+    public async Task FollowRenamingAsync(VaultUser user, CancellationToken cancellationToken = default)
+    {
+        using var turn = await EnterAsync(cancellationToken);
+        EnsureOpen(user);
+        if (PendingUser is not { } newUser)
+        {
+            return;
+        }
+
+        await EnsureNameIsFreeAsync(newUser, cancellationToken);
+        EnsureOpen(user);
+        var storedFile = _storedFile!;
+        if (!await _storage.RenameAsync(user, newUser, storedFile, storedFile, cancellationToken))
+        {
+            await ReloadAsync(cancellationToken);
+            throw new VaultException(VaultErrorCode.ModifiedElsewhere);
+        }
+
+        _user = newUser;
+        StateChanged?.Invoke();
     }
 
     /// <summary>
@@ -450,7 +497,7 @@ public sealed class VaultService
     /// <remarks>
     /// When the user has no vault, the one stored before the application had users is replaced, if there is one.
     /// </remarks>
-    /// <param name="user">The user.</param>
+    /// <param name="user">The user; the backup may come from someone who has another name.</param>
     /// <param name="encryptedFileJson">The content of the backup file.</param>
     /// <param name="password">The passphrase of the backup file.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -459,8 +506,18 @@ public sealed class VaultService
         ArgumentNullException.ThrowIfNull(user);
         using var turn = await EnterAsync(cancellationToken);
         var (keyHandle, content) = await OpenFileAsync(encryptedFileJson, password, cancellationToken);
+        // A renaming made since the backup is kept: the other devices may still have to follow it.
+        // Any other name is forgotten: the vault would leave the user who imports it.
+        var userName = VaultUserName.GetLatest(content.User, User == user ? _content!.User : null);
+        userName = VaultUser.Parse(userName?.Name) == user ? userName : null;
         await KeepKeyIfAsync(keyHandle, async () =>
         {
+            if (userName != content.User)
+            {
+                content = content with { User = userName };
+                encryptedFileJson = await _crypto.EncryptAsync(keyHandle, content.Serialize(), DateTimeOffset.UtcNow, cancellationToken);
+            }
+
             if (await _storage.LoadAsync(user, cancellationToken) is null && await _storage.LoadUnnamedAsync(cancellationToken) is { } unnamedFile)
             {
                 await AssignUnnamedAsync(user, unnamedFile, encryptedFileJson, cancellationToken);
@@ -549,7 +606,8 @@ public sealed class VaultService
     /// <param name="keyHandle">The handle of the new key.</param>
     /// <param name="getContent">Get the content to store from the current one.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    private async Task StoreWithKeyAsync(string keyHandle, Func<VaultPayload, VaultPayload> getContent, CancellationToken cancellationToken)
+    /// <param name="newUser">The user with a new name; <c>null</c> to keep the current one.</param>
+    private async Task StoreWithKeyAsync(string keyHandle, Func<VaultPayload, VaultPayload> getContent, CancellationToken cancellationToken, VaultUser? newUser = null)
     {
         var isKeyUsed = false;
         try
@@ -559,15 +617,20 @@ public sealed class VaultService
             var content = getContent(_content!);
             var encryptedFile = await _crypto.EncryptAsync(keyHandle, content.Serialize(), DateTimeOffset.UtcNow, cancellationToken);
             EnsureUnlocked();
-            if (!await _storage.ReplaceAsync(_user!, _storedFile, encryptedFile, cancellationToken))
+            var isStored = newUser is null
+                ? await _storage.ReplaceAsync(_user!, _storedFile, encryptedFile, cancellationToken)
+                : await _storage.RenameAsync(_user!, newUser, _storedFile!, encryptedFile, cancellationToken);
+            if (!isStored)
             {
                 await ReloadAsync(cancellationToken);
                 throw new VaultException(VaultErrorCode.ModifiedElsewhere);
             }
 
+            _user = newUser ?? _user;
+
             if (!IsUnlocked)
             {
-                // Locked while storing: not a failure, only the new passphrase opens the vault from now on
+                // Locked while storing: not a failure, only the new name and passphrase open the vault from now on
                 return;
             }
 
@@ -643,6 +706,17 @@ public sealed class VaultService
         {
             _crypto.ForgetKey(opened.KeyHandle);
             throw;
+        }
+    }
+
+    /// <summary>
+    /// Check that a new name does not belong to another user of this device.
+    /// </summary>
+    private async Task EnsureNameIsFreeAsync(VaultUser? newUser, CancellationToken cancellationToken)
+    {
+        if (newUser is not null && newUser != _user && await _storage.LoadAsync(newUser, cancellationToken) is not null)
+        {
+            throw new VaultException(VaultErrorCode.UserNameTaken);
         }
     }
 
@@ -738,6 +812,11 @@ public sealed class VaultService
             {
                 throw new VaultException(VaultErrorCode.InvalidContent);
             }
+        }
+
+        if (content.User is { } userName && (VaultUser.Parse(userName.Name) is null || !IsUtc(userName.ChangedAt)))
+        {
+            throw new VaultException(VaultErrorCode.InvalidContent);
         }
 
         return content;

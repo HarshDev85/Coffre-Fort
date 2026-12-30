@@ -14,6 +14,7 @@ public sealed class VaultSyncManagerTests
 
     public VaultSyncManagerTests()
     {
+        BrowserContext.Use();
         _vault = new VaultService(_storage, _crypto, new VaultEncryptionOptions());
         _manager = new VaultSyncManager(_vault, new VaultSynchronizer(_vault, _remote), _remote, _settings, TimeProvider.System);
     }
@@ -196,7 +197,7 @@ public sealed class VaultSyncManagerTests
         var states = new List<VaultSyncState>();
         _manager.Changed += () => states.Add(_manager.State);
 
-        await _manager.ChangePassphraseAsync(TestCryptoService.Passphrase, NewPassphrase, Token);
+        await _manager.ChangeAsync(TestCryptoService.Passphrase, null, NewPassphrase, Token);
         await _manager.SynchronizeAsync();
 
         Assert.Equal(VaultSyncState.Synchronized, _manager.State);
@@ -211,14 +212,14 @@ public sealed class VaultSyncManagerTests
     public async Task The_passphrase_is_changed_when_the_synchronisation_is_disabled_or_the_router_unreachable()
     {
         await UnlockAsync();
-        await _manager.ChangePassphraseAsync(TestCryptoService.Passphrase, NewPassphrase, Token);
+        await _manager.ChangeAsync(TestCryptoService.Passphrase, null, NewPassphrase, Token);
         Assert.Null(_settings.Value);
         Assert.Equal(0, _remote.Requests);
 
         await _manager.EnableAsync("PC", "coffre", Password, Token);
         await _manager.SynchronizeAsync();
         _remote.IsReachable = false;
-        await _manager.ChangePassphraseAsync(NewPassphrase, TestCryptoService.Passphrase, Token);
+        await _manager.ChangeAsync(NewPassphrase, null, TestCryptoService.Passphrase, Token);
         _remote.IsReachable = true;
         await _manager.SynchronizeAsync();
 
@@ -232,7 +233,7 @@ public sealed class VaultSyncManagerTests
         await EnableAsync();
         var settings = _settings.Value;
 
-        await Assert.ThrowsAnyAsync<Exception>(() => _manager.ChangePassphraseAsync("wrong", NewPassphrase, Token));
+        await Assert.ThrowsAnyAsync<Exception>(() => _manager.ChangeAsync("wrong", null, NewPassphrase, Token));
         await _manager.SynchronizeAsync();
 
         Assert.Equal(settings, _settings.Value);
@@ -245,13 +246,13 @@ public sealed class VaultSyncManagerTests
         await EnableAsync();
         _settings.FailWrites = true;
 
-        await _manager.ChangePassphraseAsync(TestCryptoService.Passphrase, NewPassphrase, Token);
+        await _manager.ChangeAsync(TestCryptoService.Passphrase, null, NewPassphrase, Token);
         await _manager.SynchronizeAsync();
         Assert.Equal(VaultSyncState.PasswordRequired, _manager.State);
 
         // The password that cannot be read does not prevent from changing the passphrase again
         _settings.FailWrites = false;
-        await _manager.ChangePassphraseAsync(NewPassphrase, "a third test phrase", Token);
+        await _manager.ChangeAsync(NewPassphrase, null, "a third test phrase", Token);
         await _manager.EnableAsync("PC", "coffre", Password, Token);
         await _manager.SynchronizeAsync();
         Assert.Equal(VaultSyncState.Synchronized, _manager.State);
@@ -349,7 +350,7 @@ public sealed class VaultSyncManagerTests
         await _vault.ImportAsync(backup, TestCryptoService.Passphrase, Token);
         await _manager.SynchronizeAsync();
         _remote.Files.Clear();
-        _settings.Value = _settings.Value! with { FormerFolder = "" };
+        _settings.Value = _settings.Value! with { FormerFolders = [""] };
 
         await _manager.SynchronizeAsync();
         await _manager.SynchronizeAsync();
@@ -357,8 +358,8 @@ public sealed class VaultSyncManagerTests
         Assert.Equal(["Kept entry"], Labels(_vault));
         Assert.Equal(["Android-1a2b.enc"], main.Keys);
         Assert.Equal([new(fileName, _vault.GetStoredFile())], _remote.Files);
-        Assert.Null(_settings.Value!.FormerFolder);
-        Assert.Null(_manager.Settings!.FormerFolder);
+        Assert.Empty(_settings.Value!.FormerFolders!);
+        Assert.Empty(_manager.Settings!.FormerFolders!);
     }
 
     [Fact]
@@ -367,13 +368,13 @@ public sealed class VaultSyncManagerTests
         await EnableAsync();
         var fileName = _manager.Settings!.FileName;
         _remote.Folders[""] = new() { [fileName] = _vault.GetStoredFile() };
-        _settings.Value = _settings.Value! with { FormerFolder = "" };
+        _settings.Value = _settings.Value! with { FormerFolders = [""] };
         _remote.IsReachable = false;
 
         await _manager.SynchronizeAsync();
 
         Assert.Equal([fileName], _remote.Folders[""].Keys);
-        Assert.Equal("", _settings.Value!.FormerFolder);
+        Assert.Equal([""], _settings.Value!.FormerFolders!);
     }
 
     [Fact]
@@ -459,9 +460,10 @@ public sealed class VaultSyncManagerTests
         await _manager.SynchronizeAsync();
     }
 
-    private Task UnlockAsync()
+    private async Task UnlockAsync()
     {
-        return _vault.UnlockAsync(TestCryptoService.Passphrase, Token);
+        await Task.Yield();
+        await _vault.UnlockAsync(TestCryptoService.Passphrase, Token);
     }
 
     private static async Task WaitForAsync(Func<bool> condition)

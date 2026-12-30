@@ -75,6 +75,13 @@ public sealed class IndexedDbVaultStorage(IJSRuntime jsRuntime) : IVaultStorage,
     }
 
     /// <inheritdoc/>
+    public Task<bool> RenameAsync(VaultUser user, VaultUser newUser, string expectedFileJson, string encryptedFileJson, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(encryptedFileJson);
+        return InvokeAsync<bool>("rename", cancellationToken, user.Id, newUser.Id, newUser.Name, expectedFileJson, encryptedFileJson);
+    }
+
+    /// <inheritdoc/>
     public Task<VaultSyncSettings?> LoadSettingsAsync(VaultUser user, CancellationToken cancellationToken = default)
     {
         return InvokeAsync<VaultSyncSettings?>("loadSyncSettings", cancellationToken, user.Id);

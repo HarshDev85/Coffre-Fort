@@ -11,7 +11,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 
-const supportedContentVersion = 3;
+const supportedContentVersion = 4;
 const tagLength = 16;
 
 /** An expected error, whose message is shown to the user. */

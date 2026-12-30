@@ -5,7 +5,7 @@ using Vault.Client.Services;
 namespace Vault.Client.Components;
 
 /// <summary>
-/// Change of the passphrase of the vault; only shown while the vault is unlocked.
+/// Change of the name of the user and of the passphrase of the vault; only shown while the vault is unlocked.
 /// </summary>
 public partial class VaultPassphraseDialog : LgComponentBase
 {
@@ -18,6 +18,12 @@ public partial class VaultPassphraseDialog : LgComponentBase
     #endregion
 
     #region properties
+
+    /// <summary>
+    /// Gets or sets the vault, whose user is renamed.
+    /// </summary>
+    [Inject]
+    public VaultService VaultService { get; set; } = default!;
 
     /// <summary>
     /// Gets or sets the synchronisation of this device, which follows the change.
@@ -36,7 +42,16 @@ public partial class VaultPassphraseDialog : LgComponentBase
     #region methods
 
     /// <summary>
-    /// Change the passphrase, then close the dialog.
+    /// Fill the form with the current name.
+    /// </summary>
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        _form.CurrentUserName = _form.UserName = VaultService.User?.Name ?? string.Empty;
+    }
+
+    /// <summary>
+    /// Change the name, the passphrase or both, then close the dialog.
     /// </summary>
     /// <param name="editContext">The form context.</param>
     private async Task ChangeAsync(EditContext editContext)
@@ -49,13 +64,21 @@ public partial class VaultPassphraseDialog : LgComponentBase
         _busy = true;
         try
         {
-            await SyncManager.ChangePassphraseAsync(_form.Current, _form.Passphrase);
-            ShowSuccess("#vaultPassphraseChanged");
+            await SyncManager.ChangeAsync(
+                _form.Current,
+                _form.IsRenamed ? VaultUser.Parse(_form.UserName) : null,
+                _form.Passphrase.Length > 0 ? _form.Passphrase : null);
+            ShowSuccess(_form.Passphrase.Length > 0 ? "#vaultPassphraseChanged" : "#vaultUserRenamed");
             await OnClose.InvokeAsync();
         }
         catch (VaultException ex) when (ex.Code == VaultErrorCode.DecryptionFailed)
         {
             ShowError("#vaultCurrentPassphraseWrong");
+        }
+        catch (VaultException ex) when (ex.Code == VaultErrorCode.RemoteUnreachable)
+        {
+            // Only a renaming needs the router
+            ShowError("#vaultRenameNeedsRouter");
         }
         catch (Exception ex)
         {
@@ -78,16 +101,30 @@ public partial class VaultPassphraseDialog : LgComponentBase
 
     private sealed class PassphraseForm : IValidatableObject
     {
+        public string CurrentUserName { get; set; } = string.Empty;
+        public string UserName { get; set; } = string.Empty;
         [Required(ErrorMessage = "#vaultRequired")]
         public string Current { get; set; } = string.Empty;
-        [Required(ErrorMessage = "#vaultRequired")]
         public string Passphrase { get; set; } = string.Empty;
-        [Required(ErrorMessage = "#vaultRequired")]
         public string Confirmation { get; set; } = string.Empty;
+
+        public bool IsRenamed => UserName.Trim() != CurrentUserName;
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
-            if (!VaultPassphrasePolicy.IsLongEnough(Passphrase))
+            if (VaultUser.Parse(UserName) is null)
+            {
+                yield return new ValidationResult("#vaultUserRequired", [nameof(UserName)]);
+            }
+
+            if (Passphrase.Length == 0 && Confirmation.Length == 0)
+            {
+                if (!IsRenamed)
+                {
+                    yield return new ValidationResult("#vaultNothingToChange", [nameof(Passphrase)]);
+                }
+            }
+            else if (!VaultPassphrasePolicy.IsLongEnough(Passphrase))
             {
                 yield return new ValidationResult("vaultErrorPassphraseTooShort".Translate(VaultPassphrasePolicy.MinimumLength), [nameof(Passphrase)]);
             }

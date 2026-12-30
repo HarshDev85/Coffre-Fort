@@ -58,6 +58,23 @@ internal sealed class MemoryVaultStorage : IVaultStorage
         return Task.FromResult(true);
     }
 
+    /// <summary>Moves the synchronisation settings, in the same transaction in the browser.</summary>
+    public Action<VaultUser, VaultUser>? OnRenamed { get; set; }
+
+    public Task<bool> RenameAsync(VaultUser user, VaultUser newUser, string expectedFileJson, string encryptedFileJson, CancellationToken cancellationToken = default)
+    {
+        CheckWrites();
+        if (Files.GetValueOrDefault(user) != expectedFileJson || (newUser != user && Files.ContainsKey(newUser)))
+        {
+            return Task.FromResult(false);
+        }
+
+        Files.Remove(user);
+        Files[newUser] = encryptedFileJson;
+        OnRenamed?.Invoke(user, newUser);
+        return Task.FromResult(true);
+    }
+
     private void CheckWrites()
     {
         if (FailWrites)
@@ -269,6 +286,46 @@ internal sealed class MemoryVaultRemote : IVaultRemote
         if (Password is not null && credentials.Password != Password)
         {
             throw new VaultException(VaultErrorCode.RemoteUnauthorized);
+        }
+    }
+}
+
+/// <summary>
+/// Runs the code of a test one step at a time, as the single thread of a browser: the synchronisation, which works in the
+/// background, relies on it.
+/// </summary>
+internal sealed class BrowserContext : SynchronizationContext
+{
+    private readonly Lock _lock = new();
+    private Task _last = Task.CompletedTask;
+
+    /// <summary>
+    /// Use a new context for the current test; its code runs in it from the first <see cref="Task.Yield"/>.
+    /// </summary>
+    public static void Use()
+    {
+        SetSynchronizationContext(new BrowserContext());
+    }
+
+    public override void Post(SendOrPostCallback d, object? state)
+    {
+        lock (_lock)
+        {
+            _last = _last.ContinueWith(_ => Run(d, state), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+        }
+    }
+
+    private void Run(SendOrPostCallback callback, object? state)
+    {
+        var previous = Current;
+        SetSynchronizationContext(this);
+        try
+        {
+            callback(state);
+        }
+        finally
+        {
+            SetSynchronizationContext(previous);
         }
     }
 }

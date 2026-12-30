@@ -174,6 +174,17 @@ public partial class VaultSyncDialog : LgComponentBase
         }
     }
 
+    private static string GetRemoveMessage(VaultSyncDevice device)
+    {
+        var key = device switch
+        {
+            { Problem: not null } => "vaultSyncConfirmRemoveUnread",
+            { FormerFolder: not null } => "vaultSyncConfirmRemoveLate",
+            _ => "vaultSyncConfirmRemove"
+        };
+        return key.Translate(device.FileName);
+    }
+
     /// <summary>
     /// Remove a device that is no longer used, once confirmed.
     /// </summary>

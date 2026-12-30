@@ -3,10 +3,10 @@
 namespace Vault.Core;
 
 /// <summary>
-/// The decrypted content of a vault file: <c>{ "version": 3, "entries": [...], "deleted": [...] }</c>.
+/// The decrypted content of a vault file: <c>{ "version": 4, "entries": [...], "deleted": [...], "user": {...} }</c>.
 /// </summary>
 /// <remarks>
-/// Version 2 does not know the previous dates nor the other versions of an entry, version 1 has no deleted entries, and
+/// Version 3 does not know the renaming of the user, version 2 does not know the previous dates nor the other versions of an entry, version 1 has no deleted entries, and
 /// the first files only hold the bare list of entries: they are still read, and written in the current form at the next save.
 /// The version must be increased as soon as something is added to the content: an application that does not know it
 /// would lose it at its next save, so it refuses a newer version instead.
@@ -14,10 +14,11 @@ namespace Vault.Core;
 /// <param name="Version">The version of the content.</param>
 /// <param name="Entries">The entries.</param>
 /// <param name="Deleted">The traces of the deleted entries.</param>
-internal sealed record VaultPayload(int Version, List<PasswordEntry> Entries, List<DeletedEntry> Deleted)
+/// <param name="User">The name given to the user by the last renaming; <c>null</c> when there was none.</param>
+internal sealed record VaultPayload(int Version, List<PasswordEntry> Entries, List<DeletedEntry> Deleted, VaultUserName? User = null)
 {
     /// <summary>The version written by this application, and the highest one it can read.</summary>
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
 
     private static readonly JsonSerializerOptions _jsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -83,6 +84,6 @@ internal sealed record VaultPayload(int Version, List<PasswordEntry> Entries, Li
         }
 
         var content = root.Deserialize<VaultPayload>(_jsonOptions);
-        return content! with { Version = CurrentVersion, Deleted = version == 1 ? [] : content.Deleted };
+        return content! with { Version = CurrentVersion, Deleted = version == 1 ? [] : content.Deleted, User = version < 4 ? null : content.User };
     }
 }

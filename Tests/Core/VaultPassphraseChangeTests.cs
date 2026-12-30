@@ -22,7 +22,7 @@ public sealed class VaultPassphraseChangeTests
         var saves = 0;
         _vault.Saved += () => saves++;
 
-        await _vault.ChangePassphraseAsync(TestCryptoService.Passphrase, NewPassphrase, Token);
+        await _vault.ChangeAsync(TestCryptoService.Passphrase, null, NewPassphrase, Token);
 
         Assert.True(_vault.IsUnlocked);
         Assert.Equal(1, saves);
@@ -46,7 +46,7 @@ public sealed class VaultPassphraseChangeTests
         var storedFile = _vault.GetStoredFile();
         _storage.FailWrites = failWrites;
 
-        await Assert.ThrowsAnyAsync<Exception>(() => _vault.ChangePassphraseAsync(current, next, Token));
+        await Assert.ThrowsAnyAsync<Exception>(() => _vault.ChangeAsync(current, null, next, Token));
 
         _storage.FailWrites = false;
         Assert.Equal(storedFile, await _storage.LoadAsync(Token));
@@ -60,7 +60,7 @@ public sealed class VaultPassphraseChangeTests
         await CreateAsync();
         _vault.Lock();
 
-        var error = await Assert.ThrowsAsync<VaultException>(() => _vault.ChangePassphraseAsync(TestCryptoService.Passphrase, NewPassphrase, Token));
+        var error = await Assert.ThrowsAsync<VaultException>(() => _vault.ChangeAsync(TestCryptoService.Passphrase, null, NewPassphrase, Token));
 
         Assert.Equal(VaultErrorCode.Locked, error.Code);
         Assert.Empty(_crypto.Keys);
@@ -72,7 +72,7 @@ public sealed class VaultPassphraseChangeTests
         await CreateAsync();
         _crypto.OnEncrypted = _vault.Lock;
 
-        await Assert.ThrowsAsync<VaultException>(() => _vault.ChangePassphraseAsync(TestCryptoService.Passphrase, NewPassphrase, Token));
+        await Assert.ThrowsAsync<VaultException>(() => _vault.ChangeAsync(TestCryptoService.Passphrase, null, NewPassphrase, Token));
 
         Assert.Empty(_crypto.Keys);
         await _vault.UnlockAsync(TestCryptoService.Passphrase, Token);
@@ -84,7 +84,7 @@ public sealed class VaultPassphraseChangeTests
         await CreateAsync();
         _storage.OnReplaced = _vault.Lock;
 
-        await _vault.ChangePassphraseAsync(TestCryptoService.Passphrase, NewPassphrase, Token);
+        await _vault.ChangeAsync(TestCryptoService.Passphrase, null, NewPassphrase, Token);
 
         Assert.False(_vault.IsUnlocked);
         Assert.Empty(_crypto.Keys);
@@ -99,11 +99,11 @@ public sealed class VaultPassphraseChangeTests
         await otherTab.UnlockAsync(TestCryptoService.Passphrase, Token);
         await otherTab.AddAsync(NewEntry("Other tab"), Token);
 
-        var error = await Assert.ThrowsAsync<VaultException>(() => _vault.ChangePassphraseAsync(TestCryptoService.Passphrase, NewPassphrase, Token));
+        var error = await Assert.ThrowsAsync<VaultException>(() => _vault.ChangeAsync(TestCryptoService.Passphrase, null, NewPassphrase, Token));
 
         Assert.Equal(VaultErrorCode.ModifiedElsewhere, error.Code);
         Assert.Equal(2, _vault.Search(null).Count);
-        await _vault.ChangePassphraseAsync(TestCryptoService.Passphrase, NewPassphrase, Token);
+        await _vault.ChangeAsync(TestCryptoService.Passphrase, null, NewPassphrase, Token);
 
         // The other tab still has the former key: it cannot write over the vault, and is locked
         await Assert.ThrowsAsync<VaultException>(() => otherTab.AddAsync(NewEntry("Too late"), Token));

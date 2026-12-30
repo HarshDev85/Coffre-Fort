@@ -185,9 +185,41 @@ export function assignUnnamed(userId, expectedFileJson, encryptedFileJson) {
         store.delete(unnamedVaultKey);
         if (settings !== undefined) {
             // The file of this device must leave the main folder of the router
-            store.put({ ...settings, formerFolder: "" }, syncSettingsPrefix + userId);
+            store.put({ ...settings, formerFolders: [""] }, syncSettingsPrefix + userId);
             store.delete(unnamedSyncSettingsKey);
         }
+        return true;
+    });
+}
+
+/**
+ * Store a vault under the new name of its user, with its synchronisation settings; this name becomes the last one typed.
+ * @param {string} userId The simplified name of the user.
+ * @param {string} newUserId The simplified new name; the same one when only the way to write the name changes.
+ * @param {string} newName The new name, as typed.
+ * @param {string} expectedFileJson The stored vault the caller last read or wrote.
+ * @param {string} encryptedFileJson The vault to store.
+ * @returns {Promise<boolean>} false, and nothing written, when the vaults were changed elsewhere or the new name has one.
+ */
+export function rename(userId, newUserId, newName, expectedFileJson, encryptedFileJson) {
+    const key = vaultPrefix + userId, newKey = vaultPrefix + newUserId;
+    const settingsKey = syncSettingsPrefix + userId;
+    const isMoved = newUserId !== userId;
+    return runCheckedChange([key, newKey, settingsKey], ([storedFile, newUserFile, settings], store) => {
+        if (storedFile !== expectedFileJson || (isMoved && newUserFile !== undefined)) {
+            return false;
+        }
+        if (isMoved) {
+            store.delete(key);
+            store.delete(settingsKey);
+            if (settings !== undefined) {
+                // The other devices are still in the former folders; the folder of the new name is no longer one
+                const formerFolders = (settings.formerFolders ?? []).filter(folder => folder !== newUserId && folder !== userId);
+                store.put({ ...settings, formerFolders: [...formerFolders, userId] }, syncSettingsPrefix + newUserId);
+            }
+        }
+        store.put(encryptedFileJson, newKey);
+        store.put(newName, lastUserKey);
         return true;
     });
 }

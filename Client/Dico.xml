@@ -101,14 +101,18 @@
   <string key="vaultConfirmReplace" fr="Confirmer le remplacement" />
 
   <!-- Synchronisation -->
-  <string key="vaultChangePassphrase" fr="Changer la phrase secrète" />
-  <string key="vaultChangePassphraseDescription" fr="Choisissez une nouvelle phrase longue et unique ({0} caractères minimum). Si vous l’oubliez, le coffre ne pourra pas être ouvert." />
+  <string key="vaultChangePassphrase" fr="Prénom et phrase secrète" />
+  <string key="vaultChangePassphraseDescription" fr="Changez votre prénom, votre phrase secrète ou les deux. Choisissez une phrase longue et unique ({0} caractères minimum) : si vous l’oubliez, le coffre ne pourra pas être ouvert." />
   <string key="vaultCurrentPassphrase" fr="Phrase secrète actuelle" />
-  <string key="vaultNewPassphrase" fr="Nouvelle phrase secrète" />
+  <string key="vaultNewPassphrase" fr="Nouvelle phrase secrète (facultatif)" />
   <string key="vaultConfirmNewPassphrase" fr="Confirmez la nouvelle phrase" />
-  <string key="vaultChangePassphraseSync" fr="Sur vos autres appareils, ouvrez ensuite le coffre avec l’ancienne phrase, puis saisissez la nouvelle dans la fenêtre « Sauvegarde et synchronisation », onglet WebDAV." />
+  <string key="vaultChangePassphraseSync" fr="Si vous changez la phrase : sur vos autres appareils, ouvrez ensuite le coffre avec l’ancienne phrase, puis saisissez la nouvelle dans la fenêtre « Sauvegarde et synchronisation », onglet WebDAV." />
   <string key="vaultChangePassphraseBackups" fr="Vos sauvegardes .enc déjà exportées gardent l’ancienne phrase : exportez-en une nouvelle." />
-  <string key="vaultChangePassphraseConfirm" fr="Changer la phrase" />
+  <string key="vaultChangePassphraseConfirm" fr="Enregistrer" />
+  <string key="vaultRenameSync" fr="Vos autres appareils prendront le nouveau prénom à leur prochaine synchronisation." />
+  <string key="vaultRenameNeedsRouter" fr="Le routeur ne répond pas : rien n’a été changé. Changez de prénom à la maison, il faut vérifier que personne ne l’utilise." />
+  <string key="vaultUserRenamed" fr="Prénom changé. Utilisez désormais le nouveau." />
+  <string key="vaultNothingToChange" fr="Saisissez un autre prénom ou une nouvelle phrase secrète." />
   <string key="vaultChangingPassphrase" fr="Changement…" />
   <string key="vaultPassphraseChanged" fr="Phrase secrète changée. Utilisez désormais la nouvelle." />
   <string key="vaultCurrentPassphraseWrong" fr="La phrase secrète actuelle est incorrecte." />
@@ -138,6 +142,8 @@
   <string key="vaultSyncPending" fr="En attente : le routeur ne répond pas" />
   <string key="vaultSyncDevices" fr="Autres appareils" />
   <string key="vaultSyncDeviceDate" fr="Dernier enregistrement : {0}" />
+  <string key="vaultSyncDeviceLate" fr="Cet appareil n’a pas encore pris le nouveau prénom." />
+  <string key="vaultSyncConfirmRemoveLate" fr="Retirer {0} ? Ses fiches restent dans ce coffre. S’il est encore utilisé, il gardera l’ancien prénom et ne se synchronisera plus avec celui-ci." />
   <string key="vaultSyncRemove" fr="Retirer cet appareil" />
   <string key="vaultSyncConfirmRemove" fr="Retirer {0} de la synchronisation ? Ses fiches restent dans ce coffre. S’il est encore utilisé, il reviendra à sa prochaine synchronisation." />
   <string key="vaultSyncConfirmRemoveUnread" fr="Retirer {0} ? Son fichier n’a pas pu être lu : les fiches qu’il est seul à contenir seront définitivement perdues." />
@@ -171,6 +177,7 @@
 
   <!-- Errors -->
   <string key="vaultErrorVaultNotFound" fr="Aucun coffre pour ce prénom sur cet appareil." />
+  <string key="vaultErrorUserNameTaken" fr="Le nouveau prénom est déjà utilisé, sur cet appareil ou sur le routeur. Choisissez-en un autre dans la fenêtre « Prénom et phrase secrète »." />
   <string key="vaultErrorPassphraseTooShort" fr="La phrase secrète doit contenir au moins {0} caractères." />
   <string key="vaultErrorLocked" fr="Le coffre est verrouillé. Déverrouillez-le pour continuer." />
   <string key="vaultErrorInvalidFile" fr="Ce fichier n’est pas un coffre chiffré valide." />
