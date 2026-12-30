@@ -443,7 +443,7 @@ The WebDAV account is common: anyone who has it could replace a public key and r
 - [x] Two users in isolated browsers, computer and phone screens.
 - [x] Readme and format document.
 - [x] Delivered with version 1.5.0 (2026-12-30): the 163 files served by the router are the published ones; update from 1.4.0, offline start and a complete sharing checked on the published site.
-- [ ] On the real router: one sharing between two test names. Every device must be updated: an older application refuses the vaults saved by this one.
+- [x] On the real router: one sharing between two test names, checked by the user on 2026-12-30. Every device must be updated: an older application refuses the vaults saved by this one.
 
 A failure of the sharing does not make the synchronisation of the vault fail; it is shown in its window.
 
