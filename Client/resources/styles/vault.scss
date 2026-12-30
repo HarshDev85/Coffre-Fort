@@ -167,6 +167,8 @@
 
 // Search box and "New entry" button grouped in one frame (vault-field), above the list
 .vault-field.vault-list-actions {
+    // Keeps its height when the list is long: only the list scrolls
+    flex: 0 0 auto;
     margin-bottom: 0;
 
     > .btn {
