@@ -316,6 +316,60 @@ Files: `Core/VaultContracts.cs`, `Core/VaultService.cs`, new `Client/Services/We
 
 ---
 
+## Phase 6 — One vault per user
+
+Asked by the user on 2026-12-29. Storage and lock screen done on 2026-12-30, not delivered. Several people can use the same application, each one with their own vault, their own passphrase and their own folder on the router.
+
+Decided by the user:
+- A user is a first name, typed on the lock screen with the passphrase. It is kept in clear in the browser so that it is not typed again, and can be changed.
+- The synchronisation only concerns the devices of one user: nothing is exchanged between users.
+- The files of a user are in a sub-folder that has their name.
+- Another name typed on the lock screen opens the vault of another user. The window that changes the passphrase also changes the name of the user (renaming); the sub-folder on the router follows by itself.
+
+Consequences:
+- The name selects a vault, it is not an account: no server checks it, and only the passphrase protects the vault. The name is visible in the browser and on the router.
+- Names are compared without case, accents nor surrounding spaces (`Élodie` = `elodie`); the simplified name is the one of the folder, the typed one is displayed. Two people with the same first name must choose two different ones.
+- One WebDAV account shared by all the users (user decision, after considering one account per user): the files are encrypted. Accepted limit: anyone who has the account can copy, delete or replace the files of the others on the router, without being able to read their content. The vaults stored on the devices are not affected. The application itself only uses the folder of the open user.
+- The folder has the simplified first name; the application creates it, and a renaming moves to another folder without any action on the router (6.5).
+
+### 6.1 Router
+- [x] Check with the real account, directly on the WebDAV server of the router (2026-12-30, 9 of 9): a sub-folder can be created (`MKCOL` 201), listed, written, read and emptied. Creating it again answers 405 and keeps its content; a missing folder answers 404. The application can therefore create the folders.
+- [ ] Relay (`Tools/Router/site.sh`): accept `/sync/<user>/<file>.enc`, and on a folder only `PROPFIND` and `MKCOL` (never `DELETE`). The files at the root stay accepted until every device is updated.
+- [ ] `check-sync.mjs` checks the sub-folder too.
+
+### 6.2 Storage in the browser
+- [x] One vault and one set of synchronisation settings per user (2026-12-30): records `vault/<user>` and `sync-settings/<user>`, and the last name typed in `last-user`. `VaultUser` compares the names.
+- [x] The existing vault, and its synchronisation settings, are given to the first user without vault who opens it with its passphrase, in one transaction; nothing changes with a wrong passphrase. No creation is offered meanwhile. An import on the lock screen replaces it, after the confirmation (forgotten passphrase). An older version of the application no longer finds the vault afterwards.
+- [x] The detection of a change made in another tab works per user.
+- [x] Every read and write names its user. An exchange or a save started for a user never goes on with the vault of another one opened meanwhile, even when both vaults have the same key (one created from a backup of the other).
+
+### 6.3 Lock screen
+- [x] First name (filled with the last one) and passphrase; the passphrase has the focus when the name is known (2026-12-30).
+- [x] A name without vault on this device never opens an empty one by mistake: the screen says so, then offers to create a vault or to import a backup. On a device without any vault, the creation is shown directly.
+- [x] The name of the open vault is shown above the list, and its simplified form is in the name of the exported file.
+- [x] An import replaces the vault of the typed user only; the confirmation is asked again when another name is typed.
+- Checked in an isolated Chrome: vault created and synchronised by version 1.2.0, then opened with this one at the same address (wrong passphrase, right one, second user, return to the first one, reload). The previous scenarios (devices, versions, passphrase, export and import) still pass.
+
+### 6.4 Synchronisation
+- Until this step is done, all the users would share the root of the folder: do not deliver before.
+- [ ] `vaultRemote.js` and `VaultSynchronizer` only list, read, write and delete in the folder of the user, created at the first exchange.
+- [ ] Each device writes its file in the folder after its update. Two devices not updated at the same time do not see each other meanwhile, and catch up afterwards. The files left at the root are then removed.
+
+### 6.5 Renaming a user
+- [ ] The window of the key changes the name, the passphrase or both, always with the current passphrase. Vault, settings and last name are changed in one transaction.
+- [ ] Refused when the name already has a vault on this device or files on the router. With the synchronisation enabled, the router must answer: the name cannot be checked otherwise.
+- [ ] The other devices must follow, or they would go on in the former folder. Moving the folder (`MOVE`) is not enough: they would find nothing and create it again. The name and the date of its change are therefore kept in the encrypted content.
+- [ ] The renamed device writes its file in the new folder, and also in the former one while another device still has a file there. Each other device reads the new name there, takes it, writes its file in the new folder and removes its former one. The former folder ends up empty and is left there: deleting a folder also deletes what it holds, so the application never does it.
+- [ ] Renamed on two devices at the same time: the latest change is kept. Name and passphrase changed together: the other devices ask for the new passphrase first (already the case), then follow the name.
+- [ ] A new field in the content: decide whether it needs content version 4, and describe it in `Docs/FORMAT.md`.
+
+### 6.6 Tests and delivery
+- [ ] Two users on one browser and two devices per user: no entry, setting nor file passes from one to the other. Renaming with a device that was away. Update from version 1.2.0 with its real storage.
+- [ ] Readme.
+- [ ] Delivered together with the passphrase change and the new window (version 1.3.0): one update of the router and of the devices.
+
+---
+
 ## Order of work
 
 0. Phase 0 first: it restores the development loop needed for everything else (one commit per item, `build(...)` / `refactor(...)`).
